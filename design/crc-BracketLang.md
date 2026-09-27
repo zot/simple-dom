@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58, R59, R60, R62, R68, R70, R121, R169, R170, R171, R172, R173, R207, R208, R209, R295, R296, R354, R359, R361
+**Requirements:** R58, R59, R60, R62, R68, R70, R121, R169, R170, R171, R172, R173, R207, R208, R209, R295, R296, R354, R359, R361, R362, R363
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -52,6 +52,8 @@ recognize something; and they now serve **the languages mini-spec reads**, with
 Python following the indent parser. `LangPascal` earns its place under the first
 job alone.
 
+- **`LangShell`'s `#` opens only at the start of a word** — after whitespace, one of
+  `;&|()<>`, or the start of input — through `BeforeOpen`, so `$#` and `${#x}` are text
 - **`LangPython` is shipped, and is the first `IndentLang`.** It is also the only
   table modelling string **prefixes**, and only the `f` forms get groups: they
   interpolate, so they are restricted with `{` as the one escape hatch. `r`, `b`

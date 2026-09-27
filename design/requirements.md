@@ -184,6 +184,8 @@
 - **R361:** `LangLua` reads long strings and block comments at every level, `[==[ … ]==]` and
   `--[==[ … ]==]`, each closing only on a closer with the same number of `=`; a closer of
   another level inside is content.
+- **R363:** `LangShell` opens a `#` comment only at the start of input or after whitespace or
+  one of `;&|()<>`, so a `#` inside a word — `a#b`, `$#`, `${#x}` — is text.
 
 - **R152:** An opener knows the separators belonging to its group.
 - **R153:** A separator knows its opener.
@@ -260,6 +262,11 @@
   such a group a shorter match is content taken whole, and a longer match is content unless
   `RejectLongerCloses`, when it is an unbalanced closer that ends the group; inside a restricted
   group the hatches are tried before the run rule.
+- **R362:** `BeforeOpen` must match against the one rune before an opener, satisfied at the start
+  of input and additive to the word-boundary rule; it governs a literal `Open` and an `OpenRegex`
+  alike, wherever an opener is matched — in code mode and among a restricted group's
+  `AllowedInner` — and not a run met inside its own close-is-open group, which is content or a
+  closer.
 - **R310:** `BracketContext.Unpaired` returns the closers that pair with no opener, in document
   order, derived from the pairing; `Unclosed` likewise the openers never closed.
 - **R346:** With `DemoteUnclosed`, a group that reaches end of input without its closer is demoted:

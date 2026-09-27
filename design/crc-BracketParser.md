@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72, R73, R74, R75, R76, R77, R78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358
+**Requirements:** R57, R72, R73, R74, R75, R76, R77, R78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -22,8 +22,9 @@ The source and the position belong to `ParserState`, which it is handed.
   byte accumulates as literal text
 - **carries the opener's text down to the closer check**, so a `CloseIsOpen` group
   closes on exactly the bytes that opened it — checked before any opener in either
-  mode — and every opener is matched under its group's `AfterOpen`, every closer under
-  its `BeforeClose`
+  mode — and every opener is matched under its group's `BeforeOpen` and `AfterOpen`, in
+  code mode and among a restricted group's `AllowedInner` alike, every closer under its
+  `BeforeClose`
 - **matches a `CloseRegex` closer only where its named groups agree** with the opened
   text, matched against `OpenRegex` again rather than remembered; a match that disagrees
   is content, and the parse moves one byte on, so an overlapping real closer is still
@@ -35,7 +36,8 @@ The source and the position belong to `ParserState`, which it is handed.
   the open group's but closes a group further down its stack, the nearest first, makes
   the loop return unclosed without consuming; each group in between ends as at end of
   input, and the frame whose closer it is closes on it
-- compiles each group's `OpenRegex`, `AfterOpen` and `BeforeClose` once, at construction;
+- compiles each group's `OpenRegex`, `BeforeOpen`, `AfterOpen` and `BeforeClose` once, at
+  construction;
   markers stay byte comparisons
 - emits `Opener`, `Closer`, `Separator` and `Text`, appending each to the
   document's flat array

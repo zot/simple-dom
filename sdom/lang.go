@@ -27,10 +27,12 @@ var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets
 	{Open: []string{"["}, Close: "]"},
 }}
 
-// CRC: crc-BracketLang.md | R121, R72
-// LangShell exercises word brackets with separators, which nothing else does.
+// CRC: crc-BracketLang.md | R121, R72, R363
+// LangShell exercises word brackets with separators, which nothing else does, and a
+// comment that opens only at the start of a word: a # inside one, as in $# or ${#x}, is
+// text.
 var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Brackets: []BracketGroup{
-	{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
+	{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, BeforeOpen: `[\s;&|()<>]`, Kind: "comment"},
 	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
 	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}},
 	{Open: []string{"if"}, Separators: []string{"then", "elif", "else"}, Close: "fi"},

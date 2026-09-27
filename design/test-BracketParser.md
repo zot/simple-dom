@@ -297,3 +297,25 @@ tiles it
 **Inject:** sdom/bracket.go:BracketLang.check
 **Pulled:** 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
 **Alarm:** 11
+
+## Test: BeforeOpen flanks an opener, wherever it is matched
+**Purpose:** R362 — an Emacs Lisp character literal's `?` opens only at the start of a token, as a literal opener and as a pattern, in code mode and among a restricted group's `AllowedInner`
+**Input:** a paren group, and a char-literal group — `?`, `AllowedInner` empty, the request's `CloseRegex`, `BeforeOpen` whitespace, brackets, quote, backquote, comma or `#` — once with `Open: {"?"}` and once with `OpenRegex: \?`; a restricted `[`…`]` group naming `?` in its `AllowedInner`. Sources `(eq c ?\))`, `(f-exists? x)`, `?a`, `[a? ?]]`
+**Expected:** `(eq c ?\))` is `(`, text, the char group `?`/`\)`, and `)` closing the outer `(`; `(f-exists? x)` has no char group; `?a` opens one at the start of input; `[a? ?]]` has one char group, `?]`, and the vector closes on the last `]`
+**Refs:** crc-BracketGroup.md, crc-BracketParser.md, seq-parse.md#1.1, seq-parse.md#2.2.3
+**Code:** sdom/parser_test.go
+**Fire alarm:** drop the `BeforeOpen` test from `matchGroupOpen`. Red: `(f-exists? x)` opens a char group at `?`, and inside the vector `a?` does too — both places, because both find openers through the one function.
+**Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
+**Pulled:** 2026-09-27 — rang: this test, `(f-exists? x)` and `[a? ?]]` for both `Open` and `OpenRegex` (a char group at `a?`, closing on the space), and the shell test on four in-word sources.
+**Alarm:** 12
+
+## Test: a BeforeOpen that does not compile is a construction error
+**Purpose:** R296, R362 — `check()` compiles `BeforeOpen` and names the group and the field
+**Input:** a group whose `BeforeOpen` is `(`
+**Expected:** `Check()` returns an error mentioning `BeforeOpen`, and `NewBracketParser` panics with the same text
+**Refs:** crc-BracketLang.md
+**Code:** sdom/parser_test.go
+**Fire alarm:** do not compile `BeforeOpen` in `check`. Red: `Check()` returns nil and nothing panics; the flanking test goes red too, since no pattern is stored.
+**Inject:** sdom/bracket.go:BracketLang.check
+**Pulled:** 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
+**Alarm:** 13

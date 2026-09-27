@@ -1,5 +1,5 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358
+**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362
 
 Three diagrams: a code-mode group, a scan-restricted one, and the rules that keep
 the scan from stalling or losing bytes.
@@ -7,8 +7,8 @@ the scan from stalling or losing bytes.
 ## 1. A code-mode group
 
 1. The parser meets an opener
-   1.1. The marker matches, and the group's `AllowedParent` permits the context
-        currently open
+   1.1. The marker matches under the group's `BeforeOpen` and `AfterOpen`, and the
+        group's `AllowedParent` permits the context currently open
    1.2. An `Opener` node is constructed and **appended to the document's array**
    1.3. The group's loop runs, receiving the group as the enclosing context — the loop
         *is* the context; the parser's stack of open (group, opened text) frames is
@@ -44,7 +44,8 @@ the scan from stalling or losing bytes.
         2.2.2. Its `Escape`, which consumes itself and the following byte as
                literal
         2.2.3. An opener of a group named in `AllowedInner` — by a literal opener or by
-               its pattern — which recurses into whatever mode that group declares
+               its pattern, under that group's `BeforeOpen` and `AfterOpen` — which
+               recurses into whatever mode that group declares
    2.3. Every other byte accumulates as literal `Text` — comments inside strings
         are not comments, and brackets inside comments are not brackets
    2.4. A comment is this case with a newline or a terminator for its closer,

@@ -281,11 +281,15 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 	return -1
 }
 
-// CRC: crc-BracketParser.md | R292, R309
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362
 //
 // matchGroupOpen reports the opener of group i at pos, or "": a pattern match or a
-// literal opener, honouring the group's AfterOpen.
+// literal opener, honouring the group's BeforeOpen and AfterOpen. Code mode and a
+// restricted group's AllowedInner both find openers here, so both honour them.
 func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
+	if !beforeOK(src, pos, bp.pats.beforeOpen[i]) {
+		return ""
+	}
 	var m string
 	if bp.pats.open[i] != nil {
 		m = bp.matchPattern(src, pos, i)

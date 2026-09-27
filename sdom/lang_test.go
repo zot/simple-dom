@@ -45,6 +45,25 @@ func TestLangShell(t *testing.T) {
 	}
 }
 
+// CRC: crc-BracketLang.md | R363
+// A # is a comment only at the start of a word.
+func TestShellCommentOpensOnlyAtTheStartOfAWord(t *testing.T) {
+	for src, want := range map[string]string{
+		"echo a#b; x\n":    `T"echo a#b; x\n"`,
+		"echo $# ; x\n":    `T"echo $# ; x\n"`,
+		"echo ${#x} ; x\n": `T"echo $" O"{" T"#x" C"}" T" ; x\n"`,
+		`"a"#b` + "\n":     `O"\"" T"a" C"\"" T"#b\n"`,
+		"x;#c\n":           `T"x;" O"#" T"c" C"\n"`,
+		"#!/bin/sh\n":      `O"#" T"!/bin/sh" C"\n"`,
+		"echo 1 # c\nx\n":  `T"echo 1 " O"#" T" c" C"\n" T"x\n"`,
+	} {
+		d, _ := parse(src, 0, &LangShell)
+		if got := stream(d); got != want {
+			t.Errorf("%q: stream %s, want %s", src, got, want)
+		}
+	}
+}
+
 // CRC: crc-BracketLang.md | R59
 // The other word-bracket shape, and a language whose "{" is a comment.
 func TestLangPascal(t *testing.T) {

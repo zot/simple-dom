@@ -46,7 +46,7 @@ type CommentStyle struct {
 	Prefix, Suffix, Kind string
 }
 
-// CRC: crc-BracketGroup.md | R61, R63, R64, R66, R67, R290, R291, R292, R309
+// CRC: crc-BracketGroup.md | R61, R63, R64, R66, R67, R290, R291, R292, R309, R362
 //
 // BracketGroup is one set of matching markers: a code bracket, a string, or a
 // comment. Separators are mid-group markers, such as "else" between "if" and
@@ -57,13 +57,14 @@ type CommentStyle struct {
 // whose brackets close on different words is several groups. CloseIsOpen makes the
 // closer the text that opened this instance: for a pattern group that is the pattern's
 // match here EQUAL to the opened text, so a greedy run match settles both edges of a run
-// by itself. AfterOpen and BeforeClose are patterns with one role each — the first must
-// match after an opener, the second against the rune before a closer, both satisfied at
-// the edge of the input — which is how flanking becomes a table entry rather than a
-// parser rule. RejectLongerCloses makes a pattern match longer than the opened text,
-// inside a close-is-open group, an unbalanced closer that ends the group instead of
-// content; shorter matches are content either way. Markers stay byte comparisons; only
-// the patterns cost a regexp, compiled once when a parser is constructed.
+// by itself. BeforeOpen, AfterOpen and BeforeClose are patterns with one role each — the
+// first against the rune before an opener, the second after an opener, the third against
+// the rune before a closer, each satisfied at the edge of the input — which is how
+// flanking becomes a table entry rather than a parser rule. RejectLongerCloses makes a
+// pattern match longer than the opened text, inside a close-is-open group, an unbalanced
+// closer that ends the group instead of content; shorter matches are content either way.
+// Markers stay byte comparisons; only the patterns cost a regexp, compiled once when a
+// parser is constructed.
 //
 // AllowedInner decides what is recognized inside the group: nil is code mode, where
 // every group's openers are recognized; non-nil is parse-restricted, where only this
@@ -86,6 +87,10 @@ type BracketGroup struct {
 	// text that opened this instance — how a raw string's delimiter or a long bracket's
 	// level agrees across the two ends.
 	CloseRegex string
+
+	// R362: against the one rune before an opener, literal or pattern, wherever it is
+	// matched — how an Emacs Lisp `?` opens only at the start of a token.
+	BeforeOpen string
 
 	AfterOpen   string
 	BeforeClose string
@@ -194,12 +199,12 @@ func (l *BracketLang) label(i int) string {
 
 // CRC: crc-BracketLang.md | R296
 //
-// patterns holds a table's compiled OpenRegex, AfterOpen and BeforeClose, one slot per
-// group and nil where a group has none, plus each pattern opener's literal prefix as a
-// cheap gate before the regexp runs. A parser and its context each hold one.
+// patterns holds a table's compiled patterns, one slot per group and nil where a group
+// has none, plus each pattern opener's literal prefix as a cheap gate before the regexp
+// runs. A parser and its context each hold one.
 type patterns struct {
-	open, after, before, close []*regexp.Regexp
-	prefix, closePrefix        []string
+	open, beforeOpen, after, before, close []*regexp.Regexp
+	prefix, closePrefix                    []string
 }
 
 // CRC: crc-BracketGroup.md | R358
@@ -253,7 +258,7 @@ func (l *BracketLang) Check() error {
 	return err
 }
 
-// CRC: crc-BracketLang.md | R296
+// CRC: crc-BracketLang.md | R296, R362
 //
 // check compiles the table's patterns and reports the construction errors: a pattern
 // that does not compile, an OpenRegex beside a non-empty Open, CloseIsOpen beside a
@@ -264,6 +269,7 @@ func (l *BracketLang) check() (*patterns, error) {
 	n := len(l.Brackets)
 	p := &patterns{
 		open:        make([]*regexp.Regexp, n),
+		beforeOpen:  make([]*regexp.Regexp, n),
 		after:       make([]*regexp.Regexp, n),
 		before:      make([]*regexp.Regexp, n),
 		close:       make([]*regexp.Regexp, n),
@@ -310,6 +316,13 @@ func (l *BracketLang) check() (*patterns, error) {
 			bare, _ := regexp.Compile(g.CloseRegex)
 			p.closePrefix[i], _ = bare.LiteralPrefix()
 		}
+		if g.BeforeOpen != "" { // R362
+			re, err := l.anchoredEnd(i, "BeforeOpen", g.BeforeOpen)
+			if err != nil {
+				return nil, err
+			}
+			p.beforeOpen[i] = re
+		}
 		if g.AfterOpen != "" {
 			re, err := l.anchored(i, "AfterOpen", g.AfterOpen)
 			if err != nil {
@@ -339,8 +352,8 @@ func (l *BracketLang) anchored(i int, field, pat string) (*regexp.Regexp, error)
 }
 
 // anchoredEnd compiles pat to match only at the END of the text handed to it — the form
-// BeforeClose takes, since it reads the rune before a marker rather than the bytes after
-// one — naming the group and the field it came from in the error.
+// BeforeOpen and BeforeClose take, since they read the rune before a marker rather than
+// the bytes after one — naming the group and the field it came from in the error.
 func (l *BracketLang) anchoredEnd(i int, field, pat string) (*regexp.Regexp, error) {
 	re, err := regexp.Compile(`(?:` + pat + `)$`)
 	if err != nil {
@@ -356,10 +369,11 @@ func afterOK(src string, end int, after *regexp.Regexp) bool {
 	return after == nil || end >= len(src) || after.MatchString(src[end:])
 }
 
-// CRC: crc-BracketGroup.md | R309
-// beforeOK reports whether a group's BeforeClose holds against the one rune before pos —
-// trivially when the group has none, and at the start of input. One rune is all a
-// flanking rule needs, so this is a bounded check rather than a regexp over the prefix.
+// CRC: crc-BracketGroup.md | R309, R362
+// beforeOK reports whether a group's BeforeOpen or BeforeClose holds against the one rune
+// before pos — trivially when the group has none, and at the start of input. One rune is
+// all a flanking rule needs, so this is a bounded check rather than a regexp over the
+// prefix.
 func beforeOK(src string, pos int, before *regexp.Regexp) bool {
 	if before == nil || pos == 0 {
 		return true

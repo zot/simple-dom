@@ -539,6 +539,61 @@ func TestCheckReturnsWhatConstructionPanicsWith(t *testing.T) {
 	}
 }
 
+// elispChars is mini-spec's Emacs Lisp character literal, whose ? opens only at the start
+// of a token, with a paren group and a restricted vector that allows it inside, naming it
+// by its opener or its pattern (R295).
+func elispChars(char BracketGroup) *BracketLang {
+	name := char.OpenRegex
+	if name == "" {
+		name = char.Open[0]
+	}
+	char.AllowedInner = []string{}
+	char.CloseRegex = `\\(?:[CMSHsA]-|\^)*(?:\\.|.)|[^\\]`
+	char.BeforeOpen = `[\s()\[\]'`+"`"+`,#]`
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"["}, Close: "]", AllowedInner: []string{name}},
+		char,
+	}}
+}
+
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R362
+func TestBeforeOpenFlanksAnOpenerWhereverItIsMatched(t *testing.T) {
+	for name, char := range map[string]BracketGroup{
+		"Open":      {Open: []string{"?"}},
+		"OpenRegex": {OpenRegex: `\?`},
+	} {
+		lang := elispChars(char)
+		d, bc := parse(`(eq c ?\))`, 0, lang)
+		if got, want := stream(d), `O"(" T"eq c " O"?" C"\\)" C")"`; got != want {
+			t.Errorf("%s: stream %s, want %s", name, got, want)
+		}
+		if n := d.Nodes(); bc.Closer(n[0]) != n[4] || bc.Closer(n[2]) != n[3] {
+			t.Errorf("%s: the outer parens do not pair around the char literal", name)
+		}
+		for src, want := range map[string]string{
+			`(f-exists? x)`: `O"(" T"f-exists? x" C")"`,
+			`?a`:            `O"?" C"a"`,
+			`[a? ?]]`:       `O"[" T"a? " O"?" C"]" C"]"`,
+		} {
+			d, _ := parse(src, 0, lang)
+			if got := stream(d); got != want {
+				t.Errorf("%s: %s: stream %s, want %s", name, src, got, want)
+			}
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R296, R362
+func TestABeforeOpenThatDoesNotCompileIsAConstructionError(t *testing.T) {
+	lang := &BracketLang{Brackets: []BracketGroup{{Open: []string{"?"}, Close: "?", BeforeOpen: "("}}}
+	err := lang.Check()
+	r := recovered(func() { NewBracketParser(lang) })
+	if err == nil || !strings.Contains(err.Error(), "BeforeOpen") || fmt.Sprint(r) != err.Error() {
+		t.Errorf("Check %v, panic %v, want the same error naming BeforeOpen", err, r)
+	}
+}
+
 // CRC: crc-BracketGroup.md | R348
 func TestBlankLineBoundWithoutDemoteUnclosedPanics(t *testing.T) {
 	cases := map[string]BracketGroup{

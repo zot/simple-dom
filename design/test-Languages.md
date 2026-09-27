@@ -78,6 +78,17 @@ is not an interpolation opener
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
 
+## Test: a shell comment opens only at the start of a word
+**Purpose:** R363 — `LangShell`'s `#` is a comment after whitespace, an operator character or the start of input, and text inside a word
+**Input:** `LangShell` over `echo a#b; x`, `echo $# ; x`, `echo ${#x} ; x`, `"a"#b`, `x;#c`, `#!/bin/sh` and `echo 1 # c`, each ending in a newline
+**Expected:** the first four have no comment and `${#x}`'s braces pair; the last three open a comment at their `#`
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Fire alarm:** drop `BeforeOpen` from the `#` group. Red: the four in-word sources open a comment, and `${#x}` leaves `{` unclosed.
+**Inject:** sdom/lang.go:LangShell
+**Pulled:** 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
+**Alarm:** 3
+
 ## Test: Lua long brackets at every level
 **Purpose:** R361 — a level-n long string or block comment closes only on a closer of level n
 **Input:** `LangLua` over the morning's three probes (a level-1 string and comment holding a level-0 closer, a level-0 string holding a level-1 closer), an `end` inside a level-1 comment and inside a level-1 string, and index brackets beside a long string

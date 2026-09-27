@@ -23,6 +23,7 @@ type BracketGroup struct {
     Close       string   // the one closer: "}", "end", "\n"; "" when CloseIsOpen
     CloseIsOpen bool     // the closer is the text that opened this instance of the group
     CloseRegex  string   // a pattern closer, anchored where the parse stands; exclusive with Close and CloseIsOpen
+    BeforeOpen  string   // a pattern the rune before an opener must satisfy; "" for none
     AfterOpen   string   // a pattern the bytes after an opener must satisfy; "" for none
     BeforeClose string   // a pattern the rune before a closer must satisfy; "" for none
     RejectLongerCloses bool // a longer run inside a close-is-open pattern group is a rejected closer, not content
@@ -58,12 +59,14 @@ Four fields say all of this without a group per length or a rule in the parser:
   reopens. For a pattern group the closer is **the pattern's match here, equal to the
   opened text**: a greedy run match settles both edges of a run by itself, so a two-run
   inside a three-run fails equality and is content, and backticks need no edge field.
-- **`AfterOpen`** and **`BeforeClose`** are patterns with one role each — the first must
-  match after an opener, the second against the one rune before a closer, both satisfied
-  at the edge of the input. Flanking is then a table entry: emphasis opens only before
-  non-whitespace and closes only after it. One rune is all a flanking rule needs, so the
-  check is bounded rather than a pattern over the prefix. Both are additive to the
-  word-boundary rule below.
+- **`BeforeOpen`**, **`AfterOpen`** and **`BeforeClose`** are patterns with one role each —
+  the first against the one rune before an opener, the second after an opener, the third
+  against the one rune before a closer, each satisfied at the edge of the input. Flanking is
+  then a table entry: emphasis opens only before non-whitespace and closes only after it, and
+  an Emacs Lisp character literal's `?` opens only at the start of a token, never inside
+  `f-exists?`. One rune is all a flanking rule needs, so the check before a marker is bounded
+  rather than a pattern over the prefix. All three are additive to the word-boundary rule
+  below, which guards only a marker edge that is itself a word character.
 - **`RejectLongerCloses`** decides what a run *longer* than the opener is, inside a
   close-is-open pattern group. By default it is content, which is CommonMark's reading;
   with the flag it is rejected — an unbalanced closer that ends the group, paired with
@@ -213,7 +216,9 @@ Tables are **Go values**, exported from the package:
 - **`LangGo`** — code brackets, both comment forms, a symmetric string with an
   escape, and a raw string without one.
 - **`LangShell`** — word brackets with separators: `if`/`then`/`else`/`fi`,
-  `while`/`do`/`done`.
+  `while`/`do`/`done`; and a `#` comment that opens only at the start of a word — after
+  whitespace or an operator character — so `a#b`, `$#` and `${#x}` are not comments. It
+  is the table's use of `BeforeOpen`.
 - **`LangPascal`** — `begin`/`end`, the other word-bracket shape.
 - **`LangJavaScript`** — the only one exercising `AllowedInner` and
   `AllowedParent` together, through `` `text ${expr} more` ``.
@@ -226,7 +231,8 @@ Tables are **Go values**, exported from the package:
 
 **The set has two jobs, and it used to have one.** It still covers the mechanism:
 between them, with the markdown base's table that `sdom/schema` ships, every field of
-`BracketGroup` is live — the flanking, run and demotion fields are markdown's alone — so no
+`BracketGroup` is live — the run and demotion fields are markdown's alone, and so is
+flanking but for `LangShell`'s `BeforeOpen` — so no
 mode is dead code and the
 recognition count has languages that actually recognize something. It now also
 **serves the languages mini-spec reads** — Go, TypeScript, JavaScript, Lua and
@@ -315,7 +321,10 @@ position inside a group at all.
   *An opener never closed was text*). Either way the bytes are already accounted for;
   nothing is dropped.
 - **A pattern opener honours the word-boundary rule on the bytes it matched**; an opener
-  honours its group's `AfterOpen` and a closer its `BeforeClose`.
+  honours its group's `BeforeOpen` and `AfterOpen` wherever it is matched, in code mode or
+  as one a restricted group allows inside it, and a closer its `BeforeClose`. A run met
+  inside its own close-is-open group is content or its closer, never an opener, so
+  `BeforeOpen` does not govern it.
 
 **Whitespace is not a node of its own.** It folds into text, so a text run is *everything
 between two recognized markers* rather than a run of non-whitespace. A layer that needs

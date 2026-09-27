@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290, R291, R292, R309, R346, R347, R348, R353, R358
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290, R291, R292, R309, R346, R347, R348, R353, R358, R362
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -16,8 +16,9 @@ all. Code brackets, strings and comments are all this one type.
   and `CloseIsOpen`; the capture groups it names must equal the same groups in the text
   that opened this instance, which is how a raw string's delimiter or a long bracket's
   level agrees across the two ends
-- `AfterOpen`, `BeforeClose`: patterns with one role each — after an opener, against
-  the rune before a closer — both satisfied at the edge of the input
+- `BeforeOpen`, `AfterOpen`, `BeforeClose`: patterns with one role each — against the
+  rune before an opener, after an opener, against the rune before a closer — each
+  satisfied at the edge of the input
 - `RejectLongerCloses`: a longer run inside this close-is-open pattern group is a
   rejected closer that ends the group, not content
 - `DemoteUnclosed`: an opener of this group whose closer is never found was text — the
@@ -38,8 +39,8 @@ all. Code brackets, strings and comments are all this one type.
   marker whose first byte is a word character must be neither preceded nor
   followed by one, so `do` does not fire inside `download` — and a pattern opener
   honours the rule on the bytes it matched
-- matches an opener only where `AfterOpen` holds after it and a closer only where
-  `BeforeClose` holds before it, which is flanking as a table entry
+- matches an opener only where `BeforeOpen` holds before it and `AfterOpen` after it, and
+  a closer only where `BeforeClose` holds before it, which is flanking as a table entry
 - closes on its literal `Close`, or with `CloseIsOpen` on the opener's own text — for a
   pattern group, the pattern's match here equal to it, so a run's edges need no field
 
