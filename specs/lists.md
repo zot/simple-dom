@@ -50,6 +50,8 @@ type RequirementList struct{ List }
 func ParseRequirementList(text string, loc Loc) (*RequirementList, string, bool)
 func (l *RequirementList) Items() []int
 func (l *RequirementList) SetItems(items []int)
+func (l *RequirementList) Ranges() [][2]int
+func (l *RequirementList) Contains(n int) bool
 ```
 
 Items are requirement numbers, written `Rn`; a **range** `Rn-Rm` or `Rn-m` is one
@@ -57,6 +59,15 @@ item, and `Items` expands it. A reversed range contributes only its low ref.
 `SetItems` sorts, de-duplicates, and emits **maximally condensed**: a run of three or
 more consecutive numbers becomes `R7-12`, a pair stays `R7, R8`. It cannot be
 refused — integers carry no separator — so it returns nothing.
+
+`Ranges` returns the **maximal runs** of the members, ascending, as `{low, high}` —
+the set's shape, not the literal's spelling: `R5, R6, R7` is the one run `{5, 7}`,
+and a pair or a single ref is a run too (`{7, 8}`, `{9, 9}`). `Contains` says whether
+a number is a member. Both derive from the literal on every call, as `Items` does.
+
+**An empty set writes an empty literal, which the grammar does not read back** — a
+list has at least one item. That is the enclosing stencil's corner: a field that
+empties is the stencil's to drop, not the list's to spell.
 
 **Only this parser accepts ranges**, and only requirements use it. A range is an
 item shape the plain parser does not know, so `crc-a.md-crc-b.md` cannot come to

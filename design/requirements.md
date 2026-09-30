@@ -456,6 +456,12 @@
   more consecutive numbers to `Rn-m`; it cannot be refused.
 - **R206:** Only the requirement-list parser accepts ranges; the plain parser does not, so a range
   in a plain list cannot exist by construction.
+- **R364:** `RequirementList.Ranges() [][2]int` returns the maximal runs of the members, ascending,
+  as `{low, high}` — a pair or a single ref is a run — derived from the literal on every call.
+- **R365:** `RequirementList.Contains(n)` reports whether `n` is a member, derived from the literal
+  on every call.
+- **R366:** `SetItems` of an empty set writes an empty literal, which the list grammar does not read
+  back; dropping an emptied field is the enclosing stencil's.
 
 ## Feature: markdown base
 **Source:** specs/markdown.md

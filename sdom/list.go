@@ -142,29 +142,59 @@ func (l *RequirementList) SetItems(items []int) {
 	l.txt.SetText(RequirementText(items))
 }
 
-// CRC: crc-RequirementList.md | R205
+// CRC: crc-RequirementList.md | R364
+//
+// Ranges returns the maximal runs of the members, ascending, as {low, high}: the
+// set's shape, not the literal's spelling, so a pair or a single ref is a run too.
+func (l *RequirementList) Ranges() [][2]int {
+	return runs(l.Items())
+}
+
+// CRC: crc-RequirementList.md | R365
+//
+// Contains reports whether n is a member, reaching inside ranges.
+func (l *RequirementList) Contains(n int) bool {
+	return slices.Contains(l.Items(), n)
+}
+
+// CRC: crc-RequirementList.md | R205, R366
 //
 // RequirementText is the canonical literal for a set of refs — what SetItems
 // writes, exported so a constructor can assemble the same bytes a write would.
+// A run of three or more is a range; a pair is two refs. The empty set is the
+// empty literal, which the grammar does not read back.
 func RequirementText(items []int) string {
-	ns := slices.Clone(items)
-	slices.Sort(ns)
-	ns = slices.Compact(ns)
 	var parts []string
-	for i := 0; i < len(ns); {
-		j := i
-		for j+1 < len(ns) && ns[j+1] == ns[j]+1 {
-			j++
+	for _, r := range runs(items) {
+		switch {
+		case r[1]-r[0] >= 2:
+			parts = append(parts, "R"+strconv.Itoa(r[0])+"-"+strconv.Itoa(r[1]))
+		case r[1] > r[0]:
+			parts = append(parts, "R"+strconv.Itoa(r[0]), "R"+strconv.Itoa(r[1]))
+		default:
+			parts = append(parts, "R"+strconv.Itoa(r[0]))
 		}
-		if j-i >= 2 {
-			parts = append(parts, "R"+strconv.Itoa(ns[i])+"-"+strconv.Itoa(ns[j]))
-			i = j + 1
-			continue
-		}
-		parts = append(parts, "R"+strconv.Itoa(ns[i]))
-		i++
 	}
 	return strings.Join(parts, ", ")
+}
+
+// CRC: crc-RequirementList.md | R205, R364
+//
+// runs sorts and de-duplicates ns, then merges consecutive numbers into maximal
+// {low, high} runs.
+func runs(ns []int) [][2]int {
+	ns = slices.Clone(ns)
+	slices.Sort(ns)
+	ns = slices.Compact(ns)
+	var out [][2]int
+	for _, n := range ns {
+		if k := len(out) - 1; k >= 0 && out[k][1]+1 == n {
+			out[k][1] = n
+		} else {
+			out = append(out, [2]int{n, n})
+		}
+	}
+	return out
 }
 
 // CRC: crc-Node.md | R10, R13

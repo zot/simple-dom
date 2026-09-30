@@ -43,4 +43,33 @@
 **Alarm:** 4
 **Fire alarm:** condense runs of two — `R7, R8` becomes `R7-8`.
 **Inject:** sdom/list.go:RequirementText
-**Pulled:** 2026-09-03 — rang: `got "R7-8", want "R7, R8"`, only this test. The edit site is `RequirementText`, which `SetItems` delegates to.
+**Pulled:** 2026-09-29 — rang: `got "R7-8", want "R7, R8"`, only this test, after `RequirementText` was rewritten over `runs`. First pulled 2026-09-03, same signature. The edit site is `RequirementText`, which `SetItems` delegates to.
+
+## Test: Ranges is the set's shape, not the literal's spelling
+**Purpose:** R364 — maximal runs, ascending, pairs and singletons included
+**Input:** `R5, R6, R7, R9-R8`; `R10, R4, R4`; `R1-3, R5, R6`
+**Expected:** `[[5 8]]` (the reversed range contributes 8, which joins the run); `[[4 4] [10 10]]`; `[[1 3] [5 6]]`
+**Refs:** crc-RequirementList.md
+**Code:** sdom/list_test.go
+**Alarm:** 5
+**Fire alarm:** read the literal's spelling instead of the set — one run per literal item, from the item's own ends — so `R5, R6, R7, R9-R8` reads `[[5 5] [6 6] [7 7] [9 8]]`. `runs` is untouched, so `SetItems` stays right and only this test can object.
+**Inject:** sdom/list.go:RequirementList.Ranges
+**Pulled:** 2026-09-29 — rang: `"R5, R6, R7, R9-R8": ranges [[5 5] [6 6] [7 7] [9 8]], want [[5 8]]`, all three cases, only this test.
+
+## Test: Contains reaches inside a range
+**Purpose:** R365
+**Input:** `R2, R5-7`
+**Expected:** 2, 5, 6, 7 are members; 1, 3, 4, 8 are not
+**Refs:** crc-RequirementList.md
+**Code:** sdom/list_test.go
+**Alarm:** 6
+**Fire alarm:** answer from the literal's items unexpanded — look for `"R"+n` among `List.Items()` — so 2 still reads present and every member of `R5-7` reads absent; red names 5, 6 and 7.
+**Inject:** sdom/list.go:RequirementList.Contains
+**Pulled:** 2026-09-29 — rang: `Contains(5) = false, want true`, likewise 6 and 7; 2 still present, only this test.
+
+## Test: an empty set writes an empty literal
+**Purpose:** R366 — the documented corner, pinned so a change to it is deliberate
+**Input:** parse `R1`; `SetItems([])`; then `ParseRequirementList("")`
+**Expected:** the literal is empty and `Items`, `Ranges` are empty; the parse is refused
+**Refs:** crc-RequirementList.md
+**Code:** sdom/list_test.go

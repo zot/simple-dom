@@ -78,3 +78,45 @@ func TestRequirementSetItemsCondenses(t *testing.T) {
 		t.Errorf("got %q, want %q", r, "R7, R8")
 	}
 }
+
+// CRC: crc-RequirementList.md | R364
+func TestRequirementRanges(t *testing.T) {
+	for _, c := range []struct {
+		lit  string
+		want [][2]int
+	}{
+		{"R5, R6, R7, R9-R8", [][2]int{{5, 8}}},
+		{"R10, R4, R4", [][2]int{{4, 4}, {10, 10}}},
+		{"R1-3, R5, R6", [][2]int{{1, 3}, {5, 6}}},
+	} {
+		l, _, _ := ParseRequirementList(c.lit, Synthetic(0))
+		if got := l.Ranges(); !slices.Equal(got, c.want) {
+			t.Errorf("%q: ranges %v, want %v", c.lit, got, c.want)
+		}
+	}
+}
+
+// CRC: crc-RequirementList.md | R365
+func TestRequirementContains(t *testing.T) {
+	l, _, _ := ParseRequirementList("R2, R5-7", Synthetic(0))
+	for n, want := range map[int]bool{1: false, 2: true, 3: false, 4: false, 5: true, 6: true, 7: true, 8: false} {
+		if got := l.Contains(n); got != want {
+			t.Errorf("Contains(%d) = %v, want %v", n, got, want)
+		}
+	}
+}
+
+// CRC: crc-RequirementList.md | R366
+func TestRequirementSetItemsEmpty(t *testing.T) {
+	l, _, _ := ParseRequirementList("R1", Synthetic(0))
+	l.SetItems(nil)
+	if r, _ := l.Render(); r != "" {
+		t.Errorf("got %q, want the empty literal", r)
+	}
+	if len(l.Items()) != 0 || len(l.Ranges()) != 0 {
+		t.Errorf("items %v, ranges %v, want both empty", l.Items(), l.Ranges())
+	}
+	if _, _, ok := ParseRequirementList("", Synthetic(0)); ok {
+		t.Error("the empty literal parsed; the grammar needs an item")
+	}
+}
