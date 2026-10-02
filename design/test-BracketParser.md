@@ -151,6 +151,7 @@ tiles it
 **Expected:** each span opens and closes on runs of equal length, the interior is one text node whatever shorter or longer runs it holds, and the last-byte closer pairs. The three-run inside the two-span is the leading-edge case: the parse must consume it whole rather than read its last two bytes as the closer
 **Refs:** crc-BracketGroup.md, crc-BracketParser.md, seq-parse.md#1.4
 **Code:** sdom/parser_test.go
+**Alarm:** 14
 **Fire alarm:** compare the closer by prefix — `matchAt(src, pos, opened)` alone, without the pattern equality. Red: the three-run inside the two-span closes it early — the parity inversion that lost 41 of 58 entries. (Until 2026-09-05 the injection was clearing a `Lookahead` field, since retired.)
 **Inject:** sdom/bracket_parser.go:BracketParser.matchCloser
 **Pulled:** 2026-09-25 — re-pulled after R358 added a pattern branch to `matchCloser`; rang: the markdown rejected-run tests (`0 unpaired closers, want the three-run`), the fixture test, and R355's rejected-run test. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: re-pulled by hand after Item 8 rewrote the site; rang: the prefix comparison rang in four tests across both packages — this one, the reject test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `TestARunClosesOnlyWithARunOfItsOwnLength` on the three-run-inside-a-two-span case, only that test. **Past the list, same day:** disabling `skipOtherRun` whole rang here and in `TestBacktickRuns` (`items 3, want 4`; an opener with no closer); dropping `lookOK`'s end-of-input clause rang in three tests, the last-byte closer among them. Both are now named by this alarm's neighbours rather than by luck.
@@ -161,6 +162,7 @@ tiles it
 **Expected:** each instance closes on the marker that opened it and not on the other opener
 **Refs:** crc-BracketGroup.md, seq-parse.md#1.4
 **Code:** sdom/parser_test.go
+**Alarm:** 15
 **Fire alarm:** make `closeGroup` accept any of the group's openers as the closer. Red: the second opener closes the first.
 **Inject:** sdom/bracket_parser.go:BracketParser.closeGroup
 **Pulled:** 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: `TestTheCloserIsTheOpenersOwnBytes` alone. Previously 2026-09-05 — rang: `TestTheCloserIsTheOpenersOwnBytes`, only that test; the injection sits in `matchCloser`, which `closeGroup` calls.
@@ -171,6 +173,7 @@ tiles it
 **Expected:** `xx` alone matches; `xxa` and `axx` are text; the emphasis nests — inner `**b**` and `*b*` each pair inside the outer — and `2 * 3` is text
 **Refs:** crc-BracketGroup.md
 **Code:** sdom/parser_test.go
+**Alarm:** 16
 **Fire alarm:** skip the boundary check for pattern matches. Red: `xx` fires inside `xxa`.
 **Inject:** sdom/bracket_parser.go:matchRegexp
 **Pulled:** 2026-09-25 — re-pulled at `matchRegexp`, where R358 moved the check so openers and closers share it; rang: `want O"xx" T" a " C"xx" T" xxa axx"`. Previously 2026-09-05 — rang: `TestAPatternOpenerHonoursWordBoundariesAndLookahead` — `xx` fired inside `xxa`, only that test.
@@ -181,6 +184,7 @@ tiles it
 **Expected:** both open the run group with their own bytes and close on the same
 **Refs:** crc-BracketParser.md, seq-parse.md#2.2.3
 **Code:** sdom/parser_test.go
+**Alarm:** 17
 **Fire alarm:** match the naming string as a prefix, as `matchInner` did. Red: the two-run opens as a one-run and the interior parses wrong.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchInner
 **Pulled:** 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: six carve and part-line tests — with the name prefix-matched, the `~~` group's hatch for emphasis never opens and every struck head misreads. Previously 2026-09-05 — rang: `TestAllowedInnerNamesAGroup` and, across the package line, `TestTheEscapeHatchesPair` (`"`": 0 paired groups, want 2`) — the pattern name never prefix-matches, so the hatch never opens.
@@ -191,9 +195,10 @@ tiles it
 **Expected:** `NewBracketParser` panics for each, and the message names the group
 **Refs:** crc-BracketLang.md
 **Code:** sdom/parser_test.go
+**Alarm:** 18
 **Fire alarm:** drop the exclusivity check. Red: the first case constructs.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
+**Pulled:** 2026-09-30 — re-pulled after R362 added the `BeforeOpen` compile to `check`; rang: this test (`Open and OpenRegex: constructed without panicking`) and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
 
 ## Test: Check returns what construction panics with
 **Purpose:** R354 — a table that is caller input is checked without a panic, and the check is the constructor's own
@@ -201,6 +206,7 @@ tiles it
 **Expected:** for each bad group `Check` returns an error whose text is exactly the constructor's panic; every shipped table, Python included, checks clean; the bad `IndentLang` does not
 **Refs:** crc-BracketLang.md
 **Code:** sdom/parser_test.go
+**Alarm:** 19
 **Fire alarm:** make `Check` discard the error and return nil. Red: all five bad groups report `Check <nil>` beside a panic, and the bad `IndentLang` checks clean.
 **Inject:** sdom/bracket.go:BracketLang.Check
 **Pulled:** 2026-09-25 — rang: all five bad groups `Check <nil>` beside the constructor's panic, and `an IndentLang with a bad group checks clean`.
@@ -211,9 +217,10 @@ tiles it
 **Expected:** each is refused
 **Refs:** crc-BracketLang.md
 **Code:** sdom/parser_test.go
+**Alarm:** 20
 **Fire alarm:** drop the comparison of named-group sets from `check`. Red: the three naming cases construct without error, each reported as `Check <nil>` with no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
+**Pulled:** 2026-09-30 — re-pulled after R362 changed `check`; rang: the three naming cases, each `Check <nil>, panic <nil>`, only this test. Previously 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
 
 ## Test: the any-close fallback ignores close-is-open groups
 **Purpose:** R297
@@ -228,6 +235,7 @@ tiles it
 **Expected:** the shorter runs are content; the three-run is a `Closer` paired with nothing and ends the span, the following two-run opens afresh; `Unpaired` lists the three-run alone and `Unclosed` lists the ended span's opener and the trailing one
 **Refs:** crc-BracketGroup.md, crc-BracketContext.md, seq-parse.md#1.4.1
 **Code:** sdom/parser_test.go
+**Alarm:** 21
 **Fire alarm:** ignore the flag — treat the longer run as content. Red: the three-run is inside one text node and nothing is unpaired.
 **Inject:** sdom/bracket_parser.go:BracketParser.otherRun
 **Pulled:** 2026-09-05 — rang: this test, the emphasis test and the carve's closes-nothing test — the three-run became content and nothing was unpaired.
@@ -295,7 +303,7 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** drop the check. Red: no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
+**Pulled:** 2026-09-30 — re-pulled after R362 changed `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
 **Alarm:** 11
 
 ## Test: BeforeOpen flanks an opener, wherever it is matched
