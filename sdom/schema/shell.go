@@ -1,7 +1,9 @@
 package schema
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 
 	"github.com/zot/simple-dom/sdom"
 )
@@ -26,7 +28,7 @@ var ShellLang = Lang{Bracket: &sdom.LangShell}
 
 const shellSeps = "\n;"
 
-// CRC: crc-ShellSchema.md | Seq: seq-declare.md#2 | R122, R136
+// CRC: crc-ShellSchema.md | Seq: seq-declare.md#2 | R122, R136, R370
 //
 // Shell runs the shell declaration pass. Both shapes it recognizes are
 // keyword-less, so every declaration's DeclarationType is zero-length — a marker
@@ -35,35 +37,32 @@ const shellSeps = "\n;"
 // Note that shell's word brackets put much of a file below top level: `if`,
 // `while`, `for` and `case` open groups, so assignments inside them are not sought
 // by a top-level scan.
+//
+// Every hit is found first and all are carved in one window, right to left, as Go's
+// pass explains: a window per declaration took `/usr/bin/libtool` to 1s against a
+// 66ms parse.
 func Shell(d *sdom.Doc, ctx *sdom.BracketContext) error {
+	hits := shellHits(d, ctx)
 	links := map[*sdom.DeclarationType][]*sdom.DeclarationName{}
-	done := map[int]bool{}
-	for {
-		hit := shellNext(d, ctx, done)
-		if hit == nil {
-			break
-		}
-		done[hit.abs] = true
-
-		var kw *sdom.DeclarationType
-		var names []*sdom.DeclarationName
-		err := d.Mutate(func() error {
-			kwNode, rest, err := carve(d, hit.node, hit.start, hit.start, sdom.NewDeclarationType)
+	split := splits{}
+	err := d.Mutate(func() error {
+		for i := len(hits) - 1; i >= 0; i-- {
+			hit := hits[i]
+			kw, rest, err := carveFrom(d, split, hit.node, hit.start, hit.start, sdom.NewDeclarationType)
 			if err != nil {
 				return err
 			}
-			kw = kwNode
+			// rest is new to this carve, so no earlier hit can name it: plain carve.
 			nm, _, err := carve(d, rest, 0, hit.end-hit.start, sdom.NewDeclarationName)
 			if err != nil {
 				return err
 			}
-			names = append(names, nm)
-			return nil
-		})
-		if err != nil {
-			return err
+			links[kw] = []*sdom.DeclarationName{nm}
 		}
-		links[kw] = names
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	ctx.SetDeclarations(links)
 	return nil
@@ -75,16 +74,19 @@ type shellHit struct {
 	start, end int
 }
 
-// CRC: crc-ShellSchema.md | Seq: seq-declare.md#1 | R131, R136
+// CRC: crc-ShellSchema.md | Seq: seq-declare.md#1 | R131, R136, R370
 //
-// shellNext finds the first unhandled declaration of either shape.
+// shellHits finds every declaration of either shape in one scan, in OFFSET order. A
+// node's function name ends it, and is met before the assignments earlier in the same
+// node, so the hits are sorted: right-to-left carving relies on it.
 //
 // The function form is recognized from NODES rather than from a pattern: the parse
 // has already turned `foo() {` into a text node, an opener, a closer and another
 // opener, and that sequence is what this looks for. No string match over the text
 // would see it, because the parens are not in the text any more.
-func shellNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *shellHit {
+func shellHits(d *sdom.Doc, ctx *sdom.BracketContext) []*shellHit {
 	ni := shellAssignRe.SubexpIndex("name")
+	var hits []*shellHit
 	for _, n := range d.Nodes() {
 		t, ok := n.(*sdom.Text)
 		if !ok || ctx.Enclosing(n) != nil {
@@ -93,26 +95,19 @@ func shellNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *shellH
 		body, _ := t.Render()
 
 		if m := shellTailRe.FindStringIndex(body); m != nil && shellIsFunc(d, ctx, n) {
-			abs := n.Location().Offset() + m[0]
-			if !done[abs] {
-				return &shellHit{abs: abs, node: n, start: m[0], end: m[1]}
-			}
+			hits = append(hits, &shellHit{abs: n.Location().Offset() + m[0], node: n, start: m[0], end: m[1]})
 		}
 		for _, m := range shellAssignRe.FindAllStringSubmatchIndex(body, -1) {
 			ns, ne := m[2*ni], m[2*ni+1]
-			abs := n.Location().Offset() + ns
-			if done[abs] {
-				continue
-			}
 			if usedCaret(body, m[0], shellSeps) &&
 				!ShellLang.precededBySeparator(d, ctx, n, shellSeps) {
-				done[abs] = true
 				continue
 			}
-			return &shellHit{abs: abs, node: n, start: ns, end: ne}
+			hits = append(hits, &shellHit{abs: n.Location().Offset() + ns, node: n, start: ns, end: ne})
 		}
 	}
-	return nil
+	slices.SortFunc(hits, func(a, b *shellHit) int { return cmp.Compare(a.abs, b.abs) })
+	return hits
 }
 
 // shellIsFunc reports whether n is followed by an empty paren group, which is what

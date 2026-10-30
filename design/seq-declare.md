@@ -1,5 +1,5 @@
 # Sequence: the declaration pass
-**Requirements:** R124, R131, R132, R134, R139, R145, R147, R148, R149, R367, R368
+**Requirements:** R124, R131, R132, R134, R139, R145, R147, R148, R149, R367, R368, R370
 
 Two diagrams: a schema walking a document, and what it does to the nodes it found.
 The pass runs **after** a parse, over the nodes that parse produced.
@@ -49,6 +49,8 @@ The pass runs **after** a parse, over the nodes that parse produced.
         recorded against its left remainder, and a later-carved hit's node resolved
         through that record at unchanged offsets — the left begins where the original
         began, and every hit's nodes lie at or after its keyword
-   2.7. Nothing was consumed that the parse had claimed. Only splits and kind
+   2.7. Python, Lua and Shell do the same (R370), sorting the hits by offset first and carving
+        through the shared record of left remainders
+   2.8. Nothing was consumed that the parse had claimed. Only splits and kind
         changes happened, so the flattened array is unchanged and no marker stopped
         being recognized

@@ -26,15 +26,14 @@ const pySeps = "\n;"
 // `def` followed by a newline is a syntax error, verified against CPython, so a
 // schema that insisted on the same node would be right to.
 type pyHit struct {
-	abs                int // document offset of the keyword, stable across carving
 	kwNode             sdom.Node
 	kwStart, kwEnd     int
 	nameStart, nameEnd int
 }
 
-// CRC: crc-PythonSchema.md | Seq: seq-declare.md#1 | R134, R190, R191
+// CRC: crc-PythonSchema.md | Seq: seq-declare.md#1 | R134, R190, R191, R370
 //
-// pyNext finds the first declaration not already handled.
+// pyHits finds every declaration in one scan, before anything is carved.
 //
 // R190: the predicate is Enclosing(n) == nil — BRACKET depth 0 — and it is
 // unchanged from Go's. A Python method sits inside its class body, which is an
@@ -46,8 +45,9 @@ type pyHit struct {
 // language. Go is depth 0 throughout, Java puts types at the top and members inside
 // them, JavaScript has no depth rule at all. That is why this is a per-schema pass
 // and not a driver with a depth setting.
-func pyNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *pyHit {
+func pyHits(d *sdom.Doc, ctx *sdom.BracketContext) []*pyHit {
 	kwi := pyDeclRe.SubexpIndex("kw")
+	var hits []*pyHit
 	for _, n := range d.Nodes() {
 		t, ok := n.(*sdom.Text)
 		if !ok || ctx.Enclosing(n) != nil {
@@ -56,10 +56,6 @@ func pyNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *pyHit {
 		body, _ := t.Render()
 		for _, m := range pyDeclRe.FindAllStringSubmatchIndex(body, -1) {
 			ks, ke := m[2*kwi], m[2*kwi+1]
-			abs := n.Location().Offset() + ks
-			if done[abs] {
-				continue
-			}
 			// R134: a match at the head of a text node begins a statement only when
 			// the preceding top-level content ends with a separator. Reached often
 			// here, because a comment's closing newline is a Closer rather than a
@@ -67,18 +63,16 @@ func pyNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *pyHit {
 			// its node with no separator in front of it.
 			if usedCaret(body, m[0], pySeps) &&
 				!PythonLang.precededBySeparator(d, ctx, n, pySeps) {
-				done[abs] = true
 				continue
 			}
 			ns, ne, ok := pyNameAfter(body, ke)
 			if !ok {
-				done[abs] = true
 				continue
 			}
-			return &pyHit{abs: abs, kwNode: n, kwStart: ks, kwEnd: ke, nameStart: ns, nameEnd: ne}
+			hits = append(hits, &pyHit{kwNode: n, kwStart: ks, kwEnd: ke, nameStart: ns, nameEnd: ne})
 		}
 	}
-	return nil
+	return hits
 }
 
 // CRC: crc-PythonSchema.md | Seq: seq-declare.md#1.4 | R132, R148, R189
@@ -105,41 +99,38 @@ func pyNameAfter(body string, after int) (start, end int, ok bool) {
 	return after + m[0], after + m[1], true
 }
 
-// CRC: crc-PythonSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R189
+// CRC: crc-PythonSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R189, R370
 //
 // Python runs the Python declaration pass over an already-parsed document.
 //
-// One declaration per mutation window, for the reason Go's pass records: targets
-// must be resolved before entering one, because navigation refuses inside, and
-// carving invalidates the node references a later hit in the same node would need.
+// Every hit is found first and all are carved in one mutation window, right to left,
+// for the reason Go's pass records: a window per declaration rebuilt the whole
+// document each time — `_pydecimal.py` took 1.3s against a 66ms parse.
 //
 // The keyword and the name share a node here — always, unlike Go — so the carve of
 // the name runs against what the keyword's carve left to its right.
 func Python(d *sdom.Doc, ctx *sdom.BracketContext) error {
+	hits := pyHits(d, ctx)
 	links := map[*sdom.DeclarationType][]*sdom.DeclarationName{}
-	done := map[int]bool{}
-	for {
-		hit := pyNext(d, ctx, done)
-		if hit == nil {
-			break
-		}
-		done[hit.abs] = true
-
-		var kw *sdom.DeclarationType
-		var name *sdom.DeclarationName
-		err := d.Mutate(func() error {
-			var rest sdom.Node
-			var err error
-			if kw, rest, err = carve(d, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType); err != nil {
+	split := splits{}
+	err := d.Mutate(func() error {
+		for i := len(hits) - 1; i >= 0; i-- {
+			hit := hits[i]
+			kw, rest, err := carveFrom(d, split, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
+			if err != nil {
 				return err
 			}
-			name, _, err = carve(d, rest, hit.nameStart-hit.kwEnd, hit.nameEnd-hit.kwEnd, sdom.NewDeclarationName)
-			return err
-		})
-		if err != nil {
-			return err
+			// rest is new to this carve, so no earlier hit can name it: plain carve.
+			name, _, err := carve(d, rest, hit.nameStart-hit.kwEnd, hit.nameEnd-hit.kwEnd, sdom.NewDeclarationName)
+			if err != nil {
+				return err
+			}
+			links[kw] = []*sdom.DeclarationName{name}
 		}
-		links[kw] = []*sdom.DeclarationName{name}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	ctx.SetDeclarations(links)
 	return nil

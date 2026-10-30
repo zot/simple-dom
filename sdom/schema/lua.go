@@ -66,32 +66,32 @@ func luaNameAfter(d *sdom.Doc, ctx *sdom.BracketContext, from sdom.Node, after i
 // luaIdentRe admits the dotted and colon forms a module uses.
 var luaIdentRe = regexp.MustCompile(`[\pL_][\pL\pN_.:]*`)
 
-// CRC: crc-LuaSchema.md | Seq: seq-declare.md#2 | R122, R131, R135
+// CRC: crc-LuaSchema.md | Seq: seq-declare.md#2 | R122, R131, R135, R370
 //
 // Lua runs the Lua declaration pass. It recognizes three shapes: `local`, a bare
 // `function` opener at a statement start, and a keyword-less assignment.
+//
+// Every hit is found first and all are carved in one window, right to left, as Go's
+// pass explains: a window per declaration took ark's 2,634-line `app.lua` to 1.5s
+// against an 18ms parse.
 func Lua(d *sdom.Doc, ctx *sdom.BracketContext) error {
+	hits := luaHits(d, ctx)
 	links := map[*sdom.DeclarationType][]*sdom.DeclarationName{}
-	done := map[int]bool{}
-	for {
-		hit := luaNext(d, ctx, done)
-		if hit == nil {
-			break
-		}
-		done[hit.abs] = true
-
-		var kw *sdom.DeclarationType
-		var names []*sdom.DeclarationName
-		err := d.Mutate(func() error {
+	split := splits{}
+	err := d.Mutate(func() error {
+		for i := len(hits) - 1; i >= 0; i-- {
+			hit := hits[i]
+			var kw *sdom.DeclarationType
 			var rest sdom.Node
 			var err error
 			if hit.kwIsNode {
-				// `function` is already its own node: re-type it whole.
+				// `function` is already its own node: re-type it whole. Nothing is
+				// split, so it leaves no remainder for an earlier hit to resolve.
 				body, _ := hit.kwNode.Render()
 				kw = sdom.NewDeclarationType(body, hit.kwNode.Location())
 				err = d.Replace(hit.kwNode, kw)
 			} else {
-				kw, rest, err = carve(d, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
+				kw, rest, err = carveFrom(d, split, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
 			}
 			if err != nil {
 				return err
@@ -100,24 +100,22 @@ func Lua(d *sdom.Doc, ctx *sdom.BracketContext) error {
 			if target == hit.kwNode && !hit.kwIsNode {
 				target, ns, ne = rest, ns-hit.kwEnd, ne-hit.kwEnd
 			}
-			nm, _, err := carve(d, target, ns, ne, sdom.NewDeclarationName)
+			nm, _, err := carveFrom(d, split, target, ns, ne, sdom.NewDeclarationName)
 			if err != nil {
 				return err
 			}
-			names = append(names, nm)
-			return nil
-		})
-		if err != nil {
-			return err
+			links[kw] = []*sdom.DeclarationName{nm}
 		}
-		links[kw] = names
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	ctx.SetDeclarations(links)
 	return nil
 }
 
 type luaHit struct {
-	abs                int
 	kwNode             sdom.Node
 	kwIsNode           bool // the announcement IS a node, not a substring
 	kwStart, kwEnd     int
@@ -125,30 +123,42 @@ type luaHit struct {
 	nameStart, nameEnd int
 }
 
-// CRC: crc-LuaSchema.md | Seq: seq-declare.md#1.3 | R131
+// CRC: crc-LuaSchema.md | Seq: seq-declare.md#1.3 | R131, R370
 //
-// luaNext finds the first unhandled declaration. It tests node KINDS as well as
-// matching text, because Lua's `function` is an opener and no text pattern can
-// ever see it — which is the whole reason recognition is per-schema.
-func luaNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *luaHit {
+// luaHits finds every declaration in one scan, before anything is carved. It tests
+// node KINDS as well as matching text, because Lua's `function` is an opener and no
+// text pattern can ever see it — which is the whole reason recognition is per-schema.
+func luaHits(d *sdom.Doc, ctx *sdom.BracketContext) []*luaHit {
 	kwi, ni := luaDeclRe.SubexpIndex("kw"), luaDeclRe.SubexpIndex("name")
+	var hits []*luaHit
+	// claimed holds the offset of every name an earlier hit took. `local function f` is
+	// one declaration: `local` reaches f across the `function` opener, and the opener,
+	// met next, must not take f again. The pass that carved before rescanning got this
+	// for free, f being a DeclarationName by then and no longer text.
+	claimed := map[int]bool{}
+	add := func(h *luaHit) {
+		at := h.nameNode.Location().Offset() + h.nameStart
+		if !claimed[at] {
+			claimed[at] = true
+			hits = append(hits, h)
+		}
+	}
 	for _, n := range d.Nodes() {
 		if ctx.Enclosing(n) != nil {
 			continue
 		}
 		if o, ok := n.(*sdom.Opener); ok {
 			s, _ := o.Render()
-			abs := o.Location().Offset()
-			if s != "function" || done[abs] {
+			if s != "function" {
 				continue
 			}
 			nn, ns, ne := luaNameAfter(d, ctx, o, 0)
 			if nn == nil {
-				done[abs] = true
 				continue
 			}
-			return &luaHit{abs: abs, kwNode: o, kwIsNode: true,
-				nameNode: nn, nameStart: ns, nameEnd: ne}
+			add(&luaHit{kwNode: o, kwIsNode: true,
+				nameNode: nn, nameStart: ns, nameEnd: ne})
+			continue
 		}
 		t, ok := n.(*sdom.Text)
 		if !ok {
@@ -161,29 +171,24 @@ func luaNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *luaHit {
 			if !isKw {
 				ks, ke = m[2*ni], m[2*ni+1]
 			}
-			abs := n.Location().Offset() + ks
-			if done[abs] {
-				continue
-			}
 			if usedCaret(body, m[0], luaSeps) &&
 				!LuaLang.precededBySeparator(d, ctx, n, luaSeps) {
-				done[abs] = true
 				continue
 			}
 			if !isKw {
 				// The keyword-less branch: the match already IS the name, and the
 				// declaration has no keyword node of its own.
-				return &luaHit{abs: abs, kwNode: n, kwStart: ks, kwEnd: ks,
-					nameNode: n, nameStart: ks, nameEnd: ke}
+				add(&luaHit{kwNode: n, kwStart: ks, kwEnd: ks,
+					nameNode: n, nameStart: ks, nameEnd: ke})
+				continue
 			}
 			nn, ns, ne := luaNameAfter(d, ctx, n, ke)
 			if nn == nil {
-				done[abs] = true
 				continue
 			}
-			return &luaHit{abs: abs, kwNode: n, kwStart: ks, kwEnd: ke,
-				nameNode: nn, nameStart: ns, nameEnd: ne}
+			add(&luaHit{kwNode: n, kwStart: ks, kwEnd: ke,
+				nameNode: nn, nameStart: ns, nameEnd: ne})
 		}
 	}
-	return nil
+	return hits
 }

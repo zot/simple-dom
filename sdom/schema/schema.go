@@ -208,5 +208,34 @@ func carveSplit[N sdom.Node](d *sdom.Doc, n sdom.Node, start, end int,
 	return out, left, right, nil
 }
 
+// CRC: crc-DeclSchema.md | Seq: seq-declare.md#2.7 | R368, R370
+//
+// splits records every node a carve split against its left remainder, so a pass carving its hits
+// right to left in one window can resolve a node an earlier hit names. Split's left begins where
+// the original began, so the hit's offsets still hold in it; resolve loops, since a remainder may
+// itself have been split by a carve further left.
+type splits map[sdom.Node]sdom.Node
+
+func (s splits) resolve(n sdom.Node) sdom.Node {
+	for {
+		l, ok := s[n]
+		if !ok {
+			return n
+		}
+		n = l
+	}
+}
+
+// carveFrom is carve over the node n has become, recording the left remainder it leaves.
+func carveFrom[N sdom.Node](d *sdom.Doc, s splits, n sdom.Node, start, end int,
+	mk func(string, sdom.Loc) N) (N, sdom.Node, error) {
+	n = s.resolve(n)
+	out, left, right, err := carveSplit(d, n, start, end, mk)
+	if left != nil {
+		s[n] = left
+	}
+	return out, right, err
+}
+
 // identRe finds an identifier. \pL rather than \w so a name is not ASCII-only.
 var identRe = regexp.MustCompile(`[\pL_][\pL\pN_]*`)

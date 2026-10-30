@@ -300,6 +300,33 @@ naming a node that was split is resolved to that node's left remainder, at the s
 The scan is the one the per-hit pass ran, over the unsplit document, and the declarations it
 finds are the ones the per-hit pass found, node for node.
 
+**Every bundled pass has this shape**, not Go's alone. Measured 2026-10-30 on real files, the
+per-hit passes cost many times their parse, and the cost grew with the document as well as with
+what was found — `/usr/bin/libtool` declares all 148 of its names in its first half, yet doubling
+the file doubled the pass, since every window rebuilt the whole of it:
+
+| pass | file | parse | pass, a window per hit |
+|---|---|---|---|
+| Python | `_pydecimal.py`, 6,339 lines | 66 ms | 1,330 ms |
+| Python | `typing.py`, 3,819 lines | 31 ms | 901 ms |
+| Lua | ark's `app.lua`, 2,634 lines | 18 ms | 1,469 ms |
+| Shell | `libtool`, 13,264 lines | 66 ms | 1,013 ms |
+
+So Python, Lua and Shell find every hit first and carve them right to left in one window too, and
+the resolution through left remainders is one helper they share. **Hits are carved in offset
+order, not in the order a scan meets them:** Shell's scan takes a function's name, which ends its
+text node, before the assignments earlier in the same node. A Lua `function` is an opener retyped
+whole rather than split, so it leaves no remainder.
+
+**Lua's old pass also reported a function's body, and that was an artifact, not a feature**
+(Bill, 2026-10-30: top level only). Retyping a `function` opener as a `DeclarationType` dissolved
+its group at the window's rebuild, so the rescan that followed read the body as top level, and any
+statement beginning a line there — `self.x = 1`, `local v = 2` — became a declaration. A body on
+the same line as `()` escaped it, since nothing there begins a statement. Over the 168 Lua files
+under `~/work` the one-window pass drops 4,961 such names, every one inside a group in the parse,
+and adds none; what it finds at top level is unchanged. R141 already says declarations are sought
+over top-level nodes; the per-window pass simply did not keep to it.
+
 ## Scope
 
 **Top-level text nodes**, where *top level* means **bracket** depth 0. Scanning

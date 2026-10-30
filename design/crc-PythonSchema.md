@@ -1,5 +1,5 @@
 # PythonSchema
-**Requirements:** R189, R190, R191
+**Requirements:** R189, R190, R191, R370
 
 How Python announces a declaration. The third worked schema, and the one that
 proves the top-level predicate was never about indentation.
@@ -9,6 +9,7 @@ proves the top-level predicate was never about indentation.
 - its keywords: `def` and `class`
 
 ## Does
+- finds every hit in one scan (`pyHits`), then carves them right to left in one window (R370)
 - matches a keyword at a **statement start** over top-level text nodes
 - walks forward in the same text for the name — no receiver group intervenes, so
   this is Go's walk without the opener-skip step

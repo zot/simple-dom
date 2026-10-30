@@ -183,53 +183,31 @@ func goGroupBody(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after 
 func Go(d *sdom.Doc, ctx *sdom.BracketContext) error {
 	hits := goHits(d, ctx)
 	links := map[*sdom.DeclarationType][]*sdom.DeclarationName{}
-	// leftOf maps a node a carve split to its left remainder, and resolve follows it, since
-	// the remainder may itself have been split by a carve further left.
-	leftOf := map[sdom.Node]sdom.Node{}
-	resolve := func(n sdom.Node) sdom.Node {
-		for {
-			l, ok := leftOf[n]
-			if !ok {
-				return n
-			}
-			n = l
-		}
-	}
+	split := splits{}
 	err := d.Mutate(func() error {
 		for i := len(hits) - 1; i >= 0; i-- {
 			hit := hits[i]
-			kwNode := resolve(hit.kwNode)
-			kw, left, rest, err := carveSplit(d, kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
+			kw, rest, err := carveFrom(d, split, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
 			if err != nil {
 				return err
 			}
-			if left != nil {
-				leftOf[kwNode] = left
-			}
 			if hit.group != nil {
-				names, err := goCarveGroup(d, resolve(hit.group))
+				names, err := goCarveGroup(d, split.resolve(hit.group))
 				if err != nil {
 					return err
 				}
 				links[kw] = names
 				continue
 			}
-			var target sdom.Node
-			ns, ne := hit.nameStart, hit.nameEnd
+			target, ns, ne := hit.nameNode, hit.nameStart, hit.nameEnd
 			if hit.nameNode == hit.kwNode {
 				// The name shared the keyword's node, so it now lives in what
 				// remained to the right of it.
 				target, ns, ne = rest, ns-hit.kwEnd, ne-hit.kwEnd
-			} else {
-				target = resolve(hit.nameNode)
 			}
-			nm, left, _, err := carveSplit(d, target, ns, ne, sdom.NewDeclarationName)
+			nm, _, err := carveFrom(d, split, target, ns, ne, sdom.NewDeclarationName)
 			if err != nil {
 				return err
-			}
-			// rest is new to this carve, so no earlier hit can name it.
-			if left != nil && hit.nameNode != hit.kwNode {
-				leftOf[target] = left
 			}
 			links[kw] = []*sdom.DeclarationName{nm}
 		}

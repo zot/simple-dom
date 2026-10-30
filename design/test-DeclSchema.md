@@ -97,11 +97,10 @@ name is found **inside** the group the keyword opened
 `function` declaration vanishes, because `function` is an `Opener` and no text
 pattern can see it. `x = 1` still passes, so a Go-shaped fixture would report
 success.
-**Inject:** sdom/schema/lua.go:luaNext
-**Pulled:** 2026-08-31 — rang. Dropping the node-kind branch made every `function`
-declaration vanish, failing both the Lua span-lines case and the opener case, while
-`x = 1` kept passing — so a Go-shaped fixture would indeed have reported success.
-
+**Inject:** sdom/schema/lua.go:luaHits
+@alarm-hash: 7b516fb91cb796e8
+**Pulled:** 2026-10-30 — rang, by hand after re-siting onto `luaHits`, where mini-spec `#125` moved the node-kind branch from `luaNext`: with openers no longer tested, `function as an opener` got `""`, want `function[M.f] `; restore byte-clean
+*Pulled at `sdom/schema/lua.go:luaNext` — 2026-08-31 — rang. Dropping the node-kind branch made every `function` declaration vanish, failing both the Lua span-lines case and the opener case, while `x = 1` kept passing — so a Go-shaped fixture would indeed have reported success. — and the site has since moved, so this is history rather than a record.*
 ## Test: shell assignment is strict and a shell function is structural
 **Purpose:** R136 — the two schemas that look alike and are not
 **Input:** `NAME=value`, `NAME = value`, `foo() {\n  echo hi\n}`
@@ -172,9 +171,8 @@ node a later carve split names a node no longer in the document. Red: the pass f
 Split: node is not in this document`. And open a window per hit instead of one for the pass. Red:
 `eight declarations moved the generation 8 times, want 1`.
 **Inject:** sdom/schema/golang.go:Go
-@alarm-hash: 55db7da4f93e20a9
-**Pulled:** 2026-10-30 — rang twice, by hand after simplification at mini-spec `#123`: with `resolve` returning the node unchanged, the pass fails with `sdom: Split: node is not in this document`; with a window opened per hit, `eight declarations moved the generation 8 times, want 1`; restore byte-clean
-
+@alarm-hash: 5294ff564ee0a606
+**Pulled:** 2026-10-30 — rang twice, by hand after mini-spec `#125` moved `Go` onto the shared `splits` and `carveFrom`: carving the keyword through a fresh record, so nothing resolves, `pass: sdom: Split: node is not in this document`; with a window per hit, `eight declarations moved the generation 8 times, want 1`; restore byte-clean *Earlier —* 2026-10-30 — rang twice, by hand after simplification at mini-spec `#123`: with `resolve` returning the node unchanged, the pass fails with `sdom: Split: node is not in this document`; with a window opened per hit, `eight declarations moved the generation 8 times, want 1`; restore byte-clean
 ## Test: a generic func is a declaration
 **Purpose:** R369 — mini-spec's gap `O46`: a generic function was not a declaration at all
 **Input:** `func popFront[T any](q *[]T) T`, `func f[K comparable, V any](m map[K]V)`, `func b [T
@@ -190,3 +188,32 @@ Red: `generic` got `""`, want `func[popFront] `.
 **Inject:** sdom/schema/golang.go:goSameLine
 @alarm-hash: 7aef870dcab35f55
 **Pulled:** 2026-10-30 — rang, by hand after simplification at mini-spec `#124`: with the type-parameter group no longer jumped, `generic`, `generic, two parameters` and `generic, spaced` lose their declarations; restore byte-clean
+
+## Test: every pass is one window, and Lua's is top level only
+**Purpose:** R370, R371 — Python, Lua and Shell carved as Go is, and the Lua body the per-window pass misread
+**Input:** Python `def a`, `def b`, `class C` with a method; Lua `local a = 1; local b = 2` in one node, a
+method whose body sits on its own lines (`self.x = 1`, `local v = 2`), and `c = 3`; Shell `A=1`, `B=2`,
+`foo() { :; }` and `C=3`, the first three names in one text node; the generation read around each pass
+**Expected:** each pass moves the generation once and changes no byte; Python `a b C m`; Lua `a b A:m c` and
+nothing from the body; Shell `A B foo C`
+**Refs:** crc-DeclSchema.md, crc-ShellSchema.md, crc-LuaSchema.md, seq-declare.md#2.7
+**Code:** sdom/schema/declaration_test.go
+**Alarm:** 11
+**Fire alarm:** drop the sort from `shellHits`, so the hits are carved in scan order and `foo`, met before the
+assignments in its node, is carved at offsets that now point into a split's right. Red: the shell case fails.
+**Inject:** sdom/schema/shell.go:shellHits
+@alarm-hash: f9a8670a7967196d
+**Pulled:** 2026-10-30 — rang, by hand after simplification at mini-spec `#125`: with the sort dropped from `shellHits`, the shell case fails with `sdom: Split at 8 is outside a node of 4 bytes` — `foo` carved at offsets that point into a split's right; restore byte-clean
+
+## Test: a Lua name is taken once
+**Purpose:** R371 — `local function f` is one declaration, though two announcements reach `f`
+**Input:** `local function f(a) return a end`
+**Expected:** `local[f]` alone
+**Refs:** crc-LuaSchema.md
+**Code:** sdom/schema/declaration_test.go
+**Alarm:** 12
+**Fire alarm:** drop the `claimed` check in `luaHits`, so the `function` opener after `local` takes `f` as
+well. Red: `local function` got `local[] function[f]`.
+**Inject:** sdom/schema/lua.go:luaHits
+@alarm-hash: 7b516fb91cb796e8
+**Pulled:** 2026-10-30 — rang, by hand after simplification at mini-spec `#125`: with the `claimed` check dropped, `local function` fails — the opener takes `f` again; restore byte-clean

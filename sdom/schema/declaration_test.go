@@ -27,6 +27,12 @@ type pass func(*sdom.Doc, *sdom.BracketContext) error
 func decls(t *testing.T, src string, lang *sdom.BracketLang, p pass) string {
 	t.Helper()
 	d, ctx := parse(src, 0, lang)
+	return passDecls(t, d, ctx, src, p)
+}
+
+// passDecls is decls over a document the caller parsed, for a parser decls does not drive.
+func passDecls(t *testing.T, d *sdom.Doc, ctx *sdom.BracketContext, src string, p pass) string {
+	t.Helper()
 	if err := p(d, ctx); err != nil {
 		t.Fatalf("pass: %v", err)
 	}
@@ -326,5 +332,41 @@ func TestGoCarvesEveryDeclarationInOneWindow(t *testing.T) {
 	}
 	if moved := d.Generation() - before; moved != 1 {
 		t.Errorf("eight declarations moved the generation %d times, want 1 — one window for the pass", moved)
+	}
+}
+
+// CRC: crc-DeclSchema.md | Seq: seq-declare.md#2.7 | R370, R371
+//
+// Python, Lua and Shell are one window per pass too, each over a fixture whose carves split
+// nodes other hits name. Shell's has assignments before a function name in ONE text node, which
+// its scan meets name-first: carved in scan order, the function's offsets would point into the
+// right of a split, not the left. Lua's has a function body laid out on its own lines, which the
+// per-window pass reported as declarations once retyping the opener had dissolved its group.
+func TestEveryPassIsOneWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name, src, want string
+		parse           func(string) (*sdom.Doc, *sdom.BracketContext)
+		p               pass
+	}{
+		{"python", "def a(): pass\ndef b(): pass\nclass C:\n    def m(self): pass\n", "def[a] def[b] class[C] def[m] ",
+			func(src string) (*sdom.Doc, *sdom.BracketContext) {
+				ip := sdom.NewIndentParser(&sdom.LangPython)
+				return sdom.Parse(src, 0, ip), ip.Brackets().Context()
+			}, Python},
+		{"lua", "local a = 1; local b = 2\nfunction A:m()\n    self.x = 1\n    local v = 2\nend\nc = 3\n", "local[a] local[b] function[A:m] [c] ",
+			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangLua) }, Lua},
+		{"shell", "A=1\nB=2\nfoo() { :; }\nC=3\n", "[A] [B] [foo] [C] ",
+			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangShell) }, Shell},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, ctx := tc.parse(tc.src)
+			before := d.Generation()
+			if got := passDecls(t, d, ctx, tc.src, tc.p); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+			if moved := d.Generation() - before; moved != 1 {
+				t.Errorf("the pass moved the generation %d times, want 1 — one window for the pass", moved)
+			}
+		})
 	}
 }

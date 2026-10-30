@@ -1,5 +1,5 @@
 # LuaSchema
-**Requirements:** R135, R136
+**Requirements:** R135, R136, R370, R371
 
 The case that breaks anything written against Go. Lua announces a declaration two
 ways at once, and one of them is not text at all.
@@ -11,6 +11,9 @@ ways at once, and one of them is not text at all.
 - its comment markers: `--`, and `--[[` at every level (`--[==[`)
 
 ## Does
+- scans top level only, as the parse found it: a function's body is never scanned, and a name an
+  earlier hit took is not taken again by the opener after it (`claimed`, R371)
+- finds every hit in one scan (`luaHits`), then carves them right to left in one window (R370)
 - matches one alternation with a `kw` branch and a `name` branch, over top-level
   text
 - also treats a `function` opener met at a statement start as an announcement

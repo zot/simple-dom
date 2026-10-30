@@ -440,6 +440,8 @@
 - **R367:** Go's pass finds every declaration in **one scan over the unsplit document**, then carves them all in **one mutation window**; the declarations it finds are the ones a pass carving each in its own window would find, node for node
 - **R368:** The hits are carved **right to left**, and a hit naming a node that a later hit's carve split is resolved to that node's **left remainder**, at the same offsets — `Split`'s left begins where the original began, and every hit's nodes lie at or after its keyword
 - **R369:** A **generic** `func` is a declaration: its name reaches the `[` of its type-parameter list without crossing a newline, and the list's `]` reaches the opening parenthesis the same way; what lies inside the brackets is not examined
+- **R370:** The Python, Lua and Shell passes likewise find every hit in **one scan** and carve them all in **one mutation window**, in **descending offset order** — not the order the scan met them — resolving split nodes to their left remainders through one helper the schemas share; the declarations found are the ones the per-hit passes found, node for node
+- **R371:** A Lua function's body is **not scanned**: only what the parse puts at top level is sought, so a statement inside `function` … `end` is never a declaration, however it is laid out; a name one hit has taken (`local function f`) is not taken again by the `function` opener that follows it
 
 ## Feature: lists
 **Source:** specs/lists.md

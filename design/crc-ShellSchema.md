@@ -1,5 +1,5 @@
 # ShellSchema
-**Requirements:** R136
+**Requirements:** R136, R370
 
 The case with no keyword at all, and the one whose assignment rule is stricter
 than it looks.
@@ -10,6 +10,8 @@ than it looks.
 - its comment marker: `#`
 
 ## Does
+- finds every hit in one scan (`shellHits`) and sorts them by offset — a function's name ends its
+  node and is met before the assignments earlier in it — then carves them in one window (R370)
 - matches `(?:^|[\n;])[ \t]*(?P<name>\w+)=` over top-level text
 - recognizes a function by nodes: a name in text, then an empty paren group, then
   a brace

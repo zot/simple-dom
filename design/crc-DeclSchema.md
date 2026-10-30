@@ -1,5 +1,5 @@
 # DeclSchema
-**Requirements:** R129, R130, R131, R132, R133, R134, R138, R141, R142, R143, R144, R145, R146, R147, R149, R150
+**Requirements:** R129, R130, R131, R132, R133, R134, R138, R141, R142, R143, R144, R145, R146, R147, R149, R150, R370
 
 The role, not a type. A schema knows how **one language** announces a declaration,
 and drives `sdom`'s machinery with that knowledge. Bundled: Go, TypeScript,
@@ -17,6 +17,8 @@ JavaScript, Lua and Shell, with Python following the indent parser.
 - finds what announces each declaration, over the top-level nodes
 - walks **forward in document order** to the name
 - splits the text at the keyword's and the name's edges, and re-types the halves
+- carves a pass's hits in one window, in descending offset order, each through `splits` — the
+  record of every split node's left remainder, resolved before each carve (`carveFrom`, R370)
 - fills in the declaration links its context holds
 
 ## Constraints
