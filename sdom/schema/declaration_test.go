@@ -144,6 +144,14 @@ func TestGoFuncNameReachesItsParen(t *testing.T) {
 		{"a comment between", "func bar /* c */ (x int) {\n}\n", "func[bar] "},
 		{"a newline between", "func\n\nbaz\n (x int)\n{\n}\n", ""},
 		{"a comment carrying a newline", "func qux /*\n*/ (x int) {\n}\n", ""},
+		// R369 — generics, each verified against the compiler on 2026-10-30.
+		{"generic", "func popFront[T any](q *[]T) T {\n}\n", "func[popFront] "},
+		{"generic, two parameters", "func f[K comparable, V any](m map[K]V) {\n}\n", "func[f] "},
+		{"generic, spaced", "func b [T any] (x T) {\n}\n", "func[b] "},
+		{"generic, list across lines", "func e[\n\tT any,\n](x T) {\n}\n", "func[e] "},
+		{"generic, a newline after the list", "func c[T any]\n(x T) {\n}\n", ""},
+		{"generic, a newline before the list", "func d\n[T any](x T) {\n}\n", ""},
+		{"a method on a generic receiver", "func (b *Box[T]) Get() T {\n}\n", "func[Get] "},
 	} {
 		check(t, tc.name, tc.src, &sdom.LangGo, Go, tc.want)
 	}
@@ -294,5 +302,29 @@ func TestDeclarationNamesAreTheDocumentsOwnNodes(t *testing.T) {
 	}
 	if _, err := ctx.DeclarationNames(types[0]); !errors.Is(err, sdom.ErrDeclarationsStale) {
 		t.Errorf("after a structural change: err = %v, want ErrDeclarationsStale", err)
+	}
+}
+
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.6 | R367, R368
+//
+// The whole pass is one mutation window, so the generation moves once however many
+// declarations it carves — and carving right to left still finds every name where a carve
+// split a node an earlier hit names: two declarations in one text node, and a name node that
+// also holds the next declaration's keyword.
+func TestGoCarvesEveryDeclarationInOneWindow(t *testing.T) {
+	src := "var a int; var b int\n" +
+		"type /* c */ A int; type B int\n" +
+		"const (\n\tX = 1\n\tY, Z = 2, 3\n)\n" +
+		"func (r *R) M() {}\n" +
+		"func f() {}; func g() {}\n"
+	check(t, "shared nodes", src, &sdom.LangGo, Go,
+		"var[a] var[b] type[A] type[B] const[X Y Z] func[M] func[f] func[g] ")
+	d, ctx := parse(src, 0, &sdom.LangGo)
+	before := d.Generation()
+	if err := Go(d, ctx); err != nil {
+		t.Fatal(err)
+	}
+	if moved := d.Generation() - before; moved != 1 {
+		t.Errorf("eight declarations moved the generation %d times, want 1 — one window for the pass", moved)
 	}
 }

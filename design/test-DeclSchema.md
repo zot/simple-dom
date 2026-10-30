@@ -136,18 +136,8 @@ though Go accepts both — and this is not hypothetical, it is what the first
 implementation did. Injecting the opposite — dropping the check entirely — turns
 the two illegal forms green instead, so both directions are worth trying.
 **Inject:** sdom/schema/golang.go:goSameLine
-**Pulled:** 2026-08-31 — rang in **both** directions, as this alarm asks.
-
-*Tightening to abutment* rejected `func foo (x int) {` and `func bar /* c */ (x int)
-{`, both legal Go — and took `TestCommentsAnywhereInASignature` and
-`TestANameIsSlicedOutOfTheMiddle` down with them. That is not a hypothetical
-regression: it is what the first implementation did, and this is the injection that
-caught it.
-
-*Dropping the check* accepted `func` ⏎⏎ `baz` ⏎ ` (x int)` and `func qux /*` ⏎ `*/ (x
-int) {`, both of which Go rejects. Two directions, two different failures, one
-correct rule between them.
-
+@alarm-hash: 7aef870dcab35f55
+**Pulled:** 2026-10-30 — rang in both directions again, by hand after mini-spec `#124` gave `goSameLine` the generic case: tightened to abutment, `a space between`, `a comment between` and `generic, spaced` are refused, with `TestCommentsAnywhereInASignature` and `TestANameIsSlicedOutOfTheMiddle` red beside them; with the check dropped, `a newline between`, `a comment carrying a newline` and `generic, a newline after the list` are accepted; restore byte-clean *Earlier —* 2026-08-31 — rang in **both** directions, as this alarm asks. *Tightening to abutment* rejected `func foo (x int) {` and `func bar /* c */ (x int) {`, both legal Go — and took `TestCommentsAnywhereInASignature` and `TestANameIsSlicedOutOfTheMiddle` down with them. That is not a hypothetical regression: it is what the first implementation did, and this is the injection that caught it. *Dropping the check* accepted `func` ⏎⏎ `baz` ⏎ ` (x int)` and `func qux /*` ⏎ `*/ (x int) {`, both of which Go rejects. Two directions, two different failures, one correct rule between them.
 ## Test: a grouped declaration yields every name
 **Purpose:** R139, R140 — one group, many names, and the capture that loses one
 **Input:** `const (\n\tA = 1\n\tB, C = 2, 3\n)`
@@ -165,3 +155,38 @@ Red: `C` is missing — a repeated capture reports only its last iteration, so
 the wrong casualty; on this fixture the repeated group keeps its **last** iteration and
 `B` is what disappears. The mechanism is confirmed exactly; only which name it eats
 depends on the input, which is itself the argument for a multi-name fixture.
+
+## Test: a Go pass is one window, carved right to left
+**Purpose:** R367, R368 — the pass's cost, and the resolution that makes one window possible
+**Input:** eight declarations whose carves split nodes other hits name: `var a int; var b int` in
+one text node, `type /* c */ A int; type B int` (a name node that also holds the next keyword), a
+grouped `const`, a method, and `func f() {}; func g() {}`; the document's generation read before
+and after the pass
+**Expected:** every keyword with its names, in order, the bytes unchanged; the generation moves
+once
+**Refs:** crc-GoSchema.md, seq-declare.md#2.6
+**Code:** sdom/schema/declaration_test.go
+**Alarm:** 9
+**Fire alarm:** resolve no split node — carve each hit at the node the scan found, so a hit whose
+node a later carve split names a node no longer in the document. Red: the pass fails with `sdom:
+Split: node is not in this document`. And open a window per hit instead of one for the pass. Red:
+`eight declarations moved the generation 8 times, want 1`.
+**Inject:** sdom/schema/golang.go:Go
+@alarm-hash: 55db7da4f93e20a9
+**Pulled:** 2026-10-30 — rang twice, by hand after simplification at mini-spec `#123`: with `resolve` returning the node unchanged, the pass fails with `sdom: Split: node is not in this document`; with a window opened per hit, `eight declarations moved the generation 8 times, want 1`; restore byte-clean
+
+## Test: a generic func is a declaration
+**Purpose:** R369 — mini-spec's gap `O46`: a generic function was not a declaration at all
+**Input:** `func popFront[T any](q *[]T) T`, `func f[K comparable, V any](m map[K]V)`, `func b [T
+any] (x T)`, a type-parameter list broken across lines inside its brackets, `func c[T any]` ⏎ `(x
+T)`, `func d` ⏎ `[T any](x T)`, and a method on a generic receiver
+**Expected:** the first four and the method are declarations; the two with a newline outside the
+brackets are not — each as the Go compiler judged it on 2026-10-30
+**Refs:** crc-GoSchema.md
+**Code:** sdom/schema/declaration_test.go
+**Alarm:** 10
+**Fire alarm:** stop jumping the type-parameter group, so a `[` after the name is refused as it was.
+Red: `generic` got `""`, want `func[popFront] `.
+**Inject:** sdom/schema/golang.go:goSameLine
+@alarm-hash: 7aef870dcab35f55
+**Pulled:** 2026-10-30 — rang, by hand after simplification at mini-spec `#124`: with the type-parameter group no longer jumped, `generic`, `generic, two parameters` and `generic, spaced` lose their declarations; restore byte-clean

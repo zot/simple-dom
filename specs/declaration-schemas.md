@@ -231,6 +231,15 @@ newline. So the test runs over the **source span** between the name and the pare
 where comment bytes are included by construction and the last case needs no rule of
 its own. It applies to `func` alone.
 
+**A generic function's type parameters sit between the name and the paren**, and the same
+rule reaches across them (mini-spec's gap `O46`, 2026-10-30: `func popFront[T any](q *[]T) T`
+was not a declaration at all). *Verified against the compiler, 2026-10-30:* `func b [T any]
+(x T) {` is legal, and so is a type-parameter list broken across lines inside its brackets —
+but `func c[T any]` ⏎ `(x T)` and `func d` ⏎ `[T any](x T)` are not, a semicolon being
+inserted after the `]` or the name. So the name must reach its `[` without crossing a newline,
+and the list's `]` must reach the `(` the same way; what lies inside the brackets is not
+examined.
+
 **Lua's schema imposes no such rule**, because Lua has none: the same layout runs.
 
 So the general walk described above is the *loosest* a schema may be, not what one
@@ -270,6 +279,26 @@ them stays as ordinary siblings.
 group.** A repeated capture reports only its last iteration — `B, C, D` yields `B`
 and `D`, losing `C` — so the list is one group and the identifiers come out of it.
 The same shape covers `A = 1`, `B, C = 2, 3` and `D, E int`.
+
+## One mutation window per pass
+
+**Go's pass finds every declaration in one scan, then carves them all in one window.** A
+window ends in a rebuild of the whole document's derived indices, so a window per
+declaration is quadratic in what the pass finds, and so is a rescan from the top for each
+next hit. Measured 2026-10-30 by mini-spec, the first consumer to measure it: ark's `db.go`,
+6,034 lines, took 1,496 ms against a 38 ms parse, and doubling a file quadrupled the time.
+
+**The obstacle is the one the earlier shape named:** a carve splits a node a later carve still
+points at, and navigation refuses inside a window, so a hit cannot be looked up again
+mid-window. Two facts dissolve it. `Split` replaces a node with a **left** and a **right** of its
+own, and the left begins where the original began, so offsets measured from the original's
+start still hold in the left. And every hit's nodes lie at or after its keyword, while the bytes
+before a keyword belong to earlier hits. So the hits are carved **right to left**: each carve
+leaves the bytes of every earlier hit in the left remainder of whatever it split, and a hit
+naming a node that was split is resolved to that node's left remainder, at the same offsets.
+
+The scan is the one the per-hit pass ran, over the unsplit document, and the declarations it
+finds are the ones the per-hit pass found, node for node.
 
 ## Scope
 

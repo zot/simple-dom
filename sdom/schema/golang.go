@@ -29,7 +29,6 @@ var GoLang = Lang{Bracket: &sdom.LangGo}
 const goSeps = "\n;"
 
 type goHit struct {
-	abs                int // document offset of the keyword, stable across carving
 	kwNode             sdom.Node
 	kwStart, kwEnd     int
 	nameNode           sdom.Node // nil when the declaration is a group
@@ -37,7 +36,7 @@ type goHit struct {
 	group              sdom.Node // the single text node inside a grouped declaration
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#1 | R151
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#1 | R151, R369
 //
 // goSameLine reports whether a name reaches its opening paren without crossing a
 // newline. That is exactly what semicolon insertion makes required, and it lets
@@ -58,21 +57,39 @@ func goSameLine(d *sdom.Doc, ctx *sdom.BracketContext, nameNode sdom.Node, nameE
 		// whether something else follows the name inside its own node.
 		return false
 	}
+	from := nameNode.Location().Offset() + nameEnd
+	// R369 — a generic func's type parameters sit between the name and the paren. The rule
+	// holds on both sides of them, since a semicolon is inserted after a `]` at a line's end as
+	// after the name; inside the brackets, newlines are legal and nothing is examined.
+	if s, _ := o.Render(); s == "[" {
+		c := ctx.Closer(o)
+		if c == nil || !sameLine(d.Source(), from, o.Location().Offset()) {
+			return false
+		}
+		cs, _ := c.Render()
+		from = c.Location().Offset() + len(cs)
+		if o, ok = GoLang.skipForward(d, ctx, d.Next(c)).(*sdom.Opener); !ok {
+			return false
+		}
+	}
 	if s, _ := o.Render(); s != "(" {
 		return false
 	}
-	src := d.Source()
-	start := nameNode.Location().Offset() + nameEnd
-	end := o.Location().Offset()
+	return sameLine(d.Source(), from, o.Location().Offset())
+}
+
+// sameLine reports whether src[start:end] crosses no newline; a span out of order or out of
+// bounds is not on one line.
+func sameLine(src string, start, end int) bool {
 	if start < 0 || end > len(src) || start > end {
 		return false
 	}
 	return !strings.ContainsRune(src[start:end], '\n')
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#1 | R131, R134, R138, R141
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#1 | R131, R134, R138, R141, R367
 //
-// goNext finds the first declaration not already handled.
+// goHits finds every declaration in one scan, before anything is carved.
 //
 // R133: recognition runs over TOP-LEVEL text nodes only, so commented-out code
 // cannot match — a comment is a bracket group and its interior is not top level,
@@ -82,10 +99,12 @@ func goSameLine(d *sdom.Doc, ctx *sdom.BracketContext, nameNode sdom.Node, nameE
 // a declaration, so indentation is irrelevant to recognition; a tool emitting a
 // matching indent reads it from the preceding text.
 //
-// Hits are keyed by absolute document offset rather than by node, because carving
-// replaces nodes while leaving every byte where it was.
-func goNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *goHit {
+// Every hit is read from the unsplit document, which is what the pass that carved each
+// before finding the next also read: a match at a carve's remainder fails the
+// statement-start test there exactly as it fails it inside the whole node.
+func goHits(d *sdom.Doc, ctx *sdom.BracketContext) []*goHit {
 	kwi := goDeclRe.SubexpIndex("kw")
+	var hits []*goHit
 	for _, n := range d.Nodes() {
 		t, ok := n.(*sdom.Text)
 		if !ok || ctx.Enclosing(n) != nil {
@@ -94,37 +113,31 @@ func goNext(d *sdom.Doc, ctx *sdom.BracketContext, done map[int]bool) *goHit {
 		body, _ := t.Render()
 		for _, m := range goDeclRe.FindAllStringSubmatchIndex(body, -1) {
 			ks, ke := m[2*kwi], m[2*kwi+1]
-			abs := n.Location().Offset() + ks
-			if done[abs] {
-				continue
-			}
 			if usedCaret(body, m[0], goSeps) &&
 				!GoLang.precededBySeparator(d, ctx, n, goSeps) {
-				done[abs] = true
 				continue
 			}
 			keyword := body[ks:ke]
-			hit := &goHit{abs: abs, kwNode: n, kwStart: ks, kwEnd: ke}
+			hit := &goHit{kwNode: n, kwStart: ks, kwEnd: ke}
 			if keyword != "func" {
 				if g := goGroupBody(d, ctx, n, ke); g != nil {
 					hit.group = g
-					return hit
+					hits = append(hits, hit)
+					continue
 				}
 			}
 			nn, ns, ne := goNameAfter(d, ctx, n, ke)
 			if nn == nil {
-				done[abs] = true
 				continue
 			}
 			if keyword == "func" && !goSameLine(d, ctx, nn, ne) {
-				done[abs] = true
 				continue
 			}
 			hit.nameNode, hit.nameStart, hit.nameEnd = nn, ns, ne
-			return hit
+			hits = append(hits, hit)
 		}
 	}
-	return nil
+	return hits
 }
 
 // CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R139
@@ -150,57 +163,80 @@ func goGroupBody(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after 
 	return inner
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R140, R148
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R140, R148, R367, R368
 //
 // Go runs the Go declaration pass over an already-parsed document.
 //
-// One declaration per mutation window, because targets must be resolved BEFORE
-// entering one — navigation refuses inside — and carving invalidates the node
-// references a later hit in the same node would have needed. Re-scanning per
-// declaration is O(n^2) over a document; there is no consumer to measure yet, and
-// the alternative threads remainders through hits that may span four nodes.
+// Every hit is found first, then all are carved in ONE mutation window. A window ends in
+// a rebuild of the whole document, so a window per declaration was quadratic in what the
+// pass found — 1.5s on a 6,000-line file against a 38ms parse, measured by mini-spec on
+// 2026-10-30 — and so was rescanning from the top for each next hit.
 //
-// The links are stamped AFTER the last window closes, since reading the generation
-// refuses inside one.
+// Targets must be resolved before the window, since navigation refuses inside one, and a
+// carve splits a node a later carve still names. So the hits are carved RIGHT TO LEFT:
+// Split's left remainder begins where the original began, and every hit's nodes lie at or
+// after its keyword, so each carve leaves every earlier hit's bytes in a left remainder, and
+// a hit naming a split node is resolved to that remainder at the same offsets.
+//
+// The links are stamped AFTER the window closes, since reading the generation refuses
+// inside one.
 func Go(d *sdom.Doc, ctx *sdom.BracketContext) error {
+	hits := goHits(d, ctx)
 	links := map[*sdom.DeclarationType][]*sdom.DeclarationName{}
-	done := map[int]bool{}
-	for {
-		hit := goNext(d, ctx, done)
-		if hit == nil {
-			break
+	// leftOf maps a node a carve split to its left remainder, and resolve follows it, since
+	// the remainder may itself have been split by a carve further left.
+	leftOf := map[sdom.Node]sdom.Node{}
+	resolve := func(n sdom.Node) sdom.Node {
+		for {
+			l, ok := leftOf[n]
+			if !ok {
+				return n
+			}
+			n = l
 		}
-		done[hit.abs] = true
-
-		var kw *sdom.DeclarationType
-		var names []*sdom.DeclarationName
-		err := d.Mutate(func() error {
-			var rest sdom.Node
-			var err error
-			if kw, rest, err = carve(d, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType); err != nil {
-				return err
-			}
-			if hit.group != nil {
-				names, err = goCarveGroup(d, hit.group)
-				return err
-			}
-			target, ns, ne := hit.nameNode, hit.nameStart, hit.nameEnd
-			if target == hit.kwNode {
-				// The name shared the keyword's node, so it now lives in what
-				// remained to the right of it.
-				target, ns, ne = rest, ns-hit.kwEnd, ne-hit.kwEnd
-			}
-			nm, _, err := carve(d, target, ns, ne, sdom.NewDeclarationName)
+	}
+	err := d.Mutate(func() error {
+		for i := len(hits) - 1; i >= 0; i-- {
+			hit := hits[i]
+			kwNode := resolve(hit.kwNode)
+			kw, left, rest, err := carveSplit(d, kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
 			if err != nil {
 				return err
 			}
-			names = append(names, nm)
-			return nil
-		})
-		if err != nil {
-			return err
+			if left != nil {
+				leftOf[kwNode] = left
+			}
+			if hit.group != nil {
+				names, err := goCarveGroup(d, resolve(hit.group))
+				if err != nil {
+					return err
+				}
+				links[kw] = names
+				continue
+			}
+			var target sdom.Node
+			ns, ne := hit.nameStart, hit.nameEnd
+			if hit.nameNode == hit.kwNode {
+				// The name shared the keyword's node, so it now lives in what
+				// remained to the right of it.
+				target, ns, ne = rest, ns-hit.kwEnd, ne-hit.kwEnd
+			} else {
+				target = resolve(hit.nameNode)
+			}
+			nm, left, _, err := carveSplit(d, target, ns, ne, sdom.NewDeclarationName)
+			if err != nil {
+				return err
+			}
+			// rest is new to this carve, so no earlier hit can name it.
+			if left != nil && hit.nameNode != hit.kwNode {
+				leftOf[target] = left
+			}
+			links[kw] = []*sdom.DeclarationName{nm}
 		}
-		links[kw] = names
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	ctx.SetDeclarations(links)
 	return nil

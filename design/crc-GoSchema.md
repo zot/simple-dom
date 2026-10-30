@@ -1,5 +1,5 @@
 # GoSchema
-**Requirements:** R137, R139, R140, R151
+**Requirements:** R137, R139, R140, R151, R367, R368, R369
 
 The worked example, and the shape TypeScript and JavaScript follow. Every Go
 declaration keyword is ordinary text, which is what makes it the easy case — and
@@ -15,6 +15,11 @@ what makes a schema written only against it fail to generalize.
 - treats an opener met after the keyword as a **receiver group**, jumping it
 - for a grouped declaration, runs a second pass over the single text node inside
   the parens
+- finds every declaration in one scan over the unsplit document (`goHits`), then carves
+  them all in one mutation window, right to left; a hit naming a node a later carve split
+  is resolved to that node's left remainder at the same offsets (`carveSplit`, R367, R368)
+- a generic `func`: the type-parameter group between the name and the paren is jumped,
+  the newline rule holding from the name to its `[` and from the `]` to the `(` (R369)
 
 ## Constraints
 - **The pattern consumes its separator and ends on `\b`.** Go's regexp supports

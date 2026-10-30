@@ -170,29 +170,42 @@ func usedCaret(body string, m0 int, seps string) bool {
 // It must run inside a mutation window.
 func carve[N sdom.Node](d *sdom.Doc, n sdom.Node, start, end int,
 	mk func(string, sdom.Loc) N) (N, sdom.Node, error) {
+	out, _, right, err := carveSplit(d, n, start, end, mk)
+	return out, right, err
+}
+
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.6 | R368
+//
+// carveSplit is carve that also returns the LEFT remainder, nil when start is 0. Split
+// replaces a node with a left and a right of its own, and the left begins where the
+// original began, so a caller carving right to left can resolve the original to it and keep
+// every offset it measured.
+func carveSplit[N sdom.Node](d *sdom.Doc, n sdom.Node, start, end int,
+	mk func(string, sdom.Loc) N) (N, sdom.Node, sdom.Node, error) {
 	var zero N
 
 	mid := n
+	var left sdom.Node
 	var err error
 	if start > 0 {
-		if _, mid, err = d.Split(n, start); err != nil {
-			return zero, nil, err
+		if left, mid, err = d.Split(n, start); err != nil {
+			return zero, nil, nil, err
 		}
 	}
 	var right sdom.Node
 	if t, ok := mid.(*sdom.Text); ok {
 		if body, _ := t.Render(); end-start < len(body) {
 			if mid, right, err = d.Split(mid, end-start); err != nil {
-				return zero, nil, err
+				return zero, nil, nil, err
 			}
 		}
 	}
 	body, _ := mid.Render()
 	out := mk(body, mid.Location())
 	if err = d.Replace(mid, out); err != nil {
-		return zero, nil, err
+		return zero, nil, nil, err
 	}
-	return out, right, nil
+	return out, left, right, nil
 }
 
 // identRe finds an identifier. \pL rather than \w so a name is not ASCII-only.

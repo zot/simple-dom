@@ -437,6 +437,9 @@
   being bracket groups, so the top-level predicate is unchanged.
 - **R191:** Which depths a language's declarations live at is a fact about that language rather
   than a parameter, which is why recognition is a per-schema pass and not a shared driver setting.
+- **R367:** Go's pass finds every declaration in **one scan over the unsplit document**, then carves them all in **one mutation window**; the declarations it finds are the ones a pass carving each in its own window would find, node for node
+- **R368:** The hits are carved **right to left**, and a hit naming a node that a later hit's carve split is resolved to that node's **left remainder**, at the same offsets — `Split`'s left begins where the original began, and every hit's nodes lie at or after its keyword
+- **R369:** A **generic** `func` is a declaration: its name reaches the `[` of its type-parameter list without crossing a newline, and the list's `]` reaches the opening parenthesis the same way; what lies inside the brackets is not examined
 
 ## Feature: lists
 **Source:** specs/lists.md
