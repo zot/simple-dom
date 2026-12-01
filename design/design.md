@@ -43,6 +43,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] crc-LuaSchema.md → `sdom/schema/lua.go`
 - [x] crc-ShellSchema.md → `sdom/schema/shell.go`
 - [ ] crc-PythonSchema.md → `sdom/schema/python.go`
+- [x] crc-TypeScriptSchema.md → `sdom/schema/typescript.go`
 - [x] crc-MarkdownParser.md → `sdom/schema/markdown.go`
 
 ### Sequences
@@ -69,6 +70,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [ ] test-Protocol.md → `sdom/protocol_test.go`
 - [ ] test-Indent.md → `sdom/indent_test.go`
 - [ ] test-PythonSchema.md → `sdom/schema/python_test.go`
+- [x] test-TypeScriptSchema.md → `sdom/schema/typescript_test.go`
 - [x] test-Declaration.md → `sdom/declaration_test.go`, `sdom/schema/declaration_test.go`
 - [x] test-DeclSchema.md → `sdom/schema/declaration_test.go`
 - [x] test-List.md → `sdom/list_test.go`
@@ -215,7 +217,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - T1: R69 retired by R121 (2026-08-31 carve Item 4: the shipped set grows to six with
   LangTypeScript and LangLua, and its selection rule gains a second job — serving the
   languages mini-spec reads, not only covering every BracketGroup field.)
-- [ ] O17: `R129` says the package bundles declaration schemas for Go, TypeScript, JavaScript,
+- [x] O17: `R129` says the package bundles declaration schemas for Go, TypeScript, JavaScript,
   Python, Lua and Shell. **Four exist** — `Go`, `Lua`, `Shell` and, since carve Item 5,
   `Python` — and there is still no `TypeScript` or `JavaScript` entry point. `validate` is green throughout, because `R129` has a design ref and
   an inline ref in `schema.go`: coverage is formally satisfied while the behaviour is absent,
@@ -371,3 +373,4 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] O28: Pending.Place accepts entry text that opens a bracket group never closed (a lone asterisk in a status, measured 2026-09-06 on this queue): the entry itself reads back, so the check passes, and every later entry falls inside the unclosed run and is not read. A write path should refuse text whose placement grows Unread, since the file it produces is one its own reader cannot fully read. Retired 2026-09-16: minispecsdom left this tree at 152a5b9 (see carves/done/minispecsdom-move.md in mini-spec); the gap continues there as O25.
 - [x] O29: minispecsdom/unread.go — the helper the seven readers share for the context's unclosed, unpaired and demoted lists — is mapped by no Artifacts line in design.md, so its Rn refs (R300–R303, R311, R351) harvest through no artifact and a future anchor there is unseen; map it under crc-Done.md or give it a card Retired 2026-09-16: minispecsdom left this tree at 152a5b9 (see carves/done/minispecsdom-move.md in mini-spec); closed there by the Artifacts mapping of the port.
 - [x] O30: Gaps.Add appends its line to a file with no final newline without supplying one, so the new gap glues onto the last gap's line and the read-back finds nothing (measured 2026-09-07 on this design.md at ceafd0c: every add-gap refused until a newline was added by hand). The write should end the previous line before appending, as Requirements.Add and the trajectory writers do; the same check belongs on every append-at-end path Retired 2026-09-16: minispecsdom left this tree at 152a5b9 (see carves/done/minispecsdom-move.md in mini-spec); the gap continues there as O26.
+- [ ] O31: `LangJavaScript` reads a regex literal after a keyword as division (R375): `return /\(/.test(s)`, `typeof /x/` and `case /x/:` put a letter before the slash, as an identifier does, and one rune cannot tell them apart. When such a regex holds an unbalanced bracket or a quote, the parse misreads the rest of the file exactly as it did before R375. Measured 2026-12-01: none of ark's 45 hand-written TS and JS files has one. A slash after a `}` that ended a block is read as division for the same reason, and JSX is not modelled. Repair would need `BeforeOpen` to read a word, not a rune.

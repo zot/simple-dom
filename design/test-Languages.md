@@ -12,6 +12,7 @@ day it is added, is set by at least one group, and `AllowedInner` is seen in all
 (nil, empty, named). A field live in no table is dead code
 **Refs:** crc-BracketLang.md
 **Code:** sdom/schema/fields_test.go
+**Alarm:** 4
 **Fire alarm:** drop `LineHeadUnbound` from markdown's code group, its only user. Red: `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside the fence fixture test.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
 **Pulled:** 2026-09-25 — rang: this test, naming `LineHeadUnbound`, and `TestAnOpenerNeverClosedIsText`.
@@ -95,6 +96,7 @@ is not an interpolation opener
 **Expected:** each source's pairing as hand-written, and each round-trips
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
+**Alarm:** 5
 **Fire alarm:** turn the long-string group back into the literal `[[`/`]]` group. Red: the level-1 string cases, `[=[` read as two index brackets.
 **Inject:** sdom/lang.go:LangLua
 **Pulled:** 2026-09-25 — rang: the two level-1 string cases (`[] [] | ] ] |`; the `end` still reaches its `if`, now by the parent rule through two unclosed index brackets).
@@ -105,7 +107,20 @@ is not an interpolation opener
 **Expected:** as above
 **Refs:** crc-BracketLang.md, crc-LuaSchema.md
 **Code:** sdom/lang_test.go
+**Alarm:** 6
 **Fire alarm:** turn the block-comment group back into the literal `--[[`/`]]` group. Red: the comment cases, `--[=[` read as a line comment and the `end` on its next line closing the function.
 **Inject:** sdom/lang.go:LangLua
 **Pulled:** 2026-09-25 — rang: both comment cases; the function closed on the commented `end` and the real one was left unpaired.
 
+
+## Test: a JavaScript regex literal is a raw group
+**Purpose:** R375 — a regex's brackets, quotes and slashes are content, and division is still division
+**Input:** `LangJavaScript` over `const RGB = /^rgba?\(\s*(\d+)/i;` ⏎ `function f(x) { return x; }`, `const u = /https:\/\//;` ⏎ `let y = (1);`, `const c = /[/]/;`, `ok = s.filter(x => /'/.test(x));`, `a = (b + c) / 255 / 2;`, and `if (a) { x = b ? /c : d }` ⏎ `y()`
+**Expected:** the first has no unclosed group and `f`'s parens and braces pair at depth 0; the second has no comment group; the third's regex closes at its last slash; the fourth's `'` opens no string; the fifth has no regex group; the sixth demotes the `/` at the line's end and its braces pair
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Alarm:** 7
+**Fire alarm:** drop the regex-literal group from `LangJavaScript`. Red: the first source leaves `(` unclosed and `f` at depth 1, the second opens a line comment at `//`, the fourth opens a string at `'`.
+**Inject:** sdom/lang.go:LangJavaScript
+@alarm-hash: e07ceadc650931ba
+**Pulled:** 2026-12-01 — rang: this test on four of its six sources (`/^rgba?\(` left `(` unclosed, `https:\/\/` opened a line comment, `[/]` read as a code bracket, `/'/` opened a string), R121's field test (`BeforeOpenSkipsSpace` and `LineBound` live in no shipped table), and both TypeScript tests reading `appearance.ts`.

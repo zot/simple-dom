@@ -55,13 +55,24 @@ var LangPascal = BracketLang{Comment: CommentStyle{"(* ", " *)", "comment"}, Bra
 	{Open: []string{"["}, Close: "]"},
 }}
 
-// CRC: crc-BracketLang.md | R64, R66, R121
+// CRC: crc-BracketLang.md | R64, R66, R121, R375
 // LangJavaScript is the only table exercising AllowedInner and AllowedParent
 // together: a template literal is parse-restricted with one escape hatch, and the
 // interpolation that hatch opens is recognized nowhere else.
+//
+// R375: it reads a regex literal as a raw group, so `/^rgba?\(/` opens no paren and
+// `/https:\/\//` no comment. Whether `/` opens one is the token before it: an operand
+// cannot end in jsRegexAfter, so a slash after one of those opens a regex, and after an
+// identifier, a number, `)`, `]` or `}` it divides. The group comes after both comment
+// groups, which win on `//` and `/*` by coming first, and it is line bound: a slash
+// misread as a regex demotes at its line's end. A character class inside it is a raw
+// group of its own, named by its pattern since `[` already names the code bracket.
 var LangJavaScript = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
 	{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment"},
+	{Open: []string{"/"}, Close: "/", Escape: `\`, AllowedInner: []string{jsRegexClass},
+		BeforeOpen: jsRegexAfter, BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
+	{OpenRegex: jsRegexClass, Close: "]", Escape: `\`, AllowedInner: []string{}, AllowedParent: []string{"/"}},
 	{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
 	{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}},
 	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
@@ -70,6 +81,15 @@ var LangJavaScript = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, 
 	{Open: []string{"("}, Close: ")"},
 	{Open: []string{"["}, Close: "]"},
 }}
+
+// R375: the runes that end no operand, after which a JavaScript slash opens a regex
+// literal — `>` for an arrow's `=>`. A keyword such as `return` is not here: the rune
+// before its slash is a letter, as an identifier's is, and one rune cannot tell them
+// apart, so `return /x/` is read as division.
+const jsRegexAfter = `[(,=:\[!&|?{;>]`
+
+// jsRegexClass names a regex literal's character class, inside which `/` is content.
+const jsRegexClass = `\[`
 
 // CRC: crc-BracketLang.md | R121
 // LangTypeScript is JavaScript's table: types add no brackets of their own, and a

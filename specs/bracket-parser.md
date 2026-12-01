@@ -24,12 +24,14 @@ type BracketGroup struct {
     CloseIsOpen bool     // the closer is the text that opened this instance of the group
     CloseRegex  string   // a pattern closer, anchored where the parse stands; exclusive with Close and CloseIsOpen
     BeforeOpen  string   // a pattern the rune before an opener must satisfy; "" for none
+    BeforeOpenSkipsSpace bool // BeforeOpen reads the last non-whitespace rune before the opener; needs BeforeOpen
     AfterOpen   string   // a pattern the bytes after an opener must satisfy; "" for none
     BeforeClose string   // a pattern the rune before a closer must satisfy; "" for none
     RejectLongerCloses bool // a longer run inside a close-is-open pattern group is a rejected closer, not content
     DemoteUnclosed bool  // an opener whose closer is never found was text: rewind and re-parse
     BlankLineBound bool  // the group also ends, unclosed, at a blank line; needs DemoteUnclosed
     LineHeadUnbound bool // an opener with only whitespace before it on its line takes no blank-line bound; needs BlankLineBound
+    LineBound   bool     // the group also ends, unclosed, at a newline; needs DemoteUnclosed
     Escape      string   // escape sequence inside the group; "" for none
 
     AllowedInner  []string // nil = code mode; non-nil (even empty) = parse-restricted
@@ -67,6 +69,13 @@ Four fields say all of this without a group per length or a rule in the parser:
   `f-exists?`. One rune is all a flanking rule needs, so the check before a marker is bounded
   rather than a pattern over the prefix. All three are additive to the word-boundary rule
   below, which guards only a marker edge that is itself a word character.
+- **`BeforeOpenSkipsSpace`** moves `BeforeOpen` back past whitespace, newlines included:
+  the rune it tests is the last non-whitespace one before the opener, and the start of
+  input still satisfies it. A JavaScript regex literal needs it. Whether `/` opens one is
+  decided by the token before it, and a space usually stands between: `x = /re/` opens and
+  `(a + b) / 255` divides. One rune before the slash is the space in both. Still one rune,
+  so the check stays bounded, by the whitespace run before the opener. The flag without
+  `BeforeOpen` is a construction error.
 - **`RejectLongerCloses`** decides what a run *longer* than the opener is, inside a
   close-is-open pattern group. By default it is content, which is CommonMark's reading;
   with the flag it is rejected — an unbalanced closer that ends the group, paired with
@@ -134,6 +143,10 @@ says:
   longer run inside it, which `RejectLongerCloses` ends it on. A run anywhere else on its
   line is a span and takes the bound. The flag without `BlankLineBound` is a construction
   error.
+- **`LineBound`** says the group also ends, unclosed, at a newline, and is demoted there. A
+  JavaScript regex literal never crosses a line, so a `/` misread as one gives back its
+  line instead of swallowing the brackets below it. The flag without `DemoteUnclosed` is a
+  construction error.
 
 **A demoted opener is still reported.** The reader cannot tell a typographer's asterisk
 from a forgotten marker and does not guess: the context records every demotion — the
@@ -147,8 +160,8 @@ Markers stay byte comparisons; only the patterns are compiled, once, when the pa
 constructed. A pattern that does not compile, an `OpenRegex` beside a non-empty `Open`,
 `CloseIsOpen` beside a non-empty `Close`, a `CloseRegex` beside a non-empty `Close` or
 `CloseIsOpen`, a `CloseRegex` naming a different set of groups from the opener's,
-`BlankLineBound` without `DemoteUnclosed`, or `LineHeadUnbound` without `BlankLineBound` is a
-construction error: `NewBracketParser` panics
+`BlankLineBound` or `LineBound` without `DemoteUnclosed`, `LineHeadUnbound` without
+`BlankLineBound`, or `BeforeOpenSkipsSpace` without `BeforeOpen` is a construction error: `NewBracketParser` panics
 naming the group, and every shipped table is checked by a test so the panic is never seen by
 a consumer.
 
@@ -221,7 +234,19 @@ Tables are **Go values**, exported from the package:
   is the table's use of `BeforeOpen`.
 - **`LangPascal`** — `begin`/`end`, the other word-bracket shape.
 - **`LangJavaScript`** — the only one exercising `AllowedInner` and
-  `AllowedParent` together, through `` `text ${expr} more` ``.
+  `AllowedParent` together, through `` `text ${expr} more` ``. It reads a **regex
+  literal** as a raw group, so `/^rgba?\(/` opens no paren and `/https:\/\//` opens no
+  comment. A `/` opens one only after a token that cannot end an operand: the start of
+  input, or one of `( , = : [ ! & | ? { ; >` as the last non-whitespace rune before it —
+  `BeforeOpenSkipsSpace`. After an identifier, a number, `)`, `]` or `}` it is division.
+  The body is raw with `\` as its escape, and a character class inside it is a raw group
+  of its own closing on `]`, so `/[/]/` closes at its second slash. The group is
+  `LineBound`: a slash misread as a regex demotes at the end of its line.
+  **What it misreads, measured rather than guessed:** a regex after a keyword —
+  `return /x/` — is read as division, as it was before; a `/` after `}` is division even
+  where the `}` ended a block; and JSX is not modelled. *Measured 2026-12-01:* 2 of ark's
+  45 hand-written TS and JS files left a paren open to end of input before this rule, both
+  through `/^rgba?\(`.
 - **`LangTypeScript`** — the same brackets as JavaScript; types add none.
 - **`LangLua`** — `function`/`do`/`if` … `end`, `repeat`/`until`, and long strings and
   block comments at every level, `[==[ … ]==]` and `--[==[ … ]==]`, each closing only on
@@ -231,8 +256,9 @@ Tables are **Go values**, exported from the package:
 
 **The set has two jobs, and it used to have one.** It still covers the mechanism:
 between them, with the markdown base's table that `sdom/schema` ships, every field of
-`BracketGroup` is live — the run and demotion fields are markdown's alone, and so is
-flanking but for `LangShell`'s `BeforeOpen` — so no
+`BracketGroup` is live — the run and blank-line fields are markdown's alone, and so is
+flanking but for `LangShell`'s `BeforeOpen` and `LangJavaScript`'s regex literal, which
+demotes at a line's end — so no
 mode is dead code and the
 recognition count has languages that actually recognize something. It now also
 **serves the languages mini-spec reads** — Go, TypeScript, JavaScript, Lua and

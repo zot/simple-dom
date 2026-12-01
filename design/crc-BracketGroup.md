@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290, R291, R292, R309, R346, R347, R348, R353, R358, R362
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -21,6 +21,11 @@ all. Code brackets, strings and comments are all this one type.
   satisfied at the edge of the input
 - `RejectLongerCloses`: a longer run inside this close-is-open pattern group is a
   rejected closer that ends the group, not content
+- `BeforeOpenSkipsSpace`: `BeforeOpen` reads the last non-whitespace rune before the opener,
+  across newlines — a regex literal's slash, decided by the token before it with a space
+  between
+- `LineBound`: the group also ends, unclosed and demoted, at a newline — a regex literal,
+  which never crosses a line
 - `DemoteUnclosed`: an opener of this group whose closer is never found was text — the
   parse rewinds and re-reads what it enclosed; without it the group closes at end of input
 - `BlankLineBound`: the group also ends, unclosed and demoted, at a blank line — CommonMark's
@@ -53,8 +58,8 @@ all. Code brackets, strings and comments are all this one type.
 - Carries no name and no identity a node could point at — see crc-Marker.md. It is
   *named* in `AllowedInner` and `AllowedParent` by any literal opener or by its pattern
 - **`Open` and `OpenRegex` are exclusive, `CloseIsOpen` contradicts a non-empty
-  `Close`, `BlankLineBound` needs `DemoteUnclosed`, and `LineHeadUnbound` needs
-  `BlankLineBound`**; each is a construction error the
+  `Close`, `BlankLineBound` and `LineBound` need `DemoteUnclosed`, `LineHeadUnbound` needs
+  `BlankLineBound`, and `BeforeOpenSkipsSpace` needs `BeforeOpen`**; each is a construction error the
   language's table test sees, never a consumer
 
 - **`Kind` is a label this layer never reads.** An uninterpreted string carried for

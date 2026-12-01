@@ -607,3 +607,73 @@ func TestBlankLineBoundWithoutDemoteUnclosedPanics(t *testing.T) {
 		}
 	}
 }
+
+// slashLang is a paren group and a raw slash group flanked by the token before it, read
+// past whitespace — a regex literal in miniature.
+func slashLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"/"}, Close: "/", AllowedInner: []string{}, BeforeOpen: `[=(]`,
+			BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
+		{Open: []string{"("}, Close: ")"},
+	}}
+}
+
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#1.1 | R372
+// BeforeOpenSkipsSpace reads the last non-whitespace rune, across a newline, and the start
+// of input satisfies it; after an operand the slash divides.
+func TestBeforeOpenSkipsSpaceReadsPastWhitespace(t *testing.T) {
+	for src, want := range map[string]bool{
+		"x = /a/":     true,
+		"x =\n  /a/":  true,
+		"f( /a/ )":    true,
+		"/a/":         true,
+		"a / b / c":   false,
+		"(a) / b / c": false,
+	} {
+		d, _ := parse(src, 0, slashLang())
+		got := strings.Contains(stream(d), `O"/" T"a" C"/"`)
+		if got != want {
+			t.Errorf("%q: slash group %v, want %v — %s", src, got, want, stream(d))
+		}
+	}
+}
+
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#3.4.1 | R373
+// A LineBound group ends unclosed at a newline and is demoted, giving its line back.
+func TestALineBoundEndsAGroupAtANewline(t *testing.T) {
+	lang := func(line bool) *BracketLang {
+		return &BracketLang{Brackets: []BracketGroup{
+			{Open: []string{"<"}, Close: ">", DemoteUnclosed: true, LineBound: line},
+			{Open: []string{"("}, Close: ")"},
+		}}
+	}
+	src := "a < b\n(c) > d"
+	d, ctx := parse(src, 0, lang(true))
+	if got := stream(d); got != `T"a < b\n" O"(" T"c" C")" T" " C">" T" d"` || len(ctx.Demoted()) != 1 {
+		t.Errorf("bounded: stream %s, %d demoted, want `<` demoted, `(c)` paired and `>` stray", got, len(ctx.Demoted()))
+	}
+	d, _ = parse(src, 0, lang(false))
+	if got := stream(d); got != `T"a " O"<" T" b\n" O"(" T"c" C")" T" " C">" T" d"` {
+		t.Errorf("unbounded: stream %s, want `<` closing on the next line", got)
+	}
+	for _, line := range []bool{true, false} {
+		if d, _ := parse("a <b> c", 0, lang(line)); stream(d) != `T"a " O"<" T"b" C">" T" c"` {
+			t.Errorf("one line, LineBound %v: %s", line, stream(d))
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R374
+func TestLineBoundAndSkipsSpaceNeedTheirPartners(t *testing.T) {
+	for want, g := range map[string]BracketGroup{
+		"LineBound":            {Open: []string{"<"}, Close: ">", LineBound: true},
+		"BeforeOpenSkipsSpace": {Open: []string{"<"}, Close: ">", BeforeOpenSkipsSpace: true},
+	} {
+		lang := &BracketLang{Brackets: []BracketGroup{g}}
+		err := lang.Check()
+		r := recovered(func() { NewBracketParser(lang) })
+		if err == nil || r == nil || err.Error() != fmt.Sprint(r) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: Check %v, panic %v, want the same error naming it", want, err, r)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package sdom
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md, seq-collaborate.md | R57, R72, R73, R74, R75, R76, R77, R78, R165, R166
@@ -99,33 +100,56 @@ func (bp *BracketParser) bind(st *ParserState) { bp.ctx.origin = st.origin }
 // the text that opened enclosing, carried down so a CloseIsOpen group closes on
 // exactly those bytes. It reports whether the group ENDED — by its closer or a
 // rejected run — rather than running out of input or meeting its bound.
-func (bp *BracketParser) parseBody(st *ParserState, enclosing *BracketGroup, opened string, bound bool) bool {
+func (bp *BracketParser) parseBody(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind) bool {
 	if enclosing != nil && enclosing.Restricted() {
 		return bp.parseRestricted(st, enclosing, opened, bound)
 	}
 	return bp.parseCode(st, enclosing, opened, bound)
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R353
-// bounded decides once, at the opener, whether this instance of g ends at a blank
-// line: a BlankLineBound group, unless LineHeadUnbound and the opener has only spaces
-// or tabs before it on its line — a fence.
-func bounded(src string, pos int, g *BracketGroup) bool {
+// boundKind is where an instance of a group ends unclosed, short of end of input.
+type boundKind uint8
+
+const (
+	unbounded boundKind = iota
+	atBlankLine
+	atNewline
+)
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R353, R373
+// bounded decides once, at the opener, where this instance of g ends unclosed: at a
+// newline for a LineBound group; at a blank line for a BlankLineBound group, unless
+// LineHeadUnbound and the opener has only spaces or tabs before it on its line — a fence.
+func bounded(src string, pos int, g *BracketGroup) boundKind {
+	if g.LineBound {
+		return atNewline
+	}
 	if !g.BlankLineBound {
-		return false
+		return unbounded
 	}
 	if !g.LineHeadUnbound {
-		return true
+		return atBlankLine
 	}
 	beforeOpener := src[strings.LastIndexByte(src[:pos], '\n')+1 : pos]
-	return strings.TrimLeft(beforeOpener, " \t") != ""
+	if strings.TrimLeft(beforeOpener, " \t") != "" {
+		return atBlankLine
+	}
+	return unbounded
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347
-// atBound reports whether a bounded group ends unclosed here: at a blank line — a
-// newline followed by a line of only spaces or tabs.
-func atBound(st *ParserState, bound bool) bool {
-	return bound && blankLineAt(st.Src(), st.Pos())
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R373
+// atBound reports whether a bounded group ends unclosed here: at a newline for a
+// line-bound group, at a blank line — a newline followed by a line of only spaces or
+// tabs — for a blank-line-bound one.
+func atBound(st *ParserState, bound boundKind) bool {
+	src, pos := st.Src(), st.Pos()
+	switch bound {
+	case atNewline:
+		return pos < len(src) && src[pos] == '\n'
+	case atBlankLine:
+		return blankLineAt(src, pos)
+	}
+	return false
 }
 
 // blankLineAt reports whether pos is at a newline followed by a blank line.
@@ -144,7 +168,7 @@ func blankLineAt(src string, pos int) bool {
 //
 // parseCode parses in code mode: openers of any group allowed here, then the open
 // group's closers, then its separators, then the any-close fallback, then text.
-func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, opened string, bound bool) bool {
+func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind) bool {
 	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
 		// R291: a group closed by its own text checks its closer before any opener,
 		// or the marker would reopen rather than close; and a run of its pattern
@@ -200,7 +224,7 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 // Escape, and the openers of the groups AllowedInner names are recognized. Every
 // other byte is literal — comments inside strings are not comments, and brackets
 // inside comments are not brackets.
-func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opened string, bound bool) bool {
+func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opened string, bound boundKind) bool {
 	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
 		if bp.closeGroup(st, g, opened) {
 			return true
@@ -281,13 +305,19 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 	return -1
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372
 //
 // matchGroupOpen reports the opener of group i at pos, or "": a pattern match or a
 // literal opener, honouring the group's BeforeOpen and AfterOpen. Code mode and a
-// restricted group's AllowedInner both find openers here, so both honour them.
+// restricted group's AllowedInner both find openers here, so both honour them. With
+// BeforeOpenSkipsSpace, BeforeOpen reads the rune before the whitespace run that ends at
+// pos, which is still one rune: the backward step is bounded by that run.
 func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
-	if !beforeOK(src, pos, bp.pats.beforeOpen[i]) {
+	before := pos
+	if bp.lang.Brackets[i].BeforeOpenSkipsSpace {
+		before = len(strings.TrimRightFunc(src[:pos], unicode.IsSpace))
+	}
+	if !beforeOK(src, before, bp.pats.beforeOpen[i]) {
 		return ""
 	}
 	var m string

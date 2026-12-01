@@ -40,7 +40,7 @@ what makes a schema written only against it fail to generalize.
 
 ## Collaborators
 - DeclSchema: the role this instantiates
-- BracketLang: `LangGo`, and `LangTypeScript` for the same shape
+- BracketLang: `LangGo`
 
 ## Sequences
 - seq-declare.md

@@ -288,6 +288,10 @@
   the marker, the `Text` run it was folded into, and the marker's offset within that run — anchored
   to the node rather than a byte offset; a demotion inside a group later demoted itself is recorded
   once, from the outer re-parse.
+- **R372:** With `BeforeOpenSkipsSpace`, `BeforeOpen` is tested against the last non-whitespace rune before an opener, newlines included, and is satisfied when only whitespace precedes the opener.
+- **R373:** With `LineBound`, the group also ends unclosed, and is demoted, at a newline.
+- **R374:** `LineBound` without `DemoteUnclosed`, or `BeforeOpenSkipsSpace` without `BeforeOpen`, is a construction error, reported as R296's are.
+- **R375:** `LangJavaScript` reads a regex literal as a raw, line-bound group: a `/` opens one at the start of input or when the last non-whitespace rune before it is one of `( , = : [ ! & | ? { ; >`, its body escapes with a backslash, and a character class inside it is a raw group closing on `]`.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md
@@ -378,9 +382,7 @@
 ## Feature: declaration schemas
 **Source:** specs/declaration-schemas.md
 - **R129:** The package bundles declaration schemas for Go, TypeScript, JavaScript, Python, Lua
-  and Shell. **Provisional — see gap O17:** Go, Lua, Shell and Python are implemented;
-  TypeScript and JavaScript are not, and closing that gap either adds them or rewrites this
-  requirement to name what is bundled.
+  and Shell.
 - **R130:** There is no shared recognition rule: each schema recognizes its own language's
   declarations from the parse it is given.
 - **R131:** A declaration keyword may be a substring of a text node or a bracket marker node,
@@ -442,6 +444,16 @@
 - **R369:** A **generic** `func` is a declaration: its name reaches the `[` of its type-parameter list without crossing a newline, and the list's `]` reaches the opening parenthesis the same way; what lies inside the brackets is not examined
 - **R370:** The Python, Lua and Shell passes likewise find every hit in **one scan** and carve them all in **one mutation window**, in **descending offset order** — not the order the scan met them — resolving split nodes to their left remainders through one helper the schemas share; the declarations found are the ones the per-hit passes found, node for node
 - **R371:** A Lua function's body is **not scanned**: only what the parse puts at top level is sought, so a statement inside `function` … `end` is never a declaration, however it is laid out; a name one hit has taken (`local function f`) is not taken again by the `function` opener that follows it
+- **R376:** `TypeScript` recognizes, at bracket depth 0 and at a statement start, the keywords `function`, `class`, `interface`, `type`, `enum`, `const enum`, `namespace`, `const`, `let` and `var`, after any number of the same-line modifiers `export`, `default`, `async`, `declare` and `abstract`; the `DeclarationType` is the keyword alone.
+- **R377:** The TypeScript name walk crosses whitespace, newlines and comments and steps over a generator's `*`, except that `type`, `interface` and `namespace` take their name only on the same line; a name may contain `$`.
+- **R378:** In TypeScript a statement also starts after a `}` closer.
+- **R379:** A TypeScript keyword with no name after it declares nothing, and no class is named `extends` or `implements`.
+- **R380:** Each TypeScript overload signature is a declaration of its own; a binding declares its first name only, and a destructuring pattern declares nothing.
+- **R381:** `TypeScript` finds the methods directly in a top-level class's body: at a member start — the body's opener, after a newline or `;`, or after a `}` closer — any modifiers, each followed by another name, then an identifier or `#` name, an optional `?` or `!` and type parameters, and past whitespace and comments the `(` of its parameters.
+- **R382:** A TypeScript method's `DeclarationType` is zero-length, at its name.
+- **R383:** `ClassOf(d, ctx, name)` returns the class's `DeclarationName` for a method's name, and nil for any other.
+- **R384:** The TypeScript pass does not seek properties, index signatures, computed or quoted member names, static blocks, methods of a class not at top level, object-literal methods, prototype assignments or interface members.
+- **R385:** `JavaScript` runs the TypeScript pass.
 
 ## Feature: lists
 **Source:** specs/lists.md

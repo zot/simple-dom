@@ -357,6 +357,8 @@ func TestEveryPassIsOneWindow(t *testing.T) {
 			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangLua) }, Lua},
 		{"shell", "A=1\nB=2\nfoo() { :; }\nC=3\n", "[A] [B] [foo] [C] ",
 			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangShell) }, Shell},
+		{"typescript", "let a = 1; let b = 2\nclass C { m() {} n() {} }\nconst d = 3\n", "let[a] let[b] class[C] [m] [n] const[d] ",
+			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangTypeScript) }, TypeScript},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, ctx := tc.parse(tc.src)

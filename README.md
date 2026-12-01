@@ -117,8 +117,9 @@ in, and the indices rebuild once on the way out. `Replace`, `Insert`, `Remove`,
 
 ### `sdom/schema`: bundled language schemas
 
-Declaration passes for **Go, Lua, Shell and Python**, each run over a parsed
-document and its `BracketContext`. Also a narrow **markdown** base
+Declaration passes for **Go, TypeScript, JavaScript, Lua, Shell and Python**, each
+run over a parsed document and its `BracketContext`; TypeScript's also finds the
+methods of a top-level class, and `ClassOf` names a method's class. Also a narrow **markdown** base
 (`LangMarkdown`, `MarkdownParser`) covering headings, list items, checkboxes,
 fences, code spans, emphasis and strikethrough. It has only the structure a tool
 binds to, and it is meant to be embedded by more specific file schemas.

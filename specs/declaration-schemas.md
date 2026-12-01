@@ -212,6 +212,86 @@ still applies — a match at the head of a text node begins a statement when the
 preceding top-level content ends with a separator — and it is reached often, because
 a comment's closing newline is a `Closer` rather than a byte of text.
 
+### TypeScript and JavaScript: modifiers before the keyword, and methods inside a class
+
+```go
+func TypeScript(d *sdom.Doc, ctx *sdom.BracketContext) error
+func JavaScript(d *sdom.Doc, ctx *sdom.BracketContext) error
+func ClassOf(d *sdom.Doc, ctx *sdom.BracketContext, name *sdom.DeclarationName) *sdom.DeclarationName
+```
+
+**One pass serves both languages**, the way `LangTypeScript` is `LangJavaScript`. JavaScript's
+declarations are TypeScript's without the types, and the words TypeScript adds are no
+declaration in JavaScript: `type = 3` and `interface` followed by nothing are not. So
+`JavaScript` runs the TypeScript pass, and a consumer choosing by file extension need not know
+it.
+
+**The pass depends on the table reading regex literals**
+([bracket-parser.md](bracket-parser.md)). Without that, `/^rgba?\(/` left a paren open to the
+end of the file and every declaration after it was at bracket depth 1.
+
+**At top level** — bracket depth 0 — a declaration is a keyword at a statement start:
+
+- **The keywords:** `function`, `class`, `interface`, `type`, `enum`, `namespace`, `const`,
+  `let` and `var`, with `const enum` taken as one keyword.
+- **Modifiers may come first**, on the same line: `export`, `default`, `async`, `declare` and
+  `abstract`, in any number. They stay text, and the `DeclarationType` is the keyword alone,
+  which is on the modifiers' line.
+- **The name follows the keyword**, across whitespace, newlines and comments, as R132's walk
+  goes: `let` ⏎ `x` declares `x`. A generator's `*` between `function` and its name is stepped
+  over. `type`, `interface` and `namespace` are the exception, because TypeScript itself reads
+  them as declarations only when the name follows on the same line. A name is a JavaScript
+  identifier, so `$` is a name character.
+- **A statement starts** after `\n` or `;`, as Go's does, and also after a `}` closer: a block
+  ends a statement, so `function a() {} function b() {}` declares both.
+- **No name, no declaration.** `export default function () {}` and `export default class {}`
+  are anonymous, and `class extends Base {}` is not a class named `extends`.
+
+Each is a declaration as written, which has two consequences worth stating:
+
+- **An overloaded function declares its name once per signature**, and so does a merged
+  `interface` and `class`. The schema reports what is declared; a consumer that wants one
+  answer decides which, or refuses — mini-spec counts.
+- **A binding declares its first name only.** `let a = 1, b = 2` declares `a`, and a
+  destructuring pattern — `const [r, g, b] = …`, `const { x } = …` — declares nothing here.
+  `export const f = (…) => …` is a binding, and declares `f`.
+
+**Inside a top-level class**, the pass also finds the methods. A class's body is the `{` group
+after its name and heritage clause, and its methods are at bracket depth 1, directly in that
+body:
+
+- **A member starts** at the body's opener, after `\n` or `;`, or after the `}` closing the
+  previous member's body.
+- **Modifiers come first**, as at top level: `public`, `private`, `protected`, `static`,
+  `readonly`, `abstract`, `override`, `async`, `declare`, `accessor`, `get`, `set` and a
+  generator's `*`. A modifier counts as one only when another name follows it, so `get()` is a
+  method named `get`.
+- **A method is a member whose name is followed by its parameter list.** The name is an
+  identifier or a `#` private name — the `#` is part of it — then optionally `?` or `!` and
+  type parameters `<…>`, then, past whitespace and comments, the `(` that opens the
+  parameters. `constructor` is a method named `constructor`; an abstract method or an overload
+  signature, with no body, is a method too.
+- **No keyword announces a method**, so its `DeclarationType` is zero-length and sits at the
+  name, Shell's shape.
+- **`ClassOf` names the class.** Given a method's `DeclarationName` it returns the class's,
+  and nil for any other name. That is how a consumer spells a method `Widget.draw`, the way
+  mini-spec's `Inject:` sites spell a Go method `Doc.Split`; the schema carves source, and the
+  spelling is the consumer's.
+
+**Not sought, and on purpose:**
+
+- properties, including an arrow function held in one (`handle = () => …`): a property is a
+  value, and its initializer may be any expression;
+- index signatures, computed names (`[Symbol.iterator]()`), and names written as strings or
+  numbers;
+- static blocks, `static { … }`;
+- methods of a class that is not at top level — inside a function, or a class expression;
+- object-literal methods, `Foo.prototype.bar = function …`, and interface members.
+
+**One looseness, stated because nothing enforces it.** A member start is a line start, and the
+pass does not parse a property's initializer, so `x = a +` ⏎ `b(c)` inside a class body reads
+`b` as a method. Telling it apart needs an expression parse; no instance has been met.
+
 ## How strict a walk is, is the schema's choice
 
 `sdom` models text and does not validate it — and it does not require a schema to
@@ -340,12 +420,13 @@ parameter a shared driver could take:
   bracket groups, so a method three levels into a class body still has no bracket
   enclosing it, and Go's predicate transfers untouched.
 - **Java** — types at depth 0, members inside them, nested types deeper again.
-- **TypeScript** — both at once: functions, types and enums at the top, members
-  inside class bodies.
+- **TypeScript** — both at once: functions, classes, types, interfaces, enums and
+  bindings at the top, methods inside a top-level class's body.
 - **JavaScript** — no depth rule at all. Methods nest in class bodies and again in
   object literals, a module pattern wraps a whole file one level deeper, and
   `Foo.prototype.bar = function …` puts the **name before the keyword**, which is
-  Lua's and Shell's keyword-less problem in a third form.
+  Lua's and Shell's keyword-less problem in a third form. The bundled pass seeks only
+  the shapes JavaScript shares with TypeScript, and none of these.
 
 **This is the reason recognition is a per-schema pass rather than a shared driver
 with a depth setting.** What differs between languages is the shape of the question,

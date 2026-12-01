@@ -327,3 +327,39 @@ tiles it
 **Inject:** sdom/bracket.go:BracketLang.check
 **Pulled:** 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
 **Alarm:** 13
+
+## Test: BeforeOpenSkipsSpace reads past whitespace
+**Purpose:** R372 — `BeforeOpen` tests the last non-whitespace rune, across newlines, and the start of input satisfies it
+**Input:** a table of a paren group and a raw `/`…`/` group with `BeforeOpen` `[=(]`, `BeforeOpenSkipsSpace`, `DemoteUnclosed` and `LineBound`. Sources `x = /a/`, `x =` ⏎ `  /a/`, `f( /a/ )`, `/a/`, `a / b / c`, `(a) / b / c`
+**Expected:** the first four open a slash group around `a`; the last two have none
+**Refs:** crc-BracketGroup.md, crc-BracketParser.md
+**Code:** sdom/parser_test.go
+**Alarm:** 22
+**Fire alarm:** ignore `BeforeOpenSkipsSpace` in `matchGroupOpen`, so `BeforeOpen` reads the rune just before the opener. Red: `x = /a/`, the two-line form and `f( /a/ )` open no group, the space being what it reads; `/a/` still opens, at the start of input.
+**Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
+@alarm-hash: 4751a72006156849
+**Pulled:** 2026-12-01 — rang: `x = /a/`, the two-line form and `f( /a/ )` opened no group, while `/a/` still did at the start of input; also the regex-literal language test on four sources and both TypeScript tests reading `appearance.ts`.
+
+## Test: LineBound ends a group at a newline and demotes it
+**Purpose:** R373 — an unclosed line-bound group gives its line back
+**Input:** a paren group and a `<`…`>` group with `DemoteUnclosed`, once with `LineBound` and once without. Sources `a < b` ⏎ `(c) > d` and `a <b> c`
+**Expected:** with the flag, the first has no angle group, a demotion recorded at `<`, and `(c)` paired; without it, `<` closes on the `>` of the second line around `(c)`. `a <b> c` pairs either way
+**Refs:** crc-BracketGroup.md, crc-BracketParser.md
+**Code:** sdom/parser_test.go
+**Alarm:** 23
+**Fire alarm:** let `bounded` ignore `LineBound`. Red: with the flag, `<` closes on the next line's `>`, exactly as without it.
+**Inject:** sdom/bracket_parser.go:bounded
+@alarm-hash: d29f3b25fe6fe257
+**Pulled:** 2026-12-01 — rang: with the flag, `<` closed on the next line's `>` around `(c)`, 0 demoted, as without it; nothing else objected.
+
+## Test: LineBound and BeforeOpenSkipsSpace without their partners are construction errors
+**Purpose:** R374 — each is refused by `Check` and panics `NewBracketParser`, naming the flag
+**Input:** a group setting `LineBound` alone; a group setting `BeforeOpenSkipsSpace` with no `BeforeOpen`
+**Expected:** `Check` returns an error naming the flag, and `NewBracketParser` panics with the same text, both times
+**Refs:** crc-BracketLang.md, crc-BracketGroup.md
+**Code:** sdom/parser_test.go
+**Alarm:** 24
+**Fire alarm:** drop the two checks from `check`. Red: `Check <nil>` and no panic, for both.
+**Inject:** sdom/bracket.go:BracketLang.check
+@alarm-hash: ee3329a2095fb740
+**Pulled:** 2026-12-01 — rang: `LineBound: Check <nil>, panic <nil>` and the same for `BeforeOpenSkipsSpace`.

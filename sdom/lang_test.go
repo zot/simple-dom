@@ -158,3 +158,30 @@ func TestLuaLongBracketsAtEveryLevel(t *testing.T) {
 		}
 	}
 }
+
+// CRC: crc-BracketLang.md | R375
+// A regex literal's brackets, quotes and slashes are content, and division still divides.
+func TestAJavaScriptRegexLiteralIsARawGroup(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{"const RGB = /^rgba?\\(\\s*(\\d+)/i;\nfunction f(x) { return x; }\n",
+			`T"const RGB = " O"/" T"^rgba?\\(\\s*(\\d+)" C"/" T"i;\nfunction f" O"(" T"x" C")" T" " O"{" T" return x; " C"}" T"\n"`},
+		{"const u = /https:\\/\\//;\nlet y = (1);\n",
+			`T"const u = " O"/" T"https:\\/\\/" C"/" T";\nlet y = " O"(" T"1" C")" T";\n"`},
+		{"const c = /[/]/;\n",
+			`T"const c = " O"/" O"[" T"/" C"]" C"/" T";\n"`},
+		{"ok = s.filter(x => /'/.test(x));\n",
+			`T"ok = s.filter" O"(" T"x => " O"/" T"'" C"/" T".test" O"(" T"x" C")" C")" T";\n"`},
+		{"a = (b + c) / 255 / 2;\n",
+			`T"a = " O"(" T"b + c" C")" T" / 255 / 2;\n"`},
+		{"if (a) { x = b ? /c : d }\ny()\n",
+			`T"if " O"(" T"a" C")" T" " O"{" T" x = b ? /c : d " C"}" T"\ny" O"(" C")" T"\n"`},
+	} {
+		d, ctx := parse(tc.src, 0, &LangJavaScript)
+		if got := stream(d); got != tc.want {
+			t.Errorf("%q:\n  got  %s\n  want %s", tc.src, got, tc.want)
+		}
+		if u := ctx.Unclosed(); len(u) > 0 {
+			t.Errorf("%q: %d groups left open", tc.src, len(u))
+		}
+	}
+}

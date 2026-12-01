@@ -92,6 +92,11 @@ type BracketGroup struct {
 	// matched — how an Emacs Lisp `?` opens only at the start of a token.
 	BeforeOpen string
 
+	// R372: BeforeOpen reads the last non-whitespace rune before the opener, newlines
+	// included, rather than the rune just before it — how a JavaScript regex literal's
+	// slash is told from division, by the token before it with a space between.
+	BeforeOpenSkipsSpace bool
+
 	AfterOpen   string
 	BeforeClose string
 	Escape      string
@@ -115,6 +120,10 @@ type BracketGroup struct {
 	// R353: an opener with only whitespace before it on its line — a fence — takes no
 	// blank-line bound and demotes at end of input only; needs BlankLineBound.
 	LineHeadUnbound bool
+
+	// R373: the group also ends, unclosed and demoted, at a newline — a regex literal,
+	// which never crosses a line; needs DemoteUnclosed (R374).
+	LineBound bool
 
 	AllowedInner  []string
 	AllowedParent []string
@@ -258,7 +267,7 @@ func (l *BracketLang) Check() error {
 	return err
 }
 
-// CRC: crc-BracketLang.md | R296, R362
+// CRC: crc-BracketLang.md | R296, R362, R374
 //
 // check compiles the table's patterns and reports the construction errors: a pattern
 // that does not compile, an OpenRegex beside a non-empty Open, CloseIsOpen beside a
@@ -289,6 +298,12 @@ func (l *BracketLang) check() (*patterns, error) {
 		}
 		if g.LineHeadUnbound && !g.BlankLineBound { // R348
 			return nil, fmt.Errorf("sdom: %s: LineHeadUnbound needs BlankLineBound", l.label(i))
+		}
+		if g.LineBound && !g.DemoteUnclosed { // R374
+			return nil, fmt.Errorf("sdom: %s: LineBound needs DemoteUnclosed", l.label(i))
+		}
+		if g.BeforeOpenSkipsSpace && g.BeforeOpen == "" { // R374
+			return nil, fmt.Errorf("sdom: %s: BeforeOpenSkipsSpace needs BeforeOpen", l.label(i))
 		}
 		if g.OpenRegex != "" {
 			re, err := l.anchored(i, "OpenRegex", g.OpenRegex)
