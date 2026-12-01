@@ -1,5 +1,5 @@
 # Sequence: the declaration pass
-**Requirements:** R124, R131, R132, R134, R139, R145, R147, R148, R149, R367, R368, R370
+**Requirements:** R124, R131, R132, R134, R139, R145, R147, R148, R149, R367, R368, R370, R386
 
 Two diagrams: a schema walking a document, and what it does to the nodes it found.
 The pass runs **after** a parse, over the nodes that parse produced.
@@ -31,6 +31,10 @@ The pass runs **after** a parse, over the nodes that parse produced.
         1.4.4. A schema may be stricter than this — Go requires a `func`'s name to
                reach its opening paren without crossing a newline — and `sdom`
                neither requires nor prevents it
+   1.5. A schema whose keyword announces a **list** reads on past the first name
+        for the rest of it — TypeScript's `const`, `let` and `var` — skipping each
+        group whole; a comma outside them introduces the next name when what follows
+        that name ends a binding, and the list ends where its statement does (R386)
 
 ## 2. What it does to the nodes
 

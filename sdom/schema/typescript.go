@@ -47,14 +47,25 @@ const (
 // `Foo` as two expression statements (R377).
 var tsSameLineKeywords = map[string]bool{"type": true, "interface": true, "namespace": true}
 
-// tsHit is one declaration: a keyword and its name, or a method's name alone (kwNode nil).
+// tsHit is one declaration: a keyword and its name, or a method's name alone (kwNode nil),
+// and the later names of a binding list.
 type tsHit struct {
 	abs                int
 	kwNode             sdom.Node
 	kwStart, kwEnd     int
 	nameNode           sdom.Node
 	nameStart, nameEnd int
+	more               []tsName
 }
+
+// tsName is a name found in a node, at [start,end) of its text.
+type tsName struct {
+	node       sdom.Node
+	start, end int
+}
+
+// tsListKeywords announce a binding list (R386).
+var tsListKeywords = map[string]bool{"const": true, "let": true, "var": true}
 
 // CRC: crc-TypeScriptSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R370, R382
 //
@@ -83,6 +94,17 @@ func TypeScript(d *sdom.Doc, ctx *sdom.BracketContext) error {
 				links[kw] = []*sdom.DeclarationName{nm}
 				continue
 			}
+			// R386 — a list's later names lie after its keyword and first name, so right to
+			// left they are carved first, and linked after the first in source order.
+			names := make([]*sdom.DeclarationName, 1+len(hit.more))
+			for j := len(hit.more) - 1; j >= 0; j-- {
+				m := hit.more[j]
+				nm, _, err := carveFrom(d, split, m.node, m.start, m.end, sdom.NewDeclarationName)
+				if err != nil {
+					return err
+				}
+				names[1+j] = nm
+			}
 			kw, rest, err := carveFrom(d, split, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
 			if err != nil {
 				return err
@@ -95,7 +117,8 @@ func TypeScript(d *sdom.Doc, ctx *sdom.BracketContext) error {
 			if err != nil {
 				return err
 			}
-			links[kw] = []*sdom.DeclarationName{nm}
+			names[0] = nm
+			links[kw] = names
 		}
 		return nil
 	})
@@ -138,8 +161,12 @@ func tsHits(d *sdom.Doc, ctx *sdom.BracketContext) []*tsHit {
 			if nn == nil {
 				continue
 			}
-			hits = append(hits, &tsHit{abs: n.Location().Offset() + ks, kwNode: n, kwStart: ks, kwEnd: ke,
-				nameNode: nn, nameStart: ns, nameEnd: ne})
+			hit := &tsHit{abs: n.Location().Offset() + ks, kwNode: n, kwStart: ks, kwEnd: ke,
+				nameNode: nn, nameStart: ns, nameEnd: ne}
+			if tsListKeywords[keyword] {
+				hit.more = tsListAfter(d, ctx, nn, ne)
+			}
+			hits = append(hits, hit)
 			if keyword == "class" {
 				if b := tsBody(d, ctx, nn, ne); b != nil {
 					hits = append(hits, tsMemberHits(d, ctx, b)...)
@@ -151,7 +178,7 @@ func tsHits(d *sdom.Doc, ctx *sdom.BracketContext) []*tsHit {
 	return hits
 }
 
-// CRC: crc-TypeScriptSchema.md | Seq: seq-declare.md#1.4 | R132, R147, R149, R377, R379, R380
+// CRC: crc-TypeScriptSchema.md | Seq: seq-declare.md#1.4 | R132, R147, R149, R377, R379, R386
 //
 // tsNameAfter walks forward from a keyword to the name it announces, crossing whitespace,
 // newlines and comments, and a generator's `*`. The name must head the text it is met in:
@@ -197,6 +224,70 @@ func tsNameAfter(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after 
 		return n, at + lead, at + lead + m[1]
 	}
 	return nil, 0, 0
+}
+
+// CRC: crc-TypeScriptSchema.md | Seq: seq-declare.md#1.5 | R386
+//
+// tsListAfter reads a binding list on from its first name, which ends at `at` in n, and
+// returns its later names. Every group — strings, templates, regex literals and comments
+// among them — is skipped whole. A comma outside them introduces a binding when a name heads
+// what follows it and that name ends a binding (`tsEndsBinding`); otherwise the read goes on,
+// which is how `Map<string, number>` passes. The list ends at `;`, at a `}` or a closer, or at
+// a line's end unless the next line opens with `,`.
+func tsListAfter(d *sdom.Doc, ctx *sdom.BracketContext, n sdom.Node, at int) []tsName {
+	var names []tsName
+	for n != nil {
+		if o, ok := n.(*sdom.Opener); ok {
+			c := ctx.Closer(o)
+			if c == nil {
+				return names
+			}
+			n, at = d.Next(c), 0
+			continue
+		}
+		if _, ok := n.(*sdom.Text); !ok {
+			return names
+		}
+		body, _ := n.Render()
+		i := strings.IndexAny(body[at:], ",;}\n")
+		if i < 0 {
+			n, at = d.Next(n), 0
+			continue
+		}
+		i += at
+		switch body[i] {
+		case ',':
+			if nn, ns, ne := tsNameAfter(d, ctx, n, i+1, "let"); nn != nil && tsEndsBinding(d, nn, ne) {
+				names = append(names, tsName{nn, ns, ne})
+				n, at = nn, ne
+				continue
+			}
+			at = i + 1
+		case '\n':
+			rest := strings.TrimLeft(body[i:], " \t\r\n")
+			if !strings.HasPrefix(rest, ",") {
+				return names
+			}
+			at = len(body) - len(rest)
+		default:
+			return names
+		}
+	}
+	return names
+}
+
+// R386
+//
+// tsEndsBinding reports whether the name ending at `end` in n ends a binding: past spaces and
+// tabs, `=`, `:`, `,`, `;`, `!` or a line's end follows it, or a comment, or the document
+// ends. A type argument is followed by `>`, `[` or `<`, and a call's name by `(`.
+func tsEndsBinding(d *sdom.Doc, n sdom.Node, end int) bool {
+	body, _ := n.Render()
+	if rest := strings.TrimLeft(body[end:], " \t"); rest != "" {
+		return strings.ContainsRune("=:,;!\n\r", rune(rest[0]))
+	}
+	next := d.Next(n)
+	return next == nil || TypeScriptLang.isComment(next)
 }
 
 // CRC: crc-TypeScriptSchema.md | R381

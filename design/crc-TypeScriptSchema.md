@@ -1,5 +1,5 @@
 # TypeScriptSchema
-**Requirements:** R129, R370, R376, R377, R378, R379, R380, R381, R382, R383, R384, R385
+**Requirements:** R129, R370, R376, R377, R378, R379, R381, R382, R383, R384, R385, R386
 
 How TypeScript and JavaScript announce a declaration. The keyword-in-text shape Go has, with
 modifiers in front of the keyword, and the first bundled schema to look inside a group: the
@@ -21,7 +21,12 @@ methods of a top-level class are at bracket depth 1.
 - walks forward to the name across whitespace, newlines and comments, stepping over a
   generator's `*`; `type`, `interface` and `namespace` take a name only on their own line
   (R377). An opener met first, a destructuring pattern or an anonymous `(`, means no name
-  (R379, R380)
+  (R379, R386)
+- reads a `const`, `let` or `var` on past its first name for the rest of its list
+  (`tsListAfter`): every group skipped whole, a comma outside them introducing a binding when
+  the name after it is followed by `=`, `:`, `,`, `;`, `!` or its line's end, the list ending at
+  `;` or at a line's end unless the next line opens with `,`. Every name is linked to the one
+  keyword, in source order (R386)
 - for each class, finds its body — the `{` after the name and heritage clause that does not
   open a type literal — and the methods directly in it: a name ending a text node at a member
   start, with only modifiers before it, whose next node past comments is `(` (R381)
@@ -44,8 +49,13 @@ methods of a top-level class are at bracket depth 1.
 - **A type literal in a heritage clause is not the body.** `class A extends B<{ x: 1 }> {` has
   two braces at depth 0; a `{` whose preceding non-space byte is `<`, `,`, `:`, `&`, `|` or `=`
   opens a type and is stepped over
-- **Each signature is a declaration** (R380): the schema reports what is declared, and a
+- **Each signature is a declaration** (R386): the schema reports what is declared, and a
   consumer wanting one answer for an overloaded name decides, or counts
+- **A list's later name is judged by what follows it** (R386). `<` is not a group, so a type's
+  arguments sit in text beside the list's commas: `Record<Mode, string>` and `f<A, B>(x)` are
+  told apart from `a = 1, b = 2` because `string` and `B` are followed by `>`. ark's census
+  holds 63 column-0 bindings with commas in groups and type arguments and no real list, so its
+  independent count is the check that no type argument is taken for a binding
 
 ## Collaborators
 - DeclSchema: the role this instantiates, and the skip and statement-start helpers it shares

@@ -14,9 +14,9 @@
 **Pulled:** 2026-12-01 — rang: `appearance.ts: appearanceForColor declared 0 times at top level, want 1`, the other three found once each, as predicted; the ark census also reported `appearance.ts` with a group left open at line 11.
 
 ## Test: top-level shapes
-**Purpose:** R376, R379, R380 — every keyword, behind every modifier, and the forms that declare nothing
+**Purpose:** R376, R379, R386 — every keyword, behind every modifier, and the forms that declare nothing
 **Input:** one source each: `function a()`, `export function b()`, `export default function c()`, `async function d()`, `export default async function e()`, `function* g()`, `class H {}`, `export class I {}`, `export abstract class J {}`, `export const k = (x) => x`, `let l = 1, m = 2`, `var n`, `interface O {}`, `export type P = 1`, `enum Q {}`, `const enum R {}`, `declare namespace S {}`; and `export default function () {}`, `export default class {}`, `class extends Base {}`, `const [r, g] = x`, `const { y } = x`
-**Expected:** each named one declares that name under its keyword — `const enum` as one — and `let l = 1, m = 2` declares `l` alone; the anonymous, heritage-only and destructuring forms declare nothing
+**Expected:** each named one declares that name under its keyword — `const enum` as one — and `let l = 1, m = 2` declares `l` and `m`; the anonymous, heritage-only and destructuring forms declare nothing
 **Refs:** crc-TypeScriptSchema.md
 **Code:** sdom/schema/typescript_test.go
 **Alarm:** 2
@@ -92,3 +92,15 @@
 **Expected:** for each file the parse leaves no group unclosed, the pass is additive, and the declarations at bracket depth 0 equal the lines matching `^(export |default |async |declare |abstract )*(function|class|…)\b` with a name after them
 **Refs:** crc-TypeScriptSchema.md
 **Code:** sdom/schema/typescript_test.go
+
+## Test: a binding list declares every name, and no type argument
+**Purpose:** R386 — `const a = 2, b = 3` declared `a` alone, so a site naming `b` read unresolvable (mini-spec's gap `O67`); a type's arguments sit beside the list's commas in text, so the rule for a later name must keep them out
+**Input:** one source each: `var a1 = 1, a2 = 2`, `let b1 = 1, b2 = 2`, `const c1 = 1, c2 = 2`, `export const d1 = 1, d2 = 2`, `const e1 = [1], e2 = 2`, `const f1 = 1,` ⏎ `  f2 = 2`, `let g1 = 1` ⏎ `  , g2 = 2`, `let h1, h2;`, `let i1 = 1, // why` ⏎ `  i2 = 2`, `let j1 = "a, b = c", j2 = 2`, `const k1 = 1, { k2 } = o, k3 = 3`; and `const m: Map<string, number> = new Map()`, `const n = f<A, B>(x)`, `const p: Record<Mode, string[]> = {}`, `const q = 1` ⏎ `foo(r, s)`, `const t = 1; u, v = 2`
+**Expected:** each list declares every plain name under its one keyword, in order — `k2`, a pattern, excepted; `m`, `n`, `p` and `q` alone, and `t` alone, since a `;` or a line's end closes the list
+**Refs:** crc-TypeScriptSchema.md
+**Code:** sdom/schema/typescript_test.go
+**Alarm:** 7
+**Fire alarm:** accept every name after a comma, dropping the test of what follows it. Red: `number`, `B` and `string` declared beside `m`, `n` and `p`.
+**Inject:** sdom/schema/typescript.go:tsListAfter
+@alarm-hash: 86b0f648c901a287
+**Pulled:** 2026-12-01 — rang, by hand after simplification at mini-spec `#148`: with every name after a comma accepted, `const[m number]`, `const[n B]` and `const[p string]`, and ark's census five over its column-0 count in `ark-search-element.ts`, `search-result-view.ts` and `tag-overview.ts`; restore byte-clean

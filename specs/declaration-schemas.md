@@ -252,8 +252,16 @@ Each is a declaration as written, which has two consequences worth stating:
 - **An overloaded function declares its name once per signature**, and so does a merged
   `interface` and `class`. The schema reports what is declared; a consumer that wants one
   answer decides which, or refuses — mini-spec counts.
-- **A binding declares its first name only.** `let a = 1, b = 2` declares `a`, and a
-  destructuring pattern — `const [r, g, b] = …`, `const { x } = …` — declares nothing here.
+- **A binding declares every name in its list.** `let a = 1, b = 2` declares `a` and `b`,
+  each where it is written (Bill, 2026-12-01: a site naming `b` read unresolvable — mini-spec's
+  gap `O67`). After the first name the statement is read on, every group — strings, templates,
+  regex literals and comments among them — skipped whole, and a comma outside them introduces
+  the next binding when the name after it is followed by `=`, `:`, `,`, `;`, `!` or the end of
+  its line. That test keeps a type's arguments out: in `Map<string, number>` and
+  `f<A, B>(x)`, `number` and `B` are followed by `>`, and the read goes on past them. The list
+  ends at `;`, or at a line's end unless the next line opens with `,`, so a value broken across
+  lines before its comma ends the list there. A destructuring pattern — `const [r, g, b] = …`,
+  `const { x } = …` — declares nothing here, first in the list or later in it.
   `export const f = (…) => …` is a binding, and declares `f`.
 
 **Inside a top-level class**, the pass also finds the methods. A class's body is the `{` group

@@ -448,12 +448,13 @@
 - **R377:** The TypeScript name walk crosses whitespace, newlines and comments and steps over a generator's `*`, except that `type`, `interface` and `namespace` take their name only on the same line; a name may contain `$`.
 - **R378:** In TypeScript a statement also starts after a `}` closer.
 - **R379:** A TypeScript keyword with no name after it declares nothing, and no class is named `extends` or `implements`.
-- **R380:** Each TypeScript overload signature is a declaration of its own; a binding declares its first name only, and a destructuring pattern declares nothing.
+- **~~R380:~~** (Retired T13 — see R386) Each TypeScript overload signature is a declaration of its own; a binding declares its first name only, and a destructuring pattern declares nothing.
 - **R381:** `TypeScript` finds the methods directly in a top-level class's body: at a member start — the body's opener, after a newline or `;`, or after a `}` closer — any modifiers, each followed by another name, then an identifier or `#` name, an optional `?` or `!` and type parameters, and past whitespace and comments the `(` of its parameters.
 - **R382:** A TypeScript method's `DeclarationType` is zero-length, at its name.
 - **R383:** `ClassOf(d, ctx, name)` returns the class's `DeclarationName` for a method's name, and nil for any other.
 - **R384:** The TypeScript pass does not seek properties, index signatures, computed or quoted member names, static blocks, methods of a class not at top level, object-literal methods, prototype assignments or interface members.
 - **R385:** `JavaScript` runs the TypeScript pass.
+- **R386:** Each TypeScript overload signature is a declaration of its own; a `const`, `let` or `var` declares every name in its list — after the first, a comma outside every group introduces a binding when the name after it is followed by `=`, `:`, `,`, `;`, `!` or its line's end, and the list ends at `;` or at a line's end unless the next line opens with `,` — and a destructuring pattern declares nothing.
 
 ## Feature: lists
 **Source:** specs/lists.md

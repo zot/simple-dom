@@ -70,7 +70,7 @@ func TestArkInjectSitesAreEachFoundOnce(t *testing.T) {
 	}
 }
 
-// CRC: crc-TypeScriptSchema.md | R376, R379, R380
+// CRC: crc-TypeScriptSchema.md | R376, R379, R386
 func TestTypeScriptTopLevelShapes(t *testing.T) {
 	for _, tc := range []struct{ src, want string }{
 		{"function a() {}\n", "function[a] "},
@@ -83,7 +83,7 @@ func TestTypeScriptTopLevelShapes(t *testing.T) {
 		{"export class I {}\n", "class[I] "},
 		{"export abstract class J {}\n", "class[J] "},
 		{"export const k = (x) => x;\n", "const[k] "},
-		{"let l = 1, m = 2;\n", "let[l] "},
+		{"let l = 1, m = 2;\n", "let[l m] "},
 		{"var n\n", "var[n] "},
 		{"interface O {}\n", "interface[O] "},
 		{"export type P = 1;\n", "type[P] "},
@@ -193,6 +193,34 @@ function outer() {
   const o = { lit() {} };
 }
 `, "class[C] function[outer] ")
+}
+
+// CRC: crc-TypeScriptSchema.md | Seq: seq-declare.md#1.5 | R386
+//
+// A binding list declares every plain name, and a type's arguments — which sit in text beside
+// the list's commas, since `<` is no group — declare nothing: `number`, `B` and `string` are each
+// followed by `>` or `[`, not by what ends a binding.
+func TestABindingListDeclaresEveryName(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{"var a1 = 1, a2 = 2\n", "var[a1 a2] "},
+		{"let b1 = 1, b2 = 2\n", "let[b1 b2] "},
+		{"const c1 = 1, c2 = 2\n", "const[c1 c2] "},
+		{"export const d1 = 1, d2 = 2\n", "const[d1 d2] "},
+		{"const e1 = [1], e2 = 2\n", "const[e1 e2] "},
+		{"const f1 = 1,\n  f2 = 2\n", "const[f1 f2] "},
+		{"let g1 = 1\n  , g2 = 2\n", "let[g1 g2] "},
+		{"let h1, h2;\n", "let[h1 h2] "},
+		{"let i1 = 1, // why\n  i2 = 2\n", "let[i1 i2] "},
+		{"let j1 = \"a, b = c\", j2 = 2\n", "let[j1 j2] "},
+		{"const k1 = 1, { k2 } = o, k3 = 3\n", "const[k1 k3] "},
+		{"const m: Map<string, number> = new Map()\n", "const[m] "},
+		{"const n = f<A, B>(x)\n", "const[n] "},
+		{"const p: Record<Mode, string[]> = {}\n", "const[p] "},
+		{"const q = 1\nfoo(r, s)\n", "const[q] "},
+		{"const t = 1; u, v = 2\n", "const[t] "},
+	} {
+		checkTS(t, tc.src, tc.src, tc.want)
+	}
 }
 
 // CRC: crc-TypeScriptSchema.md | R385
