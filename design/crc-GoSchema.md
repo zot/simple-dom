@@ -1,5 +1,5 @@
 # GoSchema
-**Requirements:** R137, R139, R140, R151, R367, R368, R369
+**Requirements:** R137, R140, R151, R367, R368, R369, R387
 
 The worked example, and the shape TypeScript and JavaScript follow. Every Go
 declaration keyword is ordinary text, which is what makes it the easy case — and
@@ -13,8 +13,10 @@ what makes a schema written only against it fail to generalize.
 ## Does
 - matches `(?:^|[\n;])[ \t]*(?P<kw>func|var|type|const)\b` over top-level text
 - treats an opener met after the keyword as a **receiver group**, jumping it
-- for a grouped declaration, runs a second pass over the single text node inside
-  the parens
+- for a grouped declaration, runs a second pass over every text node directly inside the
+  parens, collected before the window (`goGroupBody`): a member's value may hold a group of its
+  own, splitting that text. A list counts at a line's start — in the first node, or one after a
+  separator — never where text resumes mid-line after a nested group (R387)
 - finds every declaration in one scan over the unsplit document (`goHits`), then carves
   them all in one mutation window, right to left; a hit naming a node a later carve split
   is resolved to that node's left remainder at the same offsets (`carveSplit`, R367, R368)

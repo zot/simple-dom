@@ -29,7 +29,10 @@ The three shapes among them, which differ more than they look:
   the name it introduces sits **inside** that group rather than at top level.
 - **A shape rather than a word.** Shell's `foo() { … }` has no keyword at all: the
   name is text, followed by an empty paren group, followed by a brace. Recognizing
-  it means looking at nodes, not matching a string.
+  it means looking at nodes, not matching a string. Bash's keyword form,
+  `function foo { … }`, has no parens: the name follows `function` at a statement start,
+  ends its text node, and the brace opens next (Bill, 2026-12-02 — mini-spec's gap `O63`:
+  a site naming it read unresolvable). `function foo() { … }` is the first shape already.
 
 Go hides all of this, because none of its declaration keywords are brackets. A
 schema written only against Go will not generalize, and is not meant to.
@@ -358,10 +361,15 @@ const (
 )
 ```
 
-The parse puts the group's whole interior in **one text node inside the parens**,
-so names come from a second pass over it: an identifier list at the start of a line
-within the group. Each name becomes its own `DeclarationName`; the text between
-them stays as ordinary siblings.
+Names come from a second pass over the **text directly inside the parens**: an
+identifier list at the start of a line within the group. Each name becomes its own
+`DeclarationName`; the text between them stays as ordinary siblings. **A member's value
+may hold groups of its own** — a call's parens, a string's quotes, a struct's braces —
+and each splits that text, so the pass reads every text node directly inside the group,
+not the first alone (Bill, 2026-12-02 — mini-spec's gap `O64`: `var ( A = f(1); B = 2 )`
+named `A` alone, and `const ( S1 = "x"; S2 = "y" )` named `S1`). A list counts only at a
+line's start: text resuming after a nested group mid-line names nothing, and text after a
+line comment's closing newline does begin a line.
 
 **A name list is captured whole and split afterwards, never matched with a repeated
 group.** A repeated capture reports only its last iteration — `B, C, D` yields `B`
@@ -403,11 +411,17 @@ the file doubled the pass, since every window rebuilt the whole of it:
 So Python, Lua and Shell find every hit first and carve them right to left in one window too, and
 the resolution through left remainders is one helper they share. **Hits are carved in offset
 order, not in the order a scan meets them:** Shell's scan takes a function's name, which ends its
-text node, before the assignments earlier in the same node. A Lua `function` is an opener retyped
-whole rather than split, so it leaves no remainder.
+text node, before the assignments earlier in the same node. A Lua `function` statement's keyword is a
+**zero-length `DeclarationType` inserted before its opener**, which stays an opener paired with
+its `end`, so the function's group spans its body and nothing is split. Retyping the opener
+whole, as the pass once did, orphaned its `end`: a consumer bounding a declaration by the group
+around its name read `function M.f(a) … end` — and `function f`, its plain twin — as the
+signature line alone (Bill, 2026-12-02 — mini-spec's gap `O63`). `local function f` kept its
+opener all along, its keyword being the `local` text.
 
 **Lua's old pass also reported a function's body, and that was an artifact, not a feature**
-(Bill, 2026-10-30: top level only). Retyping a `function` opener as a `DeclarationType` dissolved
+(Bill, 2026-10-30: top level only). Retyping a `function` opener as a `DeclarationType` — which
+the pass no longer does — dissolved
 its group at the window's rebuild, so the rescan that followed read the body as top level, and any
 statement beginning a line there — `self.x = 1`, `local v = 2` — became a declaration. A body on
 the same line as `()` escaped it, since nothing there begins a statement. Over the 168 Lua files

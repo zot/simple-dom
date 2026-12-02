@@ -33,7 +33,15 @@ type goHit struct {
 	kwStart, kwEnd     int
 	nameNode           sdom.Node // nil when the declaration is a group
 	nameStart, nameEnd int
-	group              sdom.Node // the single text node inside a grouped declaration
+	group              []goGroupText // the text directly inside a grouped declaration's parens
+}
+
+// goGroupText is one text node directly inside a grouped declaration's parens, and whether a
+// name list may begin at its start: in the first, or after a separator, but not where the text
+// resumes mid-line after a nested group (R387).
+type goGroupText struct {
+	node     sdom.Node
+	lineHead bool
 }
 
 // CRC: crc-GoSchema.md | Seq: seq-declare.md#1 | R151, R369
@@ -120,7 +128,7 @@ func goHits(d *sdom.Doc, ctx *sdom.BracketContext) []*goHit {
 			keyword := body[ks:ke]
 			hit := &goHit{kwNode: n, kwStart: ks, kwEnd: ke}
 			if keyword != "func" {
-				if g := goGroupBody(d, ctx, n, ke); g != nil {
+				if g := goGroupBody(d, ctx, n, ke); len(g) > 0 {
 					hit.group = g
 					hits = append(hits, hit)
 					continue
@@ -140,12 +148,14 @@ func goHits(d *sdom.Doc, ctx *sdom.BracketContext) []*goHit {
 	return hits
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R139
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R387
 //
-// goGroupBody returns the single text node inside a grouped declaration's parens,
-// or nil when the keyword introduces no group. The whole group's entries live in
-// one node, so its names come from a second pass over it.
-func goGroupBody(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after int) sdom.Node {
+// goGroupBody returns the text nodes directly inside a grouped declaration's parens, or none
+// when the keyword introduces no group. A member's value may hold a group of its own — a call's
+// parens, a string's quotes, a struct's braces — which splits that text, so every such node is
+// read, not the first alone. They are collected here because navigation refuses inside the
+// mutation window that carves them.
+func goGroupBody(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after int) []goGroupText {
 	if body, _ := kwNode.Render(); after < len(body) && strings.TrimSpace(body[after:]) != "" {
 		return nil // something other than a group follows the keyword
 	}
@@ -156,11 +166,16 @@ func goGroupBody(d *sdom.Doc, ctx *sdom.BracketContext, kwNode sdom.Node, after 
 	if s, _ := o.Render(); s != "(" {
 		return nil
 	}
-	inner := d.Next(o)
-	if _, ok := inner.(*sdom.Text); !ok {
-		return nil
+	closer := ctx.Closer(o)
+	var texts []goGroupText
+	for n := d.Next(o); n != nil && n != closer; n = d.Next(n) {
+		if _, ok := n.(*sdom.Text); !ok || ctx.Enclosing(n) != o {
+			continue
+		}
+		lineHead := d.Prev(n) == o || GoLang.precededBySeparator(d, ctx, n, goSeps)
+		texts = append(texts, goGroupText{node: n, lineHead: lineHead})
 	}
-	return inner
+	return texts
 }
 
 // CRC: crc-GoSchema.md | Seq: seq-declare.md#2 | R122, R124, R125, R126, R127, R128, R140, R148, R367, R368
@@ -192,7 +207,7 @@ func Go(d *sdom.Doc, ctx *sdom.BracketContext) error {
 				return err
 			}
 			if hit.group != nil {
-				names, err := goCarveGroup(d, split.resolve(hit.group))
+				names, err := goCarveGroup(d, split, hit.group)
 				if err != nil {
 					return err
 				}
@@ -220,31 +235,36 @@ func Go(d *sdom.Doc, ctx *sdom.BracketContext) error {
 	return nil
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R139, R140
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R387, R140
 //
-// goCarveGroup carves every name out of a grouped declaration's single interior
-// text node, threading the remainder so each carve starts from what the last one
+// goCarveGroup carves every name out of a grouped declaration's interior text
+// nodes, threading the remainder so each carve starts from what the last one
 // left. A name list is captured WHOLE and split here, because a repeated capture
 // group reports only its last iteration.
-func goCarveGroup(d *sdom.Doc, group sdom.Node) ([]*sdom.DeclarationName, error) {
-	body, _ := group.Render()
+func goCarveGroup(d *sdom.Doc, sp splits, group []goGroupText) ([]*sdom.DeclarationName, error) {
 	li := goListRe.SubexpIndex("names")
-	node, base := group, 0
 	var names []*sdom.DeclarationName
-	for _, m := range goListRe.FindAllStringSubmatchIndex(body, -1) {
-		listStart, listEnd := m[2*li], m[2*li+1]
-		list := body[listStart:listEnd]
-		for _, im := range identRe.FindAllStringIndex(list, -1) {
-			s, e := listStart+im[0], listStart+im[1]
-			if node == nil || s < base {
-				continue
+	for _, g := range group {
+		node, base := sp.resolve(g.node), 0
+		body, _ := node.Render()
+		for _, m := range goListRe.FindAllStringSubmatchIndex(body, -1) {
+			if !g.lineHead && usedCaret(body, m[0], goSeps) {
+				continue // R387 — text resuming mid-line after a nested group begins no list
 			}
-			nm, rest, err := carve(d, node, s-base, e-base, sdom.NewDeclarationName)
-			if err != nil {
-				return nil, err
+			listStart, listEnd := m[2*li], m[2*li+1]
+			list := body[listStart:listEnd]
+			for _, im := range identRe.FindAllStringIndex(list, -1) {
+				s, e := listStart+im[0], listStart+im[1]
+				if node == nil || s < base {
+					continue
+				}
+				nm, rest, err := carve(d, node, s-base, e-base, sdom.NewDeclarationName)
+				if err != nil {
+					return nil, err
+				}
+				names = append(names, nm)
+				node, base = rest, e
 			}
-			names = append(names, nm)
-			node, base = rest, e
 		}
 	}
 	return names, nil

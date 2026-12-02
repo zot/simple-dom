@@ -1,5 +1,5 @@
 # LuaSchema
-**Requirements:** R135, R136, R370, R371
+**Requirements:** R135, R136, R370, R371, R388
 
 The case that breaks anything written against Go. Lua announces a declaration two
 ways at once, and one of them is not text at all.
@@ -16,7 +16,9 @@ ways at once, and one of them is not text at all.
 - finds every hit in one scan (`luaHits`), then carves them right to left in one window (R370)
 - matches one alternation with a `kw` branch and a `name` branch, over top-level
   text
-- also treats a `function` opener met at a statement start as an announcement
+- also treats a `function` opener met at a statement start as an announcement, its
+  `DeclarationType` zero-length and inserted before the opener, which stays paired with its
+  `end` so the function's group spans its body (R388)
 - walks forward to the name, which for `function` lies **inside the group the
   keyword opened**
 

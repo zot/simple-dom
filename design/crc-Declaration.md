@@ -22,9 +22,11 @@ structure between them left exactly where the parse put it.
 - **A `DeclarationType` holds no reference to its names.** No node kind holds
   state its children do not carry; the link lives on the schema's context. Same
   rule that keeps a `Marker` from holding its group
-- **A pass only splits and re-types.** Nothing is consumed that the parse already
-  claimed, so the flattened array is identical with and without a declaration pass
-  and no marker stops being recognized. The additive property is structural here
+- **A pass only splits and re-types text, and adds zero-length keywords.** Nothing is
+  consumed that the parse already claimed, so the bytes are identical with and without a
+  declaration pass and no marker stops being recognized. **No marker is ever re-typed:**
+  Lua's pass once made its `function` opener the keyword, which orphaned the `end` and left
+  the function with no group (R388). The additive property is structural here
   rather than a rule a schema must honor
 - **A name is sliced out of the middle.** It arrives inside a text node carrying
   whitespace on both sides — `Text " Index "` — so both edges are split. Retyping

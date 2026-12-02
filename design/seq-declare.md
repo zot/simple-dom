@@ -1,5 +1,5 @@
 # Sequence: the declaration pass
-**Requirements:** R124, R131, R132, R134, R139, R145, R147, R148, R149, R367, R368, R370, R386
+**Requirements:** R124, R131, R132, R134, R145, R147, R148, R149, R367, R368, R370, R386-389
 
 Two diagrams: a schema walking a document, and what it does to the nodes it found.
 The pass runs **after** a parse, over the nodes that parse produced.
@@ -45,8 +45,9 @@ The pass runs **after** a parse, over the nodes that parse produced.
         membership changed, so the generation bumps
    2.3. The name is split out of the **middle** of its node — it carries whitespace
         on both sides — and replaced by a `DeclarationName`
-   2.4. A grouped declaration repeats 2.3 for each name, over the single text node
-        inside the parens, its name list captured whole and split into identifiers
+   2.4. A grouped declaration repeats 2.3 for each name, over every text node directly
+        inside the parens — collected before the window, a list read only at a line's
+        start — its name list captured whole and split into identifiers (R387)
    2.5. The schema records the links: the keyword to every name it declared
    2.6. Go's pass (R367, R368): every hit is found first, in one scan over the unsplit
         document; then one window carves them all, **right to left**, each split node

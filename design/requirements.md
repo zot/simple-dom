@@ -400,7 +400,7 @@
 - **R137:** A declaration pattern consumes its statement separator and ends on a word boundary,
   because Go's regexp supports neither lookbehind nor lookahead.
 - **R138:** `import` is in no schema's keyword set.
-- **R139:** A grouped declaration's names come from a second pass over the single text node
+- **~~R139:~~** (Retired T14 — see R387) A grouped declaration's names come from a second pass over the single text node
   inside its parens, and each name becomes its own `DeclarationName`.
 - **R140:** A name list is captured as one group and split into identifiers afterwards, because
   a repeated capture group reports only its last iteration.
@@ -455,6 +455,9 @@
 - **R384:** The TypeScript pass does not seek properties, index signatures, computed or quoted member names, static blocks, methods of a class not at top level, object-literal methods, prototype assignments or interface members.
 - **R385:** `JavaScript` runs the TypeScript pass.
 - **R386:** Each TypeScript overload signature is a declaration of its own; a `const`, `let` or `var` declares every name in its list — after the first, a comma outside every group introduces a binding when the name after it is followed by `=`, `:`, `,`, `;`, `!` or its line's end, and the list ends at `;` or at a line's end unless the next line opens with `,` — and a destructuring pattern declares nothing.
+- **R387:** A grouped declaration's names come from a second pass over every text node directly inside its parens — a member's value may hold groups of its own, each splitting that text — reading a name list only at a line's start: in the first such node, or after a separator, and never where text resumes mid-line after a nested group; each name becomes its own `DeclarationName`.
+- **R388:** A Lua `function` statement's `DeclarationType` is zero-length, inserted before its `function` opener, which stays an opener paired with its `end`, so the function's group spans its body.
+- **R389:** Shell's pass recognizes bash's keyword form `function NAME { … }`: `function` and a name at a statement start ending a top-level text node, followed by a `{` opener; its `DeclarationType` is zero-length, at the name, as for `NAME() { … }`.
 
 ## Feature: lists
 **Source:** specs/lists.md

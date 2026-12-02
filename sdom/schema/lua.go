@@ -85,11 +85,12 @@ func Lua(d *sdom.Doc, ctx *sdom.BracketContext) error {
 			var rest sdom.Node
 			var err error
 			if hit.kwIsNode {
-				// `function` is already its own node: re-type it whole. Nothing is
-				// split, so it leaves no remainder for an earlier hit to resolve.
-				body, _ := hit.kwNode.Render()
-				kw = sdom.NewDeclarationType(body, hit.kwNode.Location())
-				err = d.Replace(hit.kwNode, kw)
+				// R388 — `function` is an opener paired with its `end`, so it is never
+				// re-typed: that orphaned the `end` and left the function no group. A
+				// zero-length keyword goes in front of it instead, at its location. Nothing
+				// is split, so it leaves no remainder for an earlier hit to resolve.
+				kw = sdom.NewDeclarationType("", hit.kwNode.Location())
+				err = d.Insert(hit.kwNode, kw)
 			} else {
 				kw, rest, err = carveFrom(d, split, hit.kwNode, hit.kwStart, hit.kwEnd, sdom.NewDeclarationType)
 			}

@@ -23,6 +23,12 @@ var shellAssignRe = regexp.MustCompile(`(?:^|[\n;])[ \t]*(?P<name>[\pL_][\pL\pN_
 // a function's name sits before its `()`.
 var shellTailRe = regexp.MustCompile(`[\pL_][\pL\pN_]*$`)
 
+// CRC: crc-ShellSchema.md | R389
+//
+// shellKeywordFuncRe finds bash's keyword form at the end of a text node: `function` and a
+// name at a statement start, then only whitespace before the `{` that opens the body.
+var shellKeywordFuncRe = regexp.MustCompile(`(?:^|[\n;])[ \t]*function[ \t]+(?P<name>[\pL_][\pL\pN_]*)\s*$`)
+
 // ShellLang is the Shell schema: no keyword for either shape it recognizes.
 var ShellLang = Lang{Bracket: &sdom.LangShell}
 
@@ -97,6 +103,11 @@ func shellHits(d *sdom.Doc, ctx *sdom.BracketContext) []*shellHit {
 		if m := shellTailRe.FindStringIndex(body); m != nil && shellIsFunc(d, ctx, n) {
 			hits = append(hits, &shellHit{abs: n.Location().Offset() + m[0], node: n, start: m[0], end: m[1]})
 		}
+		// R389 — `function NAME {`, bash's keyword form, has no parens to find.
+		if m := shellKeywordFuncRe.FindStringSubmatchIndex(body); m != nil && shellOpensBrace(d, n) &&
+			(!usedCaret(body, m[0], shellSeps) || ShellLang.precededBySeparator(d, ctx, n, shellSeps)) {
+			hits = append(hits, &shellHit{abs: n.Location().Offset() + m[2], node: n, start: m[2], end: m[3]})
+		}
 		for _, m := range shellAssignRe.FindAllStringSubmatchIndex(body, -1) {
 			ns, ne := m[2*ni], m[2*ni+1]
 			if usedCaret(body, m[0], shellSeps) &&
@@ -108,6 +119,18 @@ func shellHits(d *sdom.Doc, ctx *sdom.BracketContext) []*shellHit {
 	}
 	slices.SortFunc(hits, func(a, b *shellHit) int { return cmp.Compare(a.abs, b.abs) })
 	return hits
+}
+
+// R389
+// shellOpensBrace reports whether the node after n is a `{` opener: a keyword-form
+// function's body.
+func shellOpensBrace(d *sdom.Doc, n sdom.Node) bool {
+	o, ok := d.Next(n).(*sdom.Opener)
+	if !ok {
+		return false
+	}
+	s, _ := o.Render()
+	return s == "{"
 }
 
 // shellIsFunc reports whether n is followed by an empty paren group, which is what

@@ -1,5 +1,5 @@
 # ShellSchema
-**Requirements:** R136, R370
+**Requirements:** R136, R370, R389
 
 The case with no keyword at all, and the one whose assignment rule is stricter
 than it looks.
@@ -14,7 +14,8 @@ than it looks.
   node and is met before the assignments earlier in it — then carves them in one window (R370)
 - matches `(?:^|[\n;])[ \t]*(?P<name>\w+)=` over top-level text
 - recognizes a function by nodes: a name in text, then an empty paren group, then
-  a brace
+  a brace; or bash's keyword form, `function` and a name at a statement start ending a text
+  node, then a brace (R389)
 
 ## Constraints
 - **The strict form is not a stylistic choice.** Shell assignment forbids

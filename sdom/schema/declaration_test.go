@@ -112,7 +112,7 @@ func TestCommentsAnywhereInASignature(t *testing.T) {
 func TestADeclarationMaySpanLines(t *testing.T) {
 	check(t, "go across a newline", "func\nfoo(x int) {\n}\n", &sdom.LangGo, Go, "func[foo] ")
 	check(t, "lua across blank lines",
-		"function\n\nfoo\n (x)\nreturn x\nend\n", &sdom.LangLua, Lua, "function[foo] ")
+		"function\n\nfoo\n (x)\nreturn x\nend\n", &sdom.LangLua, Lua, "[foo] ")
 }
 
 // CRC: crc-LuaSchema.md | Seq: seq-declare.md#1.3 | R131, R135
@@ -122,7 +122,7 @@ func TestADeclarationMaySpanLines(t *testing.T) {
 // miss all of that and still report success on `x = 1`.
 func TestLuaAnnouncesTwoWays(t *testing.T) {
 	check(t, "local function", "local function f(a) return a end\n", &sdom.LangLua, Lua, "local[f] ")
-	check(t, "function as an opener", "function M.f(a) end\n", &sdom.LangLua, Lua, "function[M.f] ")
+	check(t, "function as an opener", "function M.f(a) end\n", &sdom.LangLua, Lua, "[M.f] ")
 	check(t, "keyword-less assignment", "x = 1\n", &sdom.LangLua, Lua, "[x] ")
 }
 
@@ -163,7 +163,7 @@ func TestGoFuncNameReachesItsParen(t *testing.T) {
 	}
 }
 
-// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R139, R140
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R387, R140
 //
 // One group, many names — and `B, C = 2, 3` puts two on one line, so a repeated
 // capture group would lose C. A one-name-per-line fixture would pass without
@@ -353,7 +353,7 @@ func TestEveryPassIsOneWindow(t *testing.T) {
 				ip := sdom.NewIndentParser(&sdom.LangPython)
 				return sdom.Parse(src, 0, ip), ip.Brackets().Context()
 			}, Python},
-		{"lua", "local a = 1; local b = 2\nfunction A:m()\n    self.x = 1\n    local v = 2\nend\nc = 3\n", "local[a] local[b] function[A:m] [c] ",
+		{"lua", "local a = 1; local b = 2\nfunction A:m()\n    self.x = 1\n    local v = 2\nend\nc = 3\n", "local[a] local[b] [A:m] [c] ",
 			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangLua) }, Lua},
 		{"shell", "A=1\nB=2\nfoo() { :; }\nC=3\n", "[A] [B] [foo] [C] ",
 			func(src string) (*sdom.Doc, *sdom.BracketContext) { return parse(src, 0, &sdom.LangShell) }, Shell},
@@ -370,5 +370,84 @@ func TestEveryPassIsOneWindow(t *testing.T) {
 				t.Errorf("the pass moved the generation %d times, want 1 — one window for the pass", moved)
 			}
 		})
+	}
+}
+
+// CRC: crc-GoSchema.md | Seq: seq-declare.md#2.4 | R387
+//
+// A member's value may hold a group of its own — a call's parens, a string's quotes, a struct's
+// braces — and the members after it are still named (mini-spec's gap O64: `B`, `S2` and `T2`
+// went unnamed). Text resuming mid-line after a nested group names nothing: `F func(int) int`
+// leaves ` int` after its parens, which the list pattern reads as the list `in` when a match at
+// that node's start is allowed.
+func TestAGroupedDeclarationNamesMembersPastANestedGroup(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"a call", "var (\n\tA = f(1)\n\tB = 2\n)\n", "var[A B] "},
+		{"a string", "const (\n\tS1 = \"\\n;\"\n\tS2 = \"x\"\n)\n", "const[S1 S2] "},
+		{"a struct", "type (\n\tT1 struct{ x int }\n\tT2 int\n)\n", "type[T1 T2] "},
+		{"mid-line after a group", "type (\n\tF func(int) int\n\tG string\n)\n", "type[F G] "},
+		{"after a line comment", "var (\n\t// c\n\tA = 1\n)\n", "var[A] "},
+	} {
+		check(t, tc.name, tc.src, &sdom.LangGo, Go, tc.want)
+	}
+}
+
+// CRC: crc-LuaSchema.md | R388
+//
+// A `function` statement keeps its opener, paired with its `end`, so the group around its name
+// spans the body. Re-typing the opener as the keyword orphaned the `end`, and a consumer
+// bounding the declaration by that group read the signature line alone (mini-spec's gap O63).
+func TestALuaFunctionKeepsItsGroup(t *testing.T) {
+	for _, src := range []string{
+		"function M.f(a)\n  local x = a\n  return x\nend\n",
+		"function plain(d)\n  return d\nend\n",
+	} {
+		d, ctx := parse(src, 0, &sdom.LangLua)
+		if err := Lua(d, ctx); err != nil {
+			t.Fatalf("%q: %v", src, err)
+		}
+		if got, _ := d.Render(); got != src {
+			t.Fatalf("%q: the pass changed bytes", src)
+		}
+		var name *sdom.DeclarationName
+		for _, n := range d.Nodes() {
+			if nm, ok := n.(*sdom.DeclarationName); ok {
+				name = nm
+			}
+		}
+		if name == nil {
+			t.Fatalf("%q: no name declared", src)
+		}
+		o := ctx.Enclosing(name)
+		if o == nil {
+			t.Errorf("%q: the name has no enclosing group, so the body is not the function's", src)
+			continue
+		}
+		c := ctx.Closer(o)
+		if c == nil {
+			t.Errorf("%q: the function's opener has no closer", src)
+			continue
+		}
+		if s, _ := c.Render(); s != "end" || c.Location().Offset() != strings.LastIndex(src, "end") {
+			t.Errorf("%q: the group closes at %q, offset %d; want the final end", src, s, c.Location().Offset())
+		}
+	}
+}
+
+// CRC: crc-ShellSchema.md | R389
+//
+// Bash's keyword form names its function with no parens; a site naming it read unresolvable
+// (mini-spec's gap O63). `function f() {` is the paren form and is named once, and `function`
+// not at a statement start declares nothing.
+func TestShellsFunctionKeywordForm(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"brace on the line", "function bar {\n  echo bar\n}\n", "[bar] "},
+		{"brace on the next line", "function bar\n{\n  echo bar\n}\n", "[bar] "},
+		{"after a statement", "x=1; function bar {\n  echo\n}\n", "[x] [bar] "},
+		{"with parens", "function qux() {\n  echo\n}\n", "[qux] "},
+		{"not at a statement start", "echo function bar {\n}\n", ""},
+		{"after a group, mid-line", "echo \"x\" function bar {\n}\n", ""},
+	} {
+		check(t, tc.name, tc.src, &sdom.LangShell, Shell, tc.want)
 	}
 }
