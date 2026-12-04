@@ -124,7 +124,7 @@ Measured on 2026-12-03, in the spike:
 
 A heredoc's deferred body is not an owned group: the bracket parser still opens it, from
 the queue rather than by matching, so the table-home question in
-[`carves/heredoc.md`](../heredoc.md#1) stays its own.
+[`carves/done/heredoc.md`](heredoc.md#1) stays its own.
 
 Tests: the cases the spike ran, each round-tripped with the region paired and its body
 code; a list continuation left alone; four spaces or a tab mid-line opening nothing; a

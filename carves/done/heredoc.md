@@ -67,7 +67,7 @@ added, parsed with `schema.Shell` and round-tripped:
 - `BracketContext.rebuild` derives every link with one stack walk over the array
   (`sdom/context.go`), so it assumes pairs nest. A single group whose body is deferred would
   cross the `while` above and be mis-paired.
-- The parser protocol ([specs/parser-protocol.md](../specs/parser-protocol.md)) rules out a separate heredoc parser
+- The parser protocol ([specs/parser-protocol.md](../../specs/parser-protocol.md)) rules out a separate heredoc parser
   wrapping the bracket parser: a parser registered in the outer loop is never offered a
   position inside a group, and most heredocs sit inside a function body's `{ }`. Whether a
   newline ends the command line also depends on the mode (code, string, comment), which only
@@ -118,7 +118,7 @@ only at the head of a body line and ending it.
 ## Status
 
 - [x] ~~**Item 1 — heredocs in the bracket parser.**~~ **LANDED (2026-12-04 — `#49`.)**
-- [ ] **Item 2 — `LangShell` reads heredocs.** **OPEN (#50.)**
+- [x] ~~**Item 2 — `LangShell` reads heredocs.**~~ **LANDED (2026-12-04 — `#50`.)**
 
 ## Decisions
 
@@ -140,7 +140,7 @@ which mirrors it, keeps compiling.
 
 **DECIDED (Bill, 2026-12-04): the queue narrows the rule's wording, rather than being an
 exception to it.** "A parser records nothing while it parses"
-([specs/parser-protocol.md](../specs/parser-protocol.md)) is about what the context answers
+([specs/parser-protocol.md](../../specs/parser-protocol.md)) is about what the context answers
 from. The queue is transient parse state, like the recursion stack: nothing reads it once the
 parse ends, and `rebuild` derives its own from the array. It can disagree with the array only
 inside a demotion, so `open` saves the queue's head and tail beside `len(demoted)` and

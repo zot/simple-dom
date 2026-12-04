@@ -347,7 +347,7 @@ answer for the wrong reason and the test would prove nothing.
 **Refs:** crc-BracketContext.md, seq-pair.md#2.3a
 **Code:** sdom/context_test.go
 **Alarm:** 23
-**Fire alarm:** have `rebuild` take the newest queued announcement for a body. Red: the two derivations disagree on a body — on [carves/heredoc.md](../carves/heredoc.md)'s `<<a <<b` example.
+**Fire alarm:** have `rebuild` take the newest queued announcement for a body. Red: the two derivations disagree on a body — on the first heredoc source, `cat <<a | (cat <<b)` with two bodies in order.
 **Inject:** sdom/context.go:BracketContext.rebuild
 @alarm-hash: a85539ce5e695b86
-**Pulled:** 2026-12-04 — Red, after the simplification pass. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation`: `../carves/heredoc.md under heredoc: the two derivations disagree on a body`. Restored; `diff` clean.
+**Pulled:** 2026-12-04 — Red, after the heredoc carve moved to `carves/done/`, which the round-trip corpus does not read. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation` on heredoc source 1 under shell: the two derivations disagree on a body. `TestAnAnnouncementAndItsBodyKnowEachOther` and `TestAHeredocBodyFollowsItsLineOldestFirst` failed with it. Restored; `cmp` clean. *Earlier —* 2026-12-04 — Red, after the simplification pass. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation`: `../carves/heredoc.md under heredoc: the two derivations disagree on a body`. Restored; `diff` clean.
