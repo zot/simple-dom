@@ -100,10 +100,8 @@ case must differ, or the escape is doing nothing
 **Alarm:** 4
 **Fire alarm:** In `BracketParser.parseRestricted`, advance past the escape sequence without consuming the byte after it. Red: the escaped quote closes the string, so one string becomes two plus stray text. The round-trip survives intact, because every byte is still emitted somewhere.
 **Inject:** sdom/bracket_parser.go:BracketParser.parseRestricted
-**Pulled:** 2026-09-12 — rang: `TestEscapeConsumesItselfAndTheNextByte` — one string became two — with `TestLangGo` and the declaration census downstream. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: re-pulled by hand after Item 8 rewrote the site; rang: `TestEscapeConsumesItselfAndTheNextByte`, `TestLangGo` and the declaration pass — the restricted loop was reordered so the hatches precede the run rule. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `TestEscapeConsumesItselfAndTheNextByte`, `TestLangGo` and, across the package line, `TestADeclarationPassIsAdditive`. Previously 2026-09-03 — re-pulled after the self-advances became `Advance` and rang in three places: this test (`disabling the escape changed nothing`), `TestLangGo`, and the declaration count in `sdom/schema` (`found 3 declarations, column-0 keywords say 7`) — an unescaped quote splits a string and the pass reads the halves as code. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang again. The anchor resolved correctly under the new name `parseRestricted`, which is what this pull was taken for. **Wider than the two earlier pulls:** this test, `TestLangGo`, and `TestADeclarationPassIsAdditive` in `sdom/schema` — 4 failures across 2 packages, the third of them not existing when this alarm was first written. The round-trip stayed green throughout, exactly as the prose says. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on this test and `TestLangGo`, as before. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang, on this test and `TestLangGo`. Both of this
-test's messages fired, including *disabling the escape changed nothing, so the
-escape does nothing* — the second assertion earning its place. The recognition
-count and both corpus round-trips stayed green.
+@alarm-hash: d1304981196740b9
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestEscapeConsumesItselfAndTheNextByte` ("disabling the escape changed nothing"), and beyond it `TestLangGo`, `TestAJavaScriptRegexLiteralIsARawGroup` and, in the schema package, `TestADeclarationPassIsAdditive`, whose column-0 census lost declarations in `lang_test.go` and `parser_test.go`. *Earlier —* 2026-09-12 — rang: `TestEscapeConsumesItselfAndTheNextByte` — one string became two — with `TestLangGo` and the declaration census downstream. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: re-pulled by hand after Item 8 rewrote the site; rang: `TestEscapeConsumesItselfAndTheNextByte`, `TestLangGo` and the declaration pass — the restricted loop was reordered so the hatches precede the run rule. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `TestEscapeConsumesItselfAndTheNextByte`, `TestLangGo` and, across the package line, `TestADeclarationPassIsAdditive`. Previously 2026-09-03 — re-pulled after the self-advances became `Advance` and rang in three places: this test (`disabling the escape changed nothing`), `TestLangGo`, and the declaration count in `sdom/schema` (`found 3 declarations, column-0 keywords say 7`) — an unescaped quote splits a string and the pass reads the halves as code. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang again. The anchor resolved correctly under the new name `parseRestricted`, which is what this pull was taken for. **Wider than the two earlier pulls:** this test, `TestLangGo`, and `TestADeclarationPassIsAdditive` in `sdom/schema` — 4 failures across 2 packages, the third of them not existing when this alarm was first written. The round-trip stayed green throughout, exactly as the prose says. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on this test and `TestLangGo`, as before. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang, on this test and `TestLangGo`. Both of this test's messages fired, including *disabling the escape changed nothing, so the escape does nothing* — the second assertion earning its place. The recognition count and both corpus round-trips stayed green.
 
 ## Test: AllowedInner reaches back into code mode
 **Purpose:** R64, R65 — the escape hatch that makes interpolation work
@@ -198,7 +196,8 @@ tiles it
 **Alarm:** 18
 **Fire alarm:** drop the exclusivity check. Red: the first case constructs.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-30 — re-pulled after R362 added the `BeforeOpen` compile to `check`; rang: this test (`Open and OpenRegex: constructed without panicking`) and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
+@alarm-hash: ee3329a2095fb740
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the "Open and OpenRegex" case constructed without panicking, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 added the `BeforeOpen` compile to `check`; rang: this test (`Open and OpenRegex: constructed without panicking`) and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
 
 ## Test: Check returns what construction panics with
 **Purpose:** R354 — a table that is caller input is checked without a panic, and the check is the constructor's own
@@ -220,7 +219,8 @@ tiles it
 **Alarm:** 20
 **Fire alarm:** drop the comparison of named-group sets from `check`. Red: the three naming cases construct without error, each reported as `Check <nil>` with no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-30 — re-pulled after R362 changed `check`; rang: the three naming cases, each `Check <nil>, panic <nil>`, only this test. Previously 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
+@alarm-hash: ee3329a2095fb740
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the three naming cases each reported `Check <nil>, panic <nil>`, only this test. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: the three naming cases, each `Check <nil>, panic <nil>`, only this test. Previously 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
 
 ## Test: the any-close fallback ignores close-is-open groups
 **Purpose:** R297
@@ -303,7 +303,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** drop the check. Red: no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-30 — re-pulled after R362 changed `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
+@alarm-hash: ee3329a2095fb740
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: no panic, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
 **Alarm:** 11
 
 ## Test: BeforeOpen flanks an opener, wherever it is matched
@@ -314,7 +315,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** drop the `BeforeOpen` test from `matchGroupOpen`. Red: `(f-exists? x)` opens a char group at `?`, and inside the vector `a?` does too — both places, because both find openers through the one function.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
-**Pulled:** 2026-09-27 — rang: this test, `(f-exists? x)` and `[a? ?]]` for both `Open` and `OpenRegex` (a char group at `a?`, closing on the space), and the shell test on four in-word sources.
+@alarm-hash: fb86a290adf560b1
+**Pulled:** 2026-12-04 — re-pulled after #47 added the `Owner` check at the head of the site; rang: `(f-exists? x)` and `[a? ?]]` opened a char group at `?` in both the `Open` and `OpenRegex` forms, only this test. Pulled by hand with a file backup, restored and compared clean. *Earlier —* 2026-09-27 — rang: this test, `(f-exists? x)` and `[a? ?]]` for both `Open` and `OpenRegex` (a char group at `a?`, closing on the space), and the shell test on four in-word sources.
 **Alarm:** 12
 
 ## Test: a BeforeOpen that does not compile is a construction error
@@ -325,7 +327,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** do not compile `BeforeOpen` in `check`. Red: `Check()` returns nil and nothing panics; the flanking test goes red too, since no pattern is stored.
 **Inject:** sdom/bracket.go:BracketLang.check
-**Pulled:** 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
+@alarm-hash: ee3329a2095fb740
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `Check <nil>, panic <nil>` here; the flanking test went red on all four cases, and so did `TestShellCommentOpensOnlyAtTheStartOfAWord` and the JavaScript regex-literal test, which lean on `BeforeOpen`. *Earlier —* 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
 **Alarm:** 13
 
 ## Test: BeforeOpenSkipsSpace reads past whitespace
@@ -363,3 +366,15 @@ tiles it
 **Inject:** sdom/bracket.go:BracketLang.check
 @alarm-hash: ee3329a2095fb740
 **Pulled:** 2026-12-01 — rang: `LineBound: Check <nil>, panic <nil>` and the same for `BeforeOpenSkipsSpace`.
+
+## Test: an owned group is never matched
+**Purpose:** R391 — the bracket parser leaves a group whose `Owner` is not empty to the parser that emits it
+**Input:** a synthetic table: `(` … `)` as code, and an owned group opening `@` and closing `;`, with `Owner: "x"`; sources `a @ b ; c`, `@b;` (the owned opener at byte 0) and `( @ )`; `NodeType` asked at each `@` and `;`
+**Expected:** `render == src`; no `Opener` or `Closer` holds `@` or `;` — not at byte 0, not inside the parens, not as a stray; the parens pair; `NodeType` reports nothing at `@` and `;`
+**Refs:** crc-BracketParser.md, crc-BracketGroup.md
+**Code:** sdom/parser_test.go
+**Alarm:** 25
+**Fire alarm:** remove the `Owner` check from `matchGroupOpen`. Red: `@` opens a group in all three sources, and `NodeType` reports it.
+**Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
+@alarm-hash: fb86a290adf560b1
+**Pulled:** 2026-12-04 — rang: without the `Owner` check in `matchGroupOpen`, `@` opened a group in all three sources (`;` closed it, and in `( @ )` it went unpaired), and `NodeType` answered at `@`, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.

@@ -54,7 +54,7 @@ func count(d *sdom.Doc) (c counts) {
 	return
 }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R226, R312, R228, R229, R230
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R226, R393, R394, R395, R230
 func TestTheFixtureRoundTripsAndIsRecognized(t *testing.T) {
 	src := sample(t)
 	d, _ := parseMarkdown(src)
@@ -128,7 +128,7 @@ func TestNoLineHeadMarkerSharesAFirstByteWithAnOpener(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R312
+// CRC: crc-MarkdownParser.md | R393
 //
 // The fixture is the shape that lost 41 of 58 done entries: a two-run span holding one
 // backtick, a four-run fence around a three-run fence, a three-run inside a two-run,
@@ -169,7 +169,7 @@ func TestBacktickRuns(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R233
+// CRC: crc-MarkdownParser.md | R396
 func TestNodeTypeAgreesWithParse(t *testing.T) {
 	src := "## H\n- [x] a\ntext **b**\n"
 	d, _ := parseMarkdown(src)
@@ -199,6 +199,18 @@ func TestNodeTypeAgreesWithParse(t *testing.T) {
 	if k := rec.got[text]; rec.ok[text] && k != "" {
 		t.Errorf("NodeType at plain text = %q, want no node", k)
 	}
+	// R396: where a region starts, NodeType answers its kind, and at the indentation of a
+	// list continuation it does not.
+	src = "Para.\n\n    code\n\n- item\n\n    more\n"
+	rec = &nodeTypeRecorder{inner: NewMarkdownParser(), got: map[int]string{}, ok: map[int]bool{}}
+	sdom.Parse(src, 0, rec)
+	region, cont := len("Para.\n\n"), strings.LastIndex(src, "    more")
+	if k := rec.got[region]; k != "code" {
+		t.Errorf("NodeType at a region = %q, want code", k)
+	}
+	if k := rec.got[cont]; rec.ok[cont] && k == "code" {
+		t.Errorf("NodeType at a list continuation = code")
+	}
 }
 
 // nodeTypeRecorder asks the wrapped parser's NodeType at every offer before
@@ -219,7 +231,7 @@ func (r *nodeTypeRecorder) NodeType(st *sdom.ParserState) (string, bool) { retur
 
 func (r *nodeTypeRecorder) Done(d *sdom.Doc) { r.inner.Done(d) }
 
-// CRC: crc-MarkdownParser.md | R312
+// CRC: crc-MarkdownParser.md | R393
 //
 // Found by injecting past the alarm list: with bold admitting no code span, every
 // count in the fixture test stayed the same. The hatches are the part line's shape —
@@ -243,7 +255,7 @@ func TestTheEscapeHatchesPair(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R312
+// CRC: crc-MarkdownParser.md | R393
 //
 // Emphasis nests by flanking, so a bold heading with bold inside it reads whole; and a
 // run longer than an open code span is rejected — a closer that closes nothing — rather
@@ -367,5 +379,176 @@ func TestAHeadingInsideADemotedSpanReadsAtItsDepth(t *testing.T) {
 	}
 	if dm := p.Indent().Brackets().Context().Demoted(); len(dm) != 1 {
 		t.Errorf("demoted %d, want the lone backtick", len(dm))
+	}
+}
+
+// regions returns the indented code regions' openers in document order, each checked
+// to be followed by exactly one Text and its Closer — the whole of a region (R399).
+func regions(t *testing.T, d *sdom.Doc, ctx *sdom.BracketContext) []*sdom.Opener {
+	t.Helper()
+	var g *sdom.BracketGroup
+	for i := range LangMarkdown.Brackets {
+		if LangMarkdown.Brackets[i].Owner == markdownOwner {
+			g = &LangMarkdown.Brackets[i]
+		}
+	}
+	if g == nil || g.Kind != "code" {
+		t.Fatalf("no owned code group in LangMarkdown: %+v", g)
+	}
+	open := regexp.MustCompile(`^(?:` + g.OpenRegex + `)$`)
+	nodes := d.Nodes()
+	var out []*sdom.Opener
+	for i, n := range nodes {
+		o, ok := n.(*sdom.Opener)
+		if s, _ := n.Render(); !ok || !open.MatchString(s) {
+			continue
+		}
+		if i+2 >= len(nodes) {
+			t.Errorf("region opener at %d is not followed by a text and a closer", i)
+			continue
+		}
+		body, isText := nodes[i+1].(*sdom.Text)
+		cl, isCloser := nodes[i+2].(*sdom.Closer)
+		switch {
+		case !isText || !isCloser:
+			t.Errorf("region at %d is not opener, text, closer", i)
+		case ctx.Closer(o) != cl || ctx.Opener(cl) != o:
+			t.Errorf("region at %d does not pair", i)
+		case ctx.Enclosing(body) != sdom.Node(o):
+			t.Errorf("region body at %d is not enclosed by its opener", i)
+		default:
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// regionShape renders each region as opener|body|closer for a compact assertion.
+func regionShape(d *sdom.Doc, openers []*sdom.Opener) []string {
+	var out []string
+	for _, o := range openers {
+		i := d.IndexOf(o)
+		var parts []string
+		for _, n := range d.Nodes()[i : i+3] {
+			s, _ := n.Render()
+			parts = append(parts, s)
+		}
+		out = append(out, strings.Join(parts, "|"))
+	}
+	return out
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2 | R393, R397, R398, R399
+//
+// Found by injecting past the alarm list: dropping the blank line before a region left
+// the package green, since no source put an indented line straight under a paragraph
+// line. That line continues the paragraph, so the case below must open nothing.
+func TestAnIndentedCodeRegionIsOneGroup(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      []string
+	}{
+		{"mixed", "Para one.\n\n    code `span` **bold** [link](x)\n\n    - [ ] not a box\n" +
+			"Para with    four spaces and\ta tab.\n\n- item\n\n    continuation\n\n" +
+			"  - nested\n\n      nested continuation\n\nPlain.\n\n\ttab region\n",
+			[]string{"    |code `span` **bold** [link](x)\n\n    - [ ] not a box|\n", "\t|tab region|\n"}},
+		{"byte 0", "    a\n    b\n", []string{"    |a\n    b|\n"}},
+		{"no final newline", "Para.\n\n    end", []string{"    |end|"}},
+		{"no blank line before", "Para.\n    still the paragraph\n", nil},
+	}
+	for _, c := range cases {
+		d, p := parseMarkdown(c.src)
+		if s, _ := d.Render(); s != c.src {
+			t.Errorf("%s: render differs from the source", c.name)
+		}
+		got := regionShape(d, regions(t, d, p.Indent().Brackets().Context()))
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: regions\n  got  %q\n  want %q", c.name, got, c.want)
+		}
+	}
+	d, _ := parseMarkdown(cases[0].src)
+	if c := count(d); c.items != 2 || c.boxes != 0 || c.bolds != 0 {
+		t.Errorf("structure recognized inside a region, or the items lost: %+v", c)
+	}
+	for _, cont := range []string{"continuation", "nested continuation"} {
+		nodes := d.Nodes()
+		found := false
+		for i, n := range nodes {
+			if s, _ := n.Render(); i > 0 && strings.HasPrefix(s, cont) {
+				_, found = nodes[i-1].(*sdom.Indent)
+				break
+			}
+		}
+		if !found {
+			t.Errorf("%q does not follow its Indent", cont)
+		}
+	}
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3.1 | R395
+func TestALineHeadStraightAfterARegion(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{"Para.\n\n    code\n## Heading\n", "heading"},
+		{"Para.\n\n    code\n- [ ] item\n", "list checkbox"},
+		{"    code\n- item\n", "list"},
+	}
+	for _, c := range cases {
+		d, _ := parseMarkdown(c.src)
+		nodes := d.Nodes()
+		var got []string
+		for i, n := range nodes {
+			if _, ok := n.(*sdom.Closer); !ok || i == 0 {
+				continue
+			}
+			if s, _ := n.Render(); s != "\n" {
+				continue
+			}
+			for _, m := range nodes[i+1:] {
+				switch m.(type) {
+				case *Heading:
+					got = append(got, "heading")
+					continue
+				case *ListItem:
+					got = append(got, "list")
+					continue
+				case *Checkbox:
+					got = append(got, "checkbox")
+					continue
+				}
+				break
+			}
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%q: markers after the closer %q, want %q", c.src, got, c.want)
+		}
+	}
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.1 | R394, R400
+func TestAFenceLineInsideARegionOpensNothing(t *testing.T) {
+	src := "Para.\n\n    ```sh\n    echo hi\nA [link](x) para.\n\n## Heading\n\n```\nreal\n```\nClosing.\n"
+	d, p := parseMarkdown(src)
+	ctx := p.Indent().Brackets().Context()
+	if got := regionShape(d, regions(t, d, ctx)); !slices.Equal(got, []string{"    |```sh\n    echo hi|\n"}) {
+		t.Errorf("region %q", got)
+	}
+	if c := count(d); c.headings != 1 {
+		t.Errorf("the heading is lost: %+v", c)
+	}
+	var fences []*sdom.Opener
+	for _, n := range d.Nodes() {
+		if o, ok := n.(*sdom.Opener); ok {
+			if s, _ := o.Render(); s == "```" {
+				fences = append(fences, o)
+			}
+		}
+	}
+	if len(fences) != 1 || ctx.InnerText(fences[0]) != "\nreal\n" {
+		t.Errorf("the real fence does not pair with itself: %d fences", len(fences))
+	}
+	for _, n := range d.Nodes() {
+		if s, _ := n.Render(); strings.HasPrefix(s, "Closing") && ctx.Enclosing(n) != nil {
+			t.Errorf("the closing paragraph is inside a group")
+		}
 	}
 }

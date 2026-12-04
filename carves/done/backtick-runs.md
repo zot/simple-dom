@@ -72,6 +72,8 @@ this repository.** mini-spec's probe — parse its `DONE.md`, count `Entries()` 
 done; it is not a test. The committed fixture is synthetic and lives in
 `sdom/schema/testdata`.
 
+<a id="1"></a>
+
 ## Item 1
 
 The table's two backtick groups become one:
@@ -145,6 +147,8 @@ line; a three-run inside a two-run span; a closer as the file's last byte. Expec
 by hand from CommonMark's rule; the byte round-trip over the fixture. Fire alarms: the
 lookahead removed from the group, and the closer check made to ignore the opener's length,
 each of which must make the list-item count go red.
+
+<a id="2"></a>
 
 ## Item 2
 

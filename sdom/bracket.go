@@ -136,6 +136,12 @@ type BracketGroup struct {
 	// same. Nothing in this package may branch on it, or "there is no comment
 	// configuration" stops being true.
 	Kind string
+
+	// R390: the parser that emits this group's nodes — empty for the bracket parser,
+	// "indent" for the indent parser, any other value for an extension parser above
+	// both — and every layer below the owner ignores the group. Only whether it is empty
+	// is read here (R391); the value is for the owner, which finds its groups by it.
+	Owner string
 }
 
 // CRC: crc-BracketGroup.md | R64, R67

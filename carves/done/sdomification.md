@@ -62,6 +62,8 @@ place), expectations written by hand from `trajectory-format.md`'s table, and th
 round-trip over that corpus. No committed test shells out to `minispec`, and none reads
 `~/work/mini-spec`.
 
+<a id="1"></a>
+
 ## Item 1
 
 The report: what was found and what could not be read, printed even when nothing else
@@ -76,6 +78,8 @@ all four readers, each entry with its line (Item 4, `ddcf09f`); a pending `Sourc
 could not follow (Item 5, `85fef32`); every opener never closed (`f3c947e`) and every closer that
 closes nothing (`8648687`). What a reader could not read is listed, with its line, on every
 schema; nothing here was left for a part.
+
+<a id="2"></a>
 
 ## Item 2
 
@@ -94,6 +98,8 @@ Sent 2026-09-05: mini-spec's `sdom-reclaim.md` Items 3 and 4 (its `#69`, `#70`) 
 `pending` verbs and `validate trajectory` onto these readers, and its tool builds against this
 tree through a replace directive, so both backtick halves and the key form were live there the
 afternoon they landed. The cutover is theirs and is happening; this carve records that it left.
+
+<a id="3"></a>
 
 ## Item 3
 
@@ -123,6 +129,8 @@ byte-identical: the box, the strike and the marker agree because none of them mo
 
 Landed `44a8955`: the decisions are R279–R282 and `specs/carve-schema.md`'s "What it writes".
 
+<a id="4"></a>
+
 ## Item 4
 
 Two reader obligations the tool's diagnostics need (request items 3, 4):
@@ -146,13 +154,17 @@ for the attribution; the verb is the shape itself.
 Landed `ddcf09f`: R283–R286 and the four specs' API blocks. The comma form, silent before, is now
 the `marker scheme` deviation.
 
+<a id="5"></a>
+
 ## Item 5
 
 **A gap ID is a valid `Source:`, and the reader must say which kind it read** (request item
 1). Since 2026-08-26 a pending entry may be sourced from a gap rather than a carve part; the
 line the tool writes is
 
-    Source: [<doc>](<path>), gap `O136`.
+```
+Source: [<doc>](<path>), gap `O136`.
+```
 
 — the gap ID after the word `gap`, no `#`. Today `sourceLineRe` reads the link and `PartKey`
 only after `part`, so a gap-sourced entry parses with an empty key and is not listed by
@@ -167,6 +179,8 @@ only after `part`, so a gap-sourced entry parses with an empty key and is not li
 
 Landed `85fef32`: R287–R289 and `specs/pending-schema.md`. `PartKey` became `SourceKey`, a
 consumer-visible rename taken while mini-spec's adapters were still being written.
+
+<a id="6"></a>
 
 ## Item 6
 
@@ -189,6 +203,8 @@ Acceptance is that round trip over a fixture with and without trailing commentar
 
 Landed `f778c07`: R305 → T8 (R261), R306 → T9 (R263).
 
+<a id="7"></a>
+
 ## Item 7
 
 Two defects in `partline.go`'s `SetMarker` (request items 5 and 6), one measured smoke test:
@@ -207,6 +223,8 @@ marker after the prose.
   non-conforming if it read the marker as one. Insert before the trailing prose.
 
 Landed `3ea6bf9`: R307 → T10 (R254), R308.
+
+<a id="8"></a>
 
 ## Item 8
 
@@ -248,6 +266,8 @@ base has no block level, and with `RejectLongerCloses` the same bytes are a reje
 
 Landed `8648687`: R309 → T11 (R293), R310, R311, R312 → T12 (R298), R313.
 
+<a id="9"></a>
+
 ## Item 9
 
 **`ParseCurrent`'s two refusals have no sentinels** (request item 4). The no-heading and
@@ -257,6 +277,8 @@ holding `_No active item._`*. `ErrNoActive` and `ErrManyActive`, beside the exis
 `ErrOccupied`, make that a type switch. Small, and the smallest part here.
 
 Landed `0c606db`: R304.
+
+<a id="10"></a>
 
 ## Item 10
 
@@ -278,6 +300,8 @@ could not do.
 
 Landed `7b28619`: R314–R317 — as read-back, DECIDED (Bill, 2026-09-05) in place of the node-kind
 comparison, which a synthetic placement fails by design.
+
+<a id="11"></a>
 
 ## Item 11
 

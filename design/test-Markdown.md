@@ -46,9 +46,9 @@
 **Pulled:** 2026-09-12 — rang: this test (`opener "[" shares a first byte with a line-head marker`), the checkbox test, the fixture and NodeType tests, and every carve and part-line test downstream. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: six carve tests and the markdown ones — a `[` group claims every checkbox. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: four tests — this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType. Previously 2026-09-03 — rang in four tests: this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType seeing two markers where three were.
 
 ## Test: NodeType agrees with Parse
-**Purpose:** R233
-**Input:** the fixture, asking `NodeType` at every position a marker was emitted and at a text position
-**Expected:** `heading`, `list`, `checkbox` where those were emitted; `ok == false` at plain text; bracket kinds pass through
+**Purpose:** R396
+**Input:** the fixture, asking `NodeType` at every position a marker was emitted and at a text position; and a document with an indented code region, asked where the region starts
+**Expected:** `heading`, `list`, `checkbox` where those were emitted; `code` where a region starts; `ok == false` at plain text; bracket kinds pass through
 **Refs:** crc-MarkdownParser.md
 **Code:** sdom/schema/markdown_test.go
 **Alarm:** 5
@@ -73,6 +73,7 @@
 **Expected:** `render == src`; the `ListItem` count matches the hand count; every code opener pairs with a closer of the same length
 **Refs:** crc-MarkdownParser.md
 **Code:** sdom/schema/markdown_test.go
+**Alarm:** 8
 **Fire alarm:** restore the two literal groups, three backticks and one, in place of the pattern group. Red: the list-item count falls, since the two-run flips parity and the items after it land inside spans.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
 **Pulled:** 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (items 5 want 4, code openers 6 want 4), the hatch, emphasis and never-closed tests, and the carve and pending reader tests. Previously 2026-09-07 — re-pulled after the demotion flags rewrote the site; rang: this one, the hatch test, the emphasis test, both demotion tests, and the carve, done and pending reader tests, with the two literal groups restored. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: four tests across both packages with the two literal groups restored — this one, the hatch test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `items 3, want 4` and `code openers 10, want 4` — every backtick became its own opener — only `TestBacktickRuns`.
@@ -83,6 +84,7 @@
 **Expected:** the first opener's `InnerText` is the whole title `A **b** c`; the three-run is the one unpaired closer
 **Refs:** crc-MarkdownParser.md
 **Code:** sdom/schema/markdown_test.go
+**Alarm:** 9
 **Fire alarm:** clear emphasis's `BeforeClose`. Red: the inner `**` before `b` closes the outer bold and the title reads `A `.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
 **Pulled:** 2026-09-12 — rang: this test (outer bold reads `A `) and the pending title-with-emphasis test. Previously 2026-09-05 — rang: this test and the pending title test — without `BeforeClose` the inner `**` closed the outer bold.
@@ -93,6 +95,7 @@
 **Expected:** the emphasis opener has a closer; the three-backtick run is the one unpaired closer
 **Refs:** crc-BracketContext.md
 **Code:** sdom/schema/markdown_test.go
+**Alarm:** 10
 **Fire alarm:** the same injection as the context's rejected-run test: drop the rejected-run branch from `rebuild`. Red: the emphasis is unclosed, with two unpaired closers.
 **Inject:** sdom/context.go:BracketContext.rebuild
 **Pulled:** 2026-09-25 — rang: `the emphasis is unclosed; unpaired 2, unclosed 2` and `2 unpaired closers, want the three-run alone`.
@@ -114,3 +117,39 @@
 **Expected:** three `ListItem`s, one `Heading`, three `Indent`s — the document's opening one, the step in, the step out — and one demotion
 **Refs:** crc-MarkdownParser.md, crc-IndentParser.md
 **Code:** sdom/schema/markdown_test.go
+
+## Test: an indented code region is one group
+**Purpose:** R393, R397, R398, R399 — four spaces or a tab after a blank line, outside a list, is a region emitted whole, and nothing inside it is recognized
+**Input:** a paragraph, a blank line, a region of two indented runs with a blank line between, holding a backtick span, a bold run, a link and a `- [ ]` line; a paragraph with four spaces and a tab mid-line; a top-level item, a blank line, a four-space continuation; a nested item, a blank line, a six-space continuation; a tab-indented region; separately, a two-line region at byte 0, and a region at end of input with no final newline, and a paragraph line with a four-space line straight under it
+**Expected:** `render == src` for each; each region is an `Opener` holding its first line's indentation, one `Text` and a `Closer` holding `"\n"`, or `""` at end of input; the context pairs each and `Enclosing` of the text is the region's opener, of group kind `code`; nothing inside the regions is an opener, a `ListItem` or a `Checkbox`; the mid-line spaces, both continuations and the indented line under a paragraph line open nothing, and the continuations keep their `Indent`
+**Refs:** crc-MarkdownParser.md, seq-markdown.md, crc-BracketContext.md
+**Code:** sdom/schema/markdown_test.go
+**Alarm:** 11
+**Fire alarm:** drop the list check from the region rule, so the last non-blank line before need only be followed by a blank one. Red: the top-level continuation is read as a region.
+**Inject:** sdom/schema/markdown.go:regionStarts
+@alarm-hash: 3ad84a1d511e7266
+**Pulled:** 2026-12-04 — rang: dropping the list check, the top-level continuation became a region; `TestAnIndentedCodeRegionIsOneGroup` failed on the region list and on "continuation" losing its `Indent`, and the NodeType region case reported `code` at the continuation. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.
+
+## Test: a heading or list item straight after a region is still a line head
+**Purpose:** R395 — the region's closer ends a line, so a marker on the next line is recognized
+**Input:** a region followed directly by `## Heading`; one followed by `- [ ] item`; a region at byte 0 followed by `- item`
+**Expected:** a `Heading`, a `ListItem` with its `Checkbox`, and a `ListItem`, each straight after the region's `Closer`
+**Refs:** crc-MarkdownParser.md, seq-markdown.md
+**Code:** sdom/schema/markdown_test.go
+**Alarm:** 12
+**Fire alarm:** drop the `Closer` case from `lineHead`. Red: all three lines are text, with no marker after the closer.
+**Inject:** sdom/schema/markdown.go:lineHead
+@alarm-hash: 87bab1560285b641
+**Pulled:** 2026-12-04 — rang: with the `Closer` case gone from `lineHead`, all three sources had no marker after the region's closer, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.
+
+## Test: a fence line inside a region opens nothing
+**Purpose:** R394, R400 — the region is taken before the delegate, so a fence line inside it cannot pair with a real fence further down
+**Input:** a paragraph, a blank line, a region whose first line is three backticks and `sh`, a paragraph with a link, a heading, then a real fenced block and a closing paragraph
+**Expected:** the region pairs; the heading is a `Heading`; the real fence's opener and closer pair with each other; the closing paragraph is not code
+**Refs:** crc-MarkdownParser.md, seq-markdown.md
+**Code:** sdom/schema/markdown_test.go
+**Alarm:** 13
+**Fire alarm:** take the region after delegating instead of before. Red: the indent parser takes the indentation, the fence line opens a fence that pairs with the real one, and the heading is lost.
+**Inject:** sdom/schema/markdown.go:MarkdownParser.Parse
+@alarm-hash: 1dbd5cd61b130c92
+**Pulled:** 2026-12-04 — rang: taking the region after delegating, no region formed, the heading was lost, and the real fence did not pair with itself, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.

@@ -187,7 +187,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   **Resolved 2026-09-03 (Bill):** the rule was wrong, not the binding. Binding serves access
   as well as editing — a DOM exists to make a file easier to read *and* to edit — so `label`
   is bound because a tool reads it. R115 retired to R223; the rule is rewritten at its source
-  in `specs/stencils.md`. `TodoItem` moves to `stencil_test.go`: it is an example, not shipped
+  in [specs/stencils.md](../specs/stencils.md). `TodoItem` moves to `stencil_test.go`: it is an example, not shipped
   code.
 - [x] O15: Two guards now cover one property, and the inner one is unreachable. `mergeLocs`
   panics when two locations carry different origins; `New` panics when a document is built from
@@ -248,7 +248,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   Go's `func` ⏎ `foo(x int)` resolves inside a single text node, so its newline is crossed by
   `goNameAfter`'s in-node prologue; the `skipForward` half is only reached when a
   whitespace-only node sits between comments, as in `func /* a */  /* b */` ⏎ `/* c */ foo`.
-  Measured 2026-08-31 while pulling `test-DeclSchema.md#4`: a delegate found `isSpace` is
+  Measured 2026-08-31 while pulling [test-DeclSchema.md#4](test-DeclSchema.md#4): a delegate found `isSpace` is
   invoked **zero times** during `TestADeclarationMaySpanLines`, so the test named for the
   property never exercises its main mechanism. Both halves are in fact covered — the second by
   `TestCommentsAnywhereInASignature` — so this is not a coverage hole; it is a naming and
@@ -258,7 +258,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   it.** It compares a `**Pulled:**` date against the date git last changed the `**Inject:**`
   symbol, and says so itself — *"compared by date until re-pulled"*. So a symbol pulled in the
   morning and rewritten in the afternoon reports **verified** while its proof is void. Measured
-  2026-08-31: `test-Declaration.md#4` was pulled that morning against
+  2026-08-31: [test-Declaration.md#4](test-Declaration.md#4) was pulled that morning against
   `BracketContext.Declarations`; the afternoon's index consolidation rewrote that function's
   body (`bc.declaration[kw]` → `bc.info[kw].declaration`, visible in commit `70f13e6`); the
   census still listed it among the verified, and only knowing what had been edited caught it.
@@ -299,7 +299,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [ ] O23: An alarm's `**Fire alarm:**` prose can go stale without the census noticing, because
   the census compares the `**Pulled:**` date against the date git last changed the `**Inject:**`
   symbol — it tracks whether the *code* moved, never whether the *prediction* is still true.
-  Measured 2026-09-01 while re-pulling for an unrelated rename: `test-BracketContext.md#1` says
+  Measured 2026-09-01 while re-pulling for an unrelated rename: [test-BracketContext.md#1](test-BracketContext.md#1) says
   the injection "is silent everywhere else", which was accurate when written on 2026-08-30 and
   became false the moment carve Item 4 landed a declaration pass that reads *top level* as
   `Enclosing(n) == nil`. An index where every opener encloses itself leaves nothing top-level,
@@ -376,3 +376,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [ ] O31: `LangJavaScript` reads a regex literal after a keyword as division (R375): `return /\(/.test(s)`, `typeof /x/` and `case /x/:` put a letter before the slash, as an identifier does, and one rune cannot tell them apart. When such a regex holds an unbalanced bracket or a quote, the parse misreads the rest of the file exactly as it did before R375. Measured 2026-12-01: none of ark's 45 hand-written TS and JS files has one. A slash after a `}` that ended a block is read as division for the same reason, and JSX is not modelled. Repair would need `BeforeOpen` to read a word, not a rune.
 - T13: R380 retired by R386 (a binding declares every name in its list, not its first only)
 - T14: R139 retired by R387 (a group's names come from every text node inside its parens, not the first alone)
+- T15: R312 retired by R393 (2026-12-04 indented code regions (#47))
+- T16: R228 retired by R394 (2026-12-04 indented code regions (#47))
+- T17: R229 retired by R395 (2026-12-04 indented code regions (#47))
+- T18: R233 retired by R396 (2026-12-04 indented code regions (#47))

@@ -37,7 +37,8 @@ type BracketGroup struct {
     AllowedInner  []string // nil = code mode; non-nil (even empty) = parse-restricted
     AllowedParent []string // nil = anywhere; non-nil = only inside these openers
 
-    Kind string // an uninterpreted label for a layer above; never read here
+    Kind  string // an uninterpreted label for a layer above; never read here
+    Owner string // the parser that emits this group's nodes; "" for this one
 }
 ```
 
@@ -195,6 +196,20 @@ which groups are transparent to the level, and no property of a group's *shape*
 answers that, since a comment and a string are the same shape with different markers.
 A label the parser stores and ignores is not a mode: the parsing rules below are
 identical whatever it says, and a language that labels nothing parses the same.
+
+**A group can belong to a parser above this one.** `Owner` names the layer that emits the
+group's nodes, and every layer below the owner ignores the group. Empty, the group is this
+parser's, matched as every group here is. `"indent"` gives it to the indent parser. Any
+other value names an extension parser that wraps the indent parser, such as the markdown
+base's, and both lower layers ignore it. This parser never matches an owned group, as an
+opener, a closer, a separator or a stray, and never reports one from `NodeType`. The indent
+parser reaches groups only through this parser, so it sees none either. **The context
+resolves every group whatever its owner:** an owned group stays in the one table so that an
+opener another parser emitted pairs with its closer, and a consumer asks the context about
+it as about any group. The parser reads only whether `Owner` is empty. What it says is for
+the owner, which finds its groups in the table by it. An owned group's patterns are never
+matched here, so a pattern that can match nothing, such as a closer that is zero-width at
+end of input, is safe in one.
 
 ### The two mode fields
 

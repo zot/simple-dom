@@ -7,7 +7,7 @@ file with the base alone. It lives in `sdom/schema` beside Go and Lua because ma
 is a language and nothing here knows what a queue is.
 
 **Narrow, on purpose.** Headings, list items, the checkbox, the fence, the code span,
-`**` and `~~`. As the parsers over it accumulate, commonality among them earns
+the indented code block, `**` and `~~`. As the parsers over it accumulate, commonality among them earns
 generalization; nothing is generalized ahead of it. The seam for more is a
 `BracketLang` entry.
 
@@ -24,6 +24,7 @@ Its bracket groups, in match order:
 | code | a run of backticks, closed by a run of the same length; a longer run inside is rejected; unclosed at a blank line — or, at a line head, at end of input — it was text | restricted: nothing inside is recognized | `code` |
 | emphasis | a run of asterisks, opening before and closing after non-whitespace; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
 | strike | `~~` … `~~`; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
+| indented code | the indentation of a region's first line, closed by its last newline, or zero-width at end of input; owned by `MarkdownParser`, which emits it whole, so the bracket parser never matches it | raw | `code` |
 
 **The fence and the code span are one group**, a pattern opener of one or more backticks
 with `CloseIsOpen` — CommonMark's rule that a run of N is closed only by a run of exactly N,
@@ -56,7 +57,7 @@ template-literal shape — rather than code-mode groups, so that only their hatc
 recognized inside them; each names the code group once, by its pattern, and admits every run.
 The hatches are what a part line and an entry heading use, and no more.
 
-The one code group carries the kind `code`, so a consumer that wants to skip code skips one
+Both code groups carry the kind `code`, so a consumer that wants to skip code skips one
 label. **Links are not groups.** `[doc](path)` is text; the stencil that wants the path
 reads it out of the run. Keeping `[` out of the table is also what keeps the checkbox
 recognizable — see the ordering rule below.
@@ -72,9 +73,10 @@ func (p *MarkdownParser) Indent() *sdom.IndentParser   // the delegate, for its 
 ```
 
 One pass, no post-pass. `MarkdownParser` implements the `Parser` interface and holds an
-`IndentParser` the way that one holds a `BracketParser`. Its `Parse` **delegates first**;
-when the delegate emitted nothing and moved nothing, and the position is a **line
-head**, it recognizes a line-head marker and emits it:
+`IndentParser` the way that one holds a `BracketParser`. Its `Parse` takes an **indented code
+region** where one starts (below), and otherwise **delegates**; when the delegate emitted
+nothing and moved nothing, and the position is a **line head**, it recognizes a line-head
+marker and emits it:
 
 | marker | bytes it holds | recognized when |
 |---|---|---|
@@ -82,10 +84,12 @@ head**, it recognizes a line-head marker and emits it:
 | `ListItem` | `- ` | at a line head |
 | `Checkbox` | `[ ]` or `[x]` | immediately after a `ListItem` |
 
-**A line head is read from the array, not kept as state:** `Last()` is an `Indent`, or a
+**A line head is read from the array, not kept as state:** `Last()` is an `Indent`, a
 `Text` ending in a newline followed only by spaces or tabs — an indented line at an
 *unchanged* level keeps its leading whitespace in the run, since an `Indent` is emitted
-only on a change. That is what the live text run was landed for.
+only on a change — or a `Closer` ending in a newline, which is how an indented code region
+ends, so a heading or list item straight after one is still recognized. That is what the
+live text run was landed for.
 
 **A line-head marker shares no first byte with any bracket opener.** `#`, `-` and `[`
 open no group, and the code group's pattern matches at none of them. This is the rule that lets the wrapper check *after* delegating: were
@@ -103,5 +107,35 @@ and a bare `Bool` would not read it. Its **extent** — the rest of the line, th
 heading — is a consumer's derivation from the array, as the indent frames are; the base
 records nothing.
 
-`NodeType` answers for the three line-head kinds and otherwise delegates, so lookahead
-and transparency keep working through it. `Done` delegates.
+`NodeType` answers `code` where an indented code region starts, answers for the three
+line-head kinds, and otherwise delegates, so lookahead and transparency keep working
+through it. `Done` delegates.
+
+### The indented code region
+
+**Four spaces or a tab, after a blank line, outside a list, is code** (Bill, 2026-12-03).
+CommonMark's fuller rule, with a list item's content column and lazy continuation, is not
+needed by the documents this base reads. A region starts at a line indented by four spaces
+or a tab when:
+
+- the line before it is blank, or it is the first line of the document; and
+- the last non-blank line before it is neither a `- ` item nor indented. The text answers
+  this, not the indent parser's level: a top-level item sits at column 0, so the level is 0
+  inside a top-level list as well as outside one.
+
+It runs over every following line indented by four spaces or a tab, and takes a blank line
+only when another indented line follows it. **It is emitted whole, in one call:** an
+`Opener` holding the first line's indentation, one `Text` holding the rest, and a `Closer`
+holding the last newline. When the document ends without a final newline, the closer is
+zero-width. Nothing inside is recognized, since no parser is offered a position there.
+
+**It is taken before delegating, because the indent parser would take its indentation
+first,** reading four spaces as list depth. It is taken after the indent parser's root,
+which seeds that parser's levels, so a region at the start of the document is taken at the
+second offer of byte 0. And it has to be taken during the parse: a fence line inside an
+indented block opens a fence, which pairs with a real fence further down, so the damage
+reaches past the block and a later pass could not repair it without parsing again.
+
+The region's group is in `LangMarkdown`'s table with `Owner: "markdown"`, so the bracket
+parser never matches it (four spaces mid-line open nothing) while the context pairs its
+opener with its closer and answers `Enclosing` for the text between, as it does for a fence.

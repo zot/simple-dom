@@ -1,26 +1,40 @@
 # MarkdownParser
-**Requirements:** R226, R228, R229, R230, R231, R232, R233, R234, R235, R312, R352
+**Requirements:** R226, R230-232, R234, R235, R352, R393-400
 
-The markdown base's parser: one pass, wrapping an `IndentParser`, emitting line-head
-markers where the delegate emitted nothing. With `LangMarkdown` and the three marker
+The markdown base's parser: one pass, wrapping an `IndentParser`, taking indented code
+regions before the delegate sees them and emitting line-head markers where the delegate
+emitted nothing. With `LangMarkdown` and the three marker
 kinds it is the whole base — narrow, and embedded by the file schemas rather than used
 alone.
 
 ## Knows
 - its `IndentParser` delegate, built over `LangMarkdown`
 - the three line-head shapes: `#{1,6} `, `- `, and `[ ]` / `[x]` after a `ListItem`
+- the indented code region's shape: lines indented by four spaces or a tab, with blank
+  lines inside only when another indented line follows
 
 ## Does
-- `Parse`: delegates; if nothing was emitted and nothing moved, reads whether the
-  position is a **line head** from `Last()` — an `Indent`, or a `Text` ending in a
-  newline followed only by spaces or tabs — and emits a `Heading` or `ListItem`; immediately after a `ListItem`, a
-  `Checkbox`
-- `NodeType`: answers for the three kinds, otherwise delegates
+- `Parse`: once the indent parser's root exists, takes an **indented code region** where
+  one starts — the line before is blank or this is the first line, and the last non-blank
+  line before is neither a `- ` item nor indented — emitting an `Opener` for the first
+  line's indentation, one `Text`, and a `Closer` for the last newline, zero-width at end of
+  input; otherwise delegates, and if nothing was emitted and nothing moved, reads whether
+  the position is a **line head** from `Last()` — an `Indent`, a `Text` ending in a newline
+  followed only by spaces or tabs, or a `Closer` ending in a newline — and emits a
+  `Heading` or `ListItem`; immediately after a `ListItem`, a `Checkbox`
+- `NodeType`: answers `code` where a region starts, answers for the three kinds,
+  otherwise delegates
 - `Done`: delegates
 - `Heading.Level`: derived from the bytes
 
 ## Constraints
-- **Delegate first, then check.** Sound only because no line-head marker shares a
+- **A region before the delegate, a marker after it.** The region is taken first because
+  the indent parser would read its indentation as list depth, and only after the root,
+  which seeds the indent parser's levels. Its group is in `LangMarkdown` with
+  `Owner: "markdown"`, so the bracket parser never opens it and the context still pairs it
+- **It has to be the parse that takes a region**: a fence line inside one opens a fence
+  that pairs with a real fence further down, damage a later pass could not undo
+- **A line-head marker is checked after delegating.** Sound only because no line-head marker shares a
   first byte with a bracket opener — `#`, `-`, `[` open nothing, and the code pattern
   matches at none of them. Links are kept out of the table for exactly this reason; a
   test over the table guards it

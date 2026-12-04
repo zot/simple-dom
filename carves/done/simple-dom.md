@@ -32,7 +32,7 @@ identifier.
 - [x] ~~**Item 5 — indent scope.**~~ **LANDED (`fe5e90e`, 2026-09-02 — `#13`.)**
 - [x] ~~**Item 6 — the traceability reader.**~~ **LANDED (`f1e9d0a`, 2026-09-03 — `#14`, `#15`.)**
   - [x] ~~**6.1 — `BracketContext` accessors: typed names, opener/closer, inner/outer text.**~~ **LANDED (`4500d0e`, 2026-09-02 — `#14`.)**
-  - [x] ~~**6.2 — the traceability reader: list compound, `CommentStyle`, `minispecsdom`.**~~ **LANDED (`f1e9d0a`, 2026-09-03 — `#15`.)**
+  - [x] <a id="6.2"></a> ~~**6.2 — the traceability reader: list compound, `CommentStyle`, `minispecsdom`.**~~ **LANDED (`f1e9d0a`, 2026-09-03 — `#15`.)**
 - [x] ~~**Item 9 — generalize the schema work into `sdom` tools.**~~ **WITHDRAWN (Bill, 2026-09-03.)**
 - [x] ~~**Item 8 — the vocabulary: it is a parser, not a lexer.**~~ **LANDED (`145ee96`, 2026-08-31 — `#10`.)**
 
@@ -245,18 +245,20 @@ than different, and compatible with anything** — settled by Item 7 as it lande
 (2026-08-30), and migrated to where it belongs: `specs/location.md`, `R93`, and the
 guard in `sdom/loc.go:mergeLocs`.
 
+<a id="1"></a>
+
 ## Item 1
 
 The protocol every other part stands on. **LANDED — the specification now lives
 where a stranger can find it**, and this section keeps only the decisions and why
 they were made:
 
-- [specs/node-protocol.md](../specs/node-protocol.md) — `Node`, its four methods,
+- [specs/node-protocol.md](../../specs/node-protocol.md) — `Node`, its four methods,
   the two that take no context, per-kind `Equals`, and the kinds `Text` and
   `Compound`.
-- [specs/location.md](../specs/location.md) — `Loc`, provenance separated from
+- [specs/location.md](../../specs/location.md) — `Loc`, provenance separated from
   faithfulness, and `Split` / `Merge`.
-- [specs/document.md](../specs/document.md) — `Doc`, the flat array, the
+- [specs/document.md](../../specs/document.md) — `Doc`, the flat array, the
   structural generation, and the mutation window.
 - `design/` carries the six CRC cards, two sequence files and four test designs;
   `sdom/` carries the code, anchored to them by `// CRC:` comments.
@@ -397,6 +399,8 @@ rather than defending what is there** — and after removing something, ask what
 only there because of it, since a removal cascades and nothing announces that
 either.
 
+<a id="2"></a>
+
 ## Item 2
 
 A **table-driven** bracket parser. A string is not a special case: it is a bracket
@@ -447,6 +451,8 @@ ones. See Item 5 for why the two compose.
 Pascal word-bracket configs. Read them before writing: that design is the target,
 not a starting point to improve on.
 
+<a id="7"></a>
+
 ## Item 7
 
 `Loc` gains a reference to the parse it came from. **Added 2026-08-30**, after
@@ -470,6 +476,8 @@ The one question left open when this item was written — whether a **nil** orig
 counts as different or merely absent — was settled by the item itself: **unknown
 rather than different, and compatible with anything.** It now lives in
 `specs/location.md`, `R93`, and `sdom/loc.go:mergeLocs`.
+
+<a id="3"></a>
 
 ## Item 3
 
@@ -516,6 +524,8 @@ land in an outer capture group is **lifted**, the parse-time tiling check is
 Unchanged: binding is **by group name, never by position**, since with alternation
 the branches have different group counts and a fixed index is right for one input
 and out of range for another. Nested groups are skipped. Indices stay half-open.
+
+<a id="4"></a>
 
 ## Item 4
 
@@ -748,7 +758,7 @@ rather than a maximum.
 
 **Partly superseded 2026-08-31, and the remainder is a real question.** The keyword
 *is* a node now — `DeclarationType` — and it is not a field any tool writes into.
-So either the rule reads "only what a tool writes is a **field**", with an *anchor*
+So either the rule reads: only what a tool writes is a **field**, with an *anchor*
 being a different thing that may also be a node, or the rule takes an exception.
 Worth settling in words before the spec is written, because the same distinction
 decides the indent.
@@ -977,6 +987,8 @@ rather than by brace, which is wrong. Every mis-nested declaration is a local,
 which the anchoring policy discards, and every top-level declaration comes out
 correct. Fix by nesting on bracket depth if something ever needs local scope.
 
+<a id="5"></a>
+
 ## Item 5
 
 **Includes Python declarations** (Bill, 2026-08-31): the indent parser needs a
@@ -1198,6 +1210,8 @@ schema. It also needs bracket parsing, for flow style. Mini-spec's original
 comment-eating `--repair` bug was YAML, so the motivating instance already exists;
 this carve does not schedule it.
 
+<a id="6"></a>
+
 ## Item 6
 
 Mini-spec's reader: the traceability comment. This item is the **comment parser plus
@@ -1217,6 +1231,8 @@ render back byte-exact.
 
 The item lands in **two subparts**. **6.1** re-touches landed `context.go` and
 depends on nothing else here; **6.2** is the reader, in three pieces, and follows it.
+
+<a id="6.1"></a>
 
 **6.1 — typed and text accessors on `BracketContext`.**
 
@@ -1366,6 +1382,8 @@ where requirements are parsed. An invariant true by construction needs no check.
 **DECIDED (Bill, 2026-09-02): `DeclarationNames` is a method on `*BracketContext`**,
 not an interface, until a second provider exists.
 
+<a id="8"></a>
+
 ## Item 8
 
 The bracket layer is a **parser**, not a lexer, and five names say otherwise.
@@ -1428,6 +1446,8 @@ The status block is a live index people read to orient — the whole reason this
 goes first — so Item 2's title becomes "the bracket parser". The done ledger
 records what the work was called when it landed, and rewriting it would falsify a
 record rather than clarify one.
+
+<a id="10"></a>
 
 ## Item 10
 
@@ -1523,6 +1543,8 @@ from **72 to 96 bytes**, so the measured 2,463 KB was for the narrower struct. T
 comparison it settled is unaffected — a field widens the boxed shape identically,
 and the allocation counts that decided it do not move at all.
 
+<a id="11"></a>
+
 ## Item 11
 
 `BracketContext` answers **opener→closer**, **closer→opener** and
@@ -1574,6 +1596,8 @@ field and this part fills it; the field exists from the outset rather than being
 added to a struct that just settled. Taken the other way round, Item 11 would have
 minted a fourth map for Item 10 to immediately fold in.
 
+<a id="9"></a>
+
 ## Item 9
 
 **WITHDRAWN (Bill, 2026-09-03).** The point of this project is to support the
@@ -1617,6 +1641,8 @@ around `=` while Lua's expects it. Python arrives with a third shape and no brac
 **DECIDED (Bill, 2026-08-31): Python declarations are part of Item 5**, because
 the indent parser needs them to be tested anyway. So this part's precondition is
 Items 4, 5 and 6 landing — not a fourth part that never existed.
+
+<a id="12"></a>
 
 ## Item 12
 

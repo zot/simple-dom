@@ -31,6 +31,8 @@ a run met inside its group is content or a closer, never an opener, and is not t
 
 - [x] ~~**Item 1 — `BeforeOpen`, the dual of `BeforeClose`.**~~ **LANDED (2026-09-27 — `#45`.)**
 
+<a id="1"></a>
+
 ## Item 1
 
 Add `BeforeOpen string` to `BracketGroup`: a pattern matched against the one rune before an

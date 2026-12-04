@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374, R390
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -37,6 +37,9 @@ all. Code brackets, strings and comments are all this one type.
   empty) is parse-restricted
 - `AllowedParent`: where it may be recognized — nil is anywhere, non-nil only
   inside the listed openers
+- `Owner`: the parser that emits its nodes — empty for the bracket parser, `"indent"` for
+  the indent parser, any other value for an extension parser above both; every layer below
+  the owner ignores the group
 
 ## Does
 - reports whether it is restricted, which is exactly `AllowedInner != nil`
@@ -67,6 +70,10 @@ all. Code brackets, strings and comments are all this one type.
   level, and no property of a group's *shape* answers that, a comment and a string
   being the same shape with different markers. Storing and ignoring it is not a
   mode: the parsing rules are identical whatever it says
+
+- **`Owner` is read only for whether it is empty.** An owned group stays in the one table
+  so its markers resolve, while the bracket parser leaves it to the parser that emits it;
+  what the value says is for the owner, which finds its groups by it
 
 ## Collaborators
 - BracketLang: holds it, and resolves an opener back to the group that owns it

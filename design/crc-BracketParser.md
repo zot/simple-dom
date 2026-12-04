@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -39,6 +39,9 @@ The source and the position belong to `ParserState`, which it is handed.
   the open group's but closes a group further down its stack, the nearest first, makes
   the loop return unclosed without consuming; each group in between ends as at end of
   input, and the frame whose closer it is closes on it
+- **leaves an owned group alone**: a group whose `Owner` is not empty is never matched, as
+  an opener, a closer, a separator or a stray, and never reported from `NodeType`; another
+  parser emits its nodes
 - compiles each group's `OpenRegex`, `BeforeOpen`, `AfterOpen` and `BeforeClose` once, at
   construction;
   markers stay byte comparisons

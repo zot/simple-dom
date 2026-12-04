@@ -11,6 +11,12 @@ intended change in it.** When you rename a function, what changes is the name.
 Comments, blank lines, odd spacing and the brace in a string literal all stay as
 they were.
 
+![The same Go function as a go/ast parse tree and as a simple-dom flat node array](docs/parse-tree-vs-sdom.svg)
+
+A parse tree models the meaning of the code and drops its layout. A simple DOM
+models only the brackets and the declaration, and the rest is plain text. Every
+byte belongs to exactly one node, so rendering puts the source back together.
+
 ```go
 import (
     "github.com/zot/simple-dom/sdom"

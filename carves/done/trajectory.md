@@ -68,6 +68,8 @@ four inherit from it — the shape `LangPython` already takes, embedding `Bracke
 adding what indentation needs. So a file's schema is *markdown base plus this file's
 stencils and writes*, and nothing parses a pending file with a bare markdown schema.
 
+<a id="9"></a>
+
 ## Item 9
 
 `sdom` machinery, placed ahead of Item 1 because Item 1's line-head detection wants it.
@@ -125,6 +127,8 @@ pending run still exists.** The model is written down in these places, found by 
 Completion test, from the skill: could an agent reading only specs and design be led to
 put `FlushText` back? Every line above is a place that would say yes.
 
+<a id="1"></a>
+
 ## Item 1
 
 The markdown base the four file schemas embed — never used on its own. Not markdown in
@@ -157,6 +161,8 @@ nothing is generalized ahead of it. The seam is a `BracketLang` entry, not machi
 markdown is a language, nothing in the base knows what a queue is, and microfts2
 indexes markdown. The four file schemas in `minispecsdom` embed it.
 
+<a id="2"></a>
+
 ## Item 2
 
 The part line, as one stencil — what `partline` does today with six regexes:
@@ -188,6 +194,8 @@ high-level accessors**: `IsStruck() bool` derives from the children, `Strike(boo
 performs the edit. A consumer never touches `~~` nodes; the API is the same shape as
 `Bool.Value` / `Bool.Set`, one level up (Bill, 2026-09-03).
 
+<a id="3"></a>
+
 ## Item 3
 
 **The carve schema.** It embeds the markdown base, owns a carve file's DOM, and adds the
@@ -198,6 +206,8 @@ Writes: mark a part's marker by key (`pending add-item`, `finish`, `revert`).
 
 Depends on Items 1 and 2.
 
+<a id="4"></a>
+
 ## Item 4
 
 **The pending schema.** It embeds the markdown base, owns the pending file's DOM, and
@@ -205,6 +215,8 @@ adds the entry heading `## N. **title** (skill). status.` with its
 `Source:` and `Next:` lines beneath, and the sub-items a paused entry nests. Reads: the
 number, the document and `#key` after `part`. Writes: mint an entry at a position
 (`--next`, `--nth`, `--after`, `--last`), remove an entry, lift context into a sub-item.
+
+<a id="5"></a>
 
 ## Item 5
 
@@ -214,6 +226,8 @@ body. Reads: every `#N` in the identifier slot and nothing outside it; the backq
 pointer. Writes: prepend an entry with its body. The companion count — entry-like lines
 (`- ` at column 0) that did not read as entries — is Item 7's, fed from here.
 
+<a id="6"></a>
+
 ## Item 6
 
 **The current schema.** It embeds the markdown base, owns the current file's DOM, and
@@ -221,6 +235,8 @@ adds the one region that matters: exactly one `## Active` region, cleared or rep
 sections untouched. The 2026-08-18 incident — a reset that deleted 320 lines of standing
 context — is the property to guard: the write reaches the region and nothing else, and a
 file with two `## Active` headings is refused rather than guessed.
+
+<a id="7"></a>
 
 ## Item 7
 
@@ -230,6 +246,8 @@ The report: what was found and what could not be read, printed even when nothing
 is. Per file, the count of shape-like lines not recognized and of references not reached.
 This is a reader obligation across Items 3–6 rather than a feature; it is a part so that
 it is scheduled rather than assumed.
+
+<a id="8"></a>
 
 ## Item 8
 

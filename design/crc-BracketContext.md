@@ -1,5 +1,5 @@
 # BracketContext
-**Requirements:** R80, R81, R82, R83, R84, R85, R86, R87, R91, R126, R127, R128, R152, R153, R154, R193, R194, R195, R196, R197, R198, R222, R291, R299, R310, R349, R355, R357, R360
+**Requirements:** R80-87, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392
 
 The schema's parse context: a concrete type, not an interface. It carries the
 language through the parse and **outlives** it to own the pairing links.
@@ -31,6 +31,9 @@ language through the parse and **outlives** it to own the pairing links.
   `DeclarationNames`, a method returning the document's own name nodes, refusing when stale
 - answers `Opener` and `Closer` as the typed marker kinds, and `Doc`, the document it is
   bound to
+- **resolves every group whatever its `Owner`**: the pairing walk finds a marker's group from
+  its bytes through the whole table, so an opener and closer another parser emitted pair as
+  any others do
 - answers a group's **`InnerText`** and **`OuterText`**, mirroring `innerHTML` / `outerHTML`,
   by rendering the nodes between (or including) the markers; a group open at end of input
   runs to the end of the document

@@ -49,6 +49,7 @@ is a consumer.
 **Expected:** the parenthesis's closer is the closing parenthesis; the text after the rejected run is enclosed by the parenthesis; the span alone is unclosed and the three-backtick run alone is unpaired
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 9
 **Fire alarm:** drop the rejected-run branch from `rebuild`, so the ended span stays on the stack. Red: this test (the parenthesis's closer is nil; the parenthesis is unclosed and its closer unpaired), the markdown emphasis case, and the corpus agreement check under the rejecting table, since the independent walk still ends the span.
 **Inject:** sdom/context.go:BracketContext.rebuild
 **Pulled:** 2026-09-25 — rang: this test, `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired` (`the emphasis is unclosed; unpaired 2, unclosed 2`), and the agreement check (`../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`). Past the list the same day: dropping the `RejectLongerCloses` guard from `rejects` left everything green, because a parse never emits a longer run as a closer under a group that does not reject; the guard matters only for an array built or edited by hand.
@@ -59,6 +60,7 @@ is a consumer.
 **Expected:** the two derivations agree
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 10
 **Fire alarm:** drop the rejected-run branch from the test's own walk, leaving the library's in place. Red: the agreement check alone, on a file under the rejecting table.
 **Inject:** sdom/context_test.go:independentLinks
 **Pulled:** 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check alone, `context_test.go under rejecting: the two derivations disagree on a closer`. Previously 2026-09-25 — rang: the agreement check alone, `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`.
@@ -69,6 +71,7 @@ is a consumer.
 **Expected:** per source, each opener's closer or none, the unpaired closers and the demoted markers, as hand-written in the test; every source round-trips
 **Refs:** crc-BracketParser.md, crc-BracketContext.md, seq-parse.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 11
 **Fire alarm:** make the parser's `enclosingCloses` always false, so a child never returns for an enclosing closer. ~~Red: this test on every case but the stray.~~ Corrected by pulling it: red **only on the demoting case**. For code brackets the array is the same either way — the child keeps the closer as a stray, and the derivation pairs it with the enclosing group just the same — so the parser's half of R356 shows only where ending early changes how later bytes are read.
 **Inject:** sdom/bracket_parser.go:BracketParser.enclosingCloses
 **Pulled:** 2026-09-25 — rang: `a demoting group between is demoted: "( < ) >" pairs as "() <- | > |"`, only that case.
@@ -79,6 +82,7 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketParser.md, seq-parse.md
 **Code:** sdom/context_test.go
+**Alarm:** 12
 **Fire alarm:** drop the parse-restricted stop from the parser's search. Red: the restricted case, the brace ending at the parenthesis's closer and the string reading it as text.
 **Inject:** sdom/bracket_parser.go:BracketParser.enclosingCloses
 **Pulled:** 2026-09-25 — rang: the restricted case, the brace left unclosed and the parenthesis's closer read as string text.
@@ -89,6 +93,7 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 13
 **Fire alarm:** drop the enclosing-closer branch from `rebuild`. Red: this test, the enclosing closer reported unpaired, and the corpus agreement check, since the independent walk still pairs it.
 **Inject:** sdom/context.go:BracketContext.rebuild
 **Pulled:** 2026-09-25 — rang: three cases (`"( { )" pairs as "(- {- | ) |"`, the nearest-wins case, and Lua's `end` unpaired), and the agreement check (`lang_test.go under rejecting: the two derivations disagree on a closer`).
@@ -99,6 +104,7 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 14
 **Fire alarm:** drop the parse-restricted stop from the derivation's search. Red: the restricted case, the stray parenthesis paired with the outer one through the string.
 **Inject:** sdom/context.go:BracketContext.enclosingCloses
 **Pulled:** 2026-09-25 — rang: the restricted case, the stray parenthesis paired through the string, leaving the string and the brace unclosed.
@@ -109,6 +115,7 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketParser.md, seq-parse.md
 **Code:** sdom/context_test.go
+**Alarm:** 15
 **Fire alarm:** drop the pop after `parseBody` in `open`, so a closed group's frame leaks. Red: the closed-group case, the angle group ended and demoted by the closed brace's closer. Found past the list: before that case existed the leak was silent, since for code brackets the array is the same either way.
 **Inject:** sdom/bracket_parser.go:BracketParser.open
 **Pulled:** 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case.
@@ -119,6 +126,7 @@ is a consumer.
 **Expected:** the two derivations agree
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 16
 **Fire alarm:** drop the enclosing-closer search from the test's own walk. Red: the agreement check alone.
 **Inject:** sdom/context_test.go:independentLinks
 **Pulled:** 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check (`lang_test.go under rejecting`) and the pattern-closer case table's walk check. Previously 2026-09-25 — rang: the agreement check alone, `doc_test.go under shell: the two derivations disagree on a closer`.
@@ -129,6 +137,7 @@ is a consumer.
 **Expected:** each source's pairing as hand-written, each round-trips, and the independent walk pairs every opener the same way
 **Refs:** crc-BracketGroup.md, crc-BracketParser.md, crc-BracketContext.md, seq-parse.md
 **Code:** sdom/context_test.go
+**Alarm:** 17
 **Fire alarm:** make `patterns.agree` return true once the closer matches, comparing no groups. Red: every case where a closer of another delimiter, level or name stands inside, closing early.
 **Inject:** sdom/bracket.go:patterns.agree
 **Pulled:** 2026-09-25 — rang: every case with another delimiter or level inside (`R"x( a )" b )x"` pairs as `R"x()" "-`), the never-closed raw string, and the corpus agreement check under the pattern-closing table.
@@ -139,9 +148,11 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketParser.md, seq-parse.md
 **Code:** sdom/context_test.go
+**Alarm:** 18
 **Fire alarm:** in `parseRestricted`, when the group's `CloseRegex` matches but does not close, advance past the whole match. Red: the overlapping case, the level-2 string running past its closer.
 **Inject:** sdom/bracket_parser.go:BracketParser.parseRestricted
-**Pulled:** 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
+@alarm-hash: d1304981196740b9
+**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
 
 ## Test: a pattern closer agrees with its opener — the independent walk compares groups
 **Purpose:** R360, R87 — the second derivation compares the named groups itself
@@ -149,6 +160,7 @@ is a consumer.
 **Expected:** as above
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 19
 **Fire alarm:** make the test's `agreeing` return true once the closer is a whole match. Red: the enclosing-block case, the walk pairing the inner block with the outer one's closer.
 **Inject:** sdom/context_test.go:agreeing
 **Pulled:** 2026-09-25 — rang: `TestAPatternCloserAgreesWithItsOpener`, the walk pairing an opener differently.
@@ -159,6 +171,7 @@ is a consumer.
 **Expected:** unpaired after the first edit, paired after the second
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
+**Alarm:** 20
 **Fire alarm:** drop the `agree` call from the `CloseRegex` branch of `closes`. ~~Red: this test alone; every parsed document pairs the same.~~ Corrected by pulling it: red here and on the template enclosing-block case, where the parent rule has `rebuild` test the inner block against the outer block's closer.
 **Inject:** sdom/context.go:BracketContext.closes
 **Pulled:** 2026-09-25 — rang: this test (`paired true, want false`) and, against the prediction, the template enclosing-block case: under the parent rule `rebuild` asks `closes` of the inner block with the outer one's closer, and without the comparison it pairs them.
@@ -324,3 +337,15 @@ answer for the wrong reason and the test would prove nothing.
 **Fire alarm:** have `Unclosed` skip the refresh. Red: after a mutation that removes a closer, the stale index still pairs it and the opener is not listed — the same hole `Separators` and `Opener` had.
 **Inject:** sdom/context.go:BracketContext.Unclosed
 **Pulled:** 2026-09-05 — rang in six tests: this one and, above the base, every reader's fixture read-back and unclosed test — with no refresh the index is empty on first ask, and every opener reads as unclosed.
+
+## Test: a group another parser emits still pairs
+**Purpose:** R392 — the context resolves every group whatever its `Owner`
+**Input:** the synthetic table of the owned-group parser test, parsed by a wrapper that emits the owned group's `@`, a `Text` and its `;` itself where it meets `@`, and otherwise delegates to the bracket parser; source `a @ b ; ( c )`
+**Expected:** `Closer` of the `@` opener is the `;` closer and `Opener` of it the `@`; `Enclosing` of the text between is the `@` opener; `InnerText` is ` b `; the parens pair; `Unclosed` and `Unpaired` are empty
+**Refs:** crc-BracketContext.md
+**Code:** sdom/context_test.go
+**Alarm:** 21
+**Fire alarm:** have the pairing walk resolve only unowned groups, skipping an owned one when it looks a marker's group up. Red: the `@` opener and `;` closer are left unclosed and unpaired.
+**Inject:** sdom/context.go:BracketContext.groupOf
+@alarm-hash: fe47d818799dbac3
+**Pulled:** 2026-12-04 — rang: with `groupOf` declining an owned group, the `@` opener and `;` closer did not pair and were left unclosed and unpaired, and the inner text ran to end of input, only this test. Pulled by hand with a file backup, restored and compared clean.

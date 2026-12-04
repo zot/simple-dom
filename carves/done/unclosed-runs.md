@@ -106,6 +106,8 @@ keeps the record because the rewind has dropped the node. An `Unread` line is do
 and gates no write (measured 2026-09-07: only an entry's own deviations refuse), so mini-spec's
 documents with a glob in prose read whole and stay writable, and are listed.
 
+<a id="1"></a>
+
 ## Item 1
 
 **The rule.** When a group whose flag is set reaches end of input — or, for emphasis and
@@ -174,6 +176,8 @@ the rewind made to skip the enclosing mode, so a closer of the enclosing group i
 demoted one is missed; and the demoted list left unfilled at the rewind, which must lose
 every never-closed line.
 
+<a id="2"></a>
+
 ## Item 2
 
 `TestDoc.scan` reads an entry's title from the single text node after its heading marker
@@ -191,6 +195,8 @@ read cut back to the first text node, which must truncate the code-span title.
 
 This part is display only — the census names alarms by number — and mini-spec said so. It
 sits second for that reason and lands in one small item.
+
+<a id="3"></a>
 
 ## Item 3
 

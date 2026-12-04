@@ -292,6 +292,9 @@
 - **R373:** With `LineBound`, the group also ends unclosed, and is demoted, at a newline.
 - **R374:** `LineBound` without `DemoteUnclosed`, or `BeforeOpenSkipsSpace` without `BeforeOpen`, is a construction error, reported as R296's are.
 - **R375:** `LangJavaScript` reads a regex literal as a raw, line-bound group: a `/` opens one at the start of input or when the last non-whitespace rune before it is one of `( , = : [ ! & | ? { ; >`, its body escapes with a backslash, and a character class inside it is a raw group closing on `]`.
+- **R390:** `BracketGroup` carries `Owner`, naming the parser that emits the group's nodes: empty is the bracket parser, `"indent"` the indent parser, any other value an extension parser wrapping the indent parser; every layer below the owner ignores the group.
+- **R391:** The bracket parser never matches a group whose `Owner` is not empty, as an opener, a closer, a separator or a stray, and never reports one from `NodeType`; it reads only whether `Owner` is empty.
+- **R392:** The context resolves every group whatever its `Owner`: an opener another parser emitted pairs with its closer by the table, and the context answers for that group as for any other.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md
@@ -493,9 +496,9 @@
   and `**` and `~~` restricted with escape hatches — bold admits code spans, strike admits bold
   and code spans — in that match order; links are not groups. A symmetric marker is never a
   code-mode group, since there it reopens rather than closes.
-- **R228:** `MarkdownParser` implements `Parser`, holds an `IndentParser`, and delegates first; when
+- **~~R228:~~** (Retired T16 — see R394) `MarkdownParser` implements `Parser`, holds an `IndentParser`, and delegates first; when
   the delegate emitted nothing and moved nothing at a line head, it emits a line-head marker.
-- **R229:** A line head is read from the array: `Last()` is an `Indent`, or a `Text` ending in a
+- **~~R229:~~** (Retired T17 — see R395) A line head is read from the array: `Last()` is an `Indent`, or a `Text` ending in a
   newline followed only by spaces or tabs; no state is kept for it.
 - **R230:** `Heading` holds one to six `#` and the space and derives its level from them; `ListItem`
   holds `- `; `Checkbox` holds `[ ]` or `[x]`, is recognized only immediately after a `ListItem`,
@@ -505,7 +508,7 @@
   delegating; guarded by a test over the table.
 - **R232:** Inside a fence or a code span the wrapper is never offered a position, so a line-head
   shape there is text with no rule needed.
-- **R233:** `NodeType` answers for the three line-head kinds and otherwise delegates; `Done`
+- **~~R233:~~** (Retired T18 — see R396) `NodeType` answers for the three line-head kinds and otherwise delegates; `Done`
   delegates.
 - **R234:** A marker holds only the bytes it matched; extents — a heading's line and region, a list
   item's body — are a consumer's derivation from the array, and the base records nothing.
@@ -516,7 +519,7 @@
   and `~~` restricted with escape hatches, bold admitting code and strike admitting bold and
   code; links are not groups. Bold and strike are restricted so that only their hatches are
   recognized inside them.
-- **R312:** Its bracket groups are one code group — a pattern opener of one or more backticks,
+- **~~R312:~~** (Retired T15 — see R393) Its bracket groups are one code group — a pattern opener of one or more backticks,
   `CloseIsOpen`, `RejectLongerCloses`, restricted, kind `code` — then emphasis, a pattern opener of
   one or more asterisks, `CloseIsOpen`, opening only before and closing only after non-whitespace,
   restricted, naming itself and code, then `~~` restricted naming emphasis and code; links are not
@@ -525,6 +528,14 @@
 - **R352:** All three groups set `DemoteUnclosed` and `BlankLineBound`; the code group alone sets
   `LineHeadUnbound`, so a fence holds blank lines and is demoted at end of input only, while a span
   ends at a blank line.
+- **R393:** Its bracket groups are one code group — a pattern opener of one or more backticks, `CloseIsOpen`, `RejectLongerCloses`, restricted, kind `code` — then emphasis, a pattern opener of one or more asterisks, `CloseIsOpen`, opening only before and closing only after non-whitespace, restricted, naming itself and code, then `~~` restricted naming emphasis and code; and an indented code group, owned by `MarkdownParser` (`Owner: "markdown"`), raw, kind `code`, opened by a region's indentation and closed by a newline or a zero-width closer. Links are not groups.
+- **R394:** `MarkdownParser` implements `Parser` and holds an `IndentParser`; it takes an indented code region where one starts and otherwise delegates, and when the delegate emitted nothing and moved nothing at a line head, it emits a line-head marker.
+- **R395:** A line head is read from the array: `Last()` is an `Indent`, a `Text` ending in a newline followed only by spaces or tabs, or a `Closer` ending in a newline; no state is kept for it.
+- **R396:** `NodeType` answers `code` where an indented code region starts, answers for the three line-head kinds, and otherwise delegates; `Done` delegates.
+- **R397:** An indented code region starts at a line indented by four spaces or a tab, when the line before it is blank or it is the first line of the document, and the last non-blank line before it is neither a `- ` item nor indented.
+- **R398:** A region runs over every following line indented by four spaces or a tab, and takes a blank line only when another indented line follows it.
+- **R399:** A region is emitted in one call: an `Opener` holding the first line's indentation, one `Text` holding the rest, and a `Closer` holding the last newline, zero-width when the document ends without one.
+- **R400:** A region is taken before delegating, since the indent parser would read its indentation as depth, and after the indent parser's root, which seeds that parser's levels.
 
 ## Note: the minispecsdom readers moved out on 2026-09-14
 

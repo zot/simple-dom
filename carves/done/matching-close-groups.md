@@ -123,6 +123,8 @@ on `end`), and a consumer holding a closer already has `ctx.Opener(closer)`, who
 the pattern is written once, not twice. `RejectLongerCloses` and the markdown base are
 untouched.
 
+<a id="1"></a>
+
 ## Item 1
 
 Export `func (l *BracketLang) Check() error`, returning exactly the error `check()` returns
@@ -133,6 +135,8 @@ invariant" to "call `Check` first for a table that is caller input".
 
 Tests: every error `check()` can produce comes back from `Check()` with the same text, a
 shipped table checks clean, and an `IndentLang` checks through the promoted method.
+
+<a id="2"></a>
 
 ## Item 2
 
@@ -156,6 +160,8 @@ delimiter, a non-empty one, the `u8`/`u`/`U`/`L` prefixes, and a mismatched-deli
 inside the string (`R"x( a )" b )x"` closes only at `)x"`); Lua long brackets at levels 0, 1
 and 2, with a closer of another level inside; and Rust `r#"…"#` with one and two hashes.
 
+<a id="3"></a>
+
 ## Item 3
 
 `LangLua`'s `[[` and `--[[` groups become pattern groups over every level:
@@ -165,6 +171,8 @@ description at `specs/bracket-parser.md:183` changes with it.
 
 Tests: the three probes above, as fixtures with hand-written expectations, and a keyword
 such as `end` inside a level-1 string and comment that closes nothing.
+
+<a id="4"></a>
 
 ## Item 4
 
@@ -176,6 +184,8 @@ derivation keeps the two in agreement.
 Tests: a parenthesis holding a two-backtick span that meets a three-backtick run, over a
 rejecting run table, pairs `(` with `)` and lists only the span as unclosed, and the same
 shape in the markdown base.
+
+<a id="5"></a>
 
 ## Item 5
 

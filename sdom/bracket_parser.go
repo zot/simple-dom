@@ -305,7 +305,7 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 	return -1
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372, R391
 //
 // matchGroupOpen reports the opener of group i at pos, or "": a pattern match or a
 // literal opener, honouring the group's BeforeOpen and AfterOpen. Code mode and a
@@ -313,6 +313,11 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 // BeforeOpenSkipsSpace, BeforeOpen reads the rune before the whitespace run that ends at
 // pos, which is still one rune: the backward step is bounded by that run.
 func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
+	// R391: an owned group's opener is another parser's to emit. Code mode, a restricted
+	// group's hatches and NodeType all find openers here, so this one check covers them.
+	if bp.lang.Brackets[i].Owner != "" {
+		return ""
+	}
 	before := pos
 	if bp.lang.Brackets[i].BeforeOpenSkipsSpace {
 		before = len(strings.TrimRightFunc(src[:pos], unicode.IsSpace))
@@ -468,7 +473,7 @@ func (bp *BracketParser) matchInner(st *ParserState, g *BracketGroup) (*BracketG
 	return nil, ""
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.1 | R73, R297
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.1 | R73, R297, R391
 // matchAnyClose recognizes any code-mode group's literal closer, so depth stays
 // consistent even when the document is unbalanced. A close-is-open marker outside
 // its group is an opener and has already matched as one, and a pattern closer has no
@@ -476,7 +481,8 @@ func (bp *BracketParser) matchInner(st *ParserState, g *BracketGroup) (*BracketG
 func (bp *BracketParser) matchAnyClose(st *ParserState) string {
 	for i := range bp.lang.Brackets {
 		g := &bp.lang.Brackets[i]
-		if g.Restricted() || g.CloseIsOpen || g.CloseRegex != "" {
+		// R391: nor is an owned group's closer ever a stray.
+		if g.Restricted() || g.CloseIsOpen || g.CloseRegex != "" || g.Owner != "" {
 			continue
 		}
 		if m := bp.matchCloser(st.Src(), st.Pos(), i, ""); m != "" {

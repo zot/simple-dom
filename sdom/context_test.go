@@ -790,3 +790,59 @@ func TestAnEditedPatternCloserPairsOnlyIfItAgrees(t *testing.T) {
 		}
 	}
 }
+
+// ownerEmitter stands for a parser above the bracket parser: where it meets `@` it
+// emits the owned group itself — opener, text, closer — and otherwise delegates.
+type ownerEmitter struct{ *BracketParser }
+
+func (e ownerEmitter) Parse(st *ParserState) {
+	src, pos := st.Src(), st.Pos()
+	end := strings.IndexByte(src[pos:], ';')
+	if src[pos] != '@' || end < 0 {
+		e.BracketParser.Parse(st)
+		return
+	}
+	end += pos
+	st.Emit(NewOpener("@", st.At(pos, 1)))
+	st.Emit(NewText(src[pos+1:end], st.At(pos+1, end-pos-1)))
+	st.Emit(NewCloser(";", st.At(end, 1)))
+}
+
+// CRC: crc-BracketContext.md | R392
+func TestAGroupAnotherParserEmitsStillPairs(t *testing.T) {
+	src := "a @ b ; ( c )"
+	e := ownerEmitter{NewBracketParser(ownedLang())}
+	d := Parse(src, 0, e)
+	ctx := e.Context()
+	var at, paren *Opener
+	var semi *Closer
+	var body Node
+	for i, n := range d.Nodes() {
+		switch s, _ := n.Render(); {
+		case s == "@":
+			at, body = n.(*Opener), d.Nodes()[i+1]
+		case s == ";":
+			semi, _ = n.(*Closer)
+		case s == "(":
+			paren = n.(*Opener)
+		}
+	}
+	if at == nil || semi == nil || paren == nil {
+		t.Fatalf("stream %s", stream(d))
+	}
+	if ctx.Closer(at) != semi || ctx.Opener(semi) != at {
+		t.Errorf("the owned group does not pair")
+	}
+	if ctx.Enclosing(body) != Node(at) {
+		t.Errorf("the owned group's text is not enclosed by its opener")
+	}
+	if got := ctx.InnerText(at); got != " b " {
+		t.Errorf("inner %q, want %q", got, " b ")
+	}
+	if ctx.Closer(paren) == nil {
+		t.Errorf("the parens do not pair")
+	}
+	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+		t.Errorf("unclosed %d, unpaired %d", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+}

@@ -677,3 +677,53 @@ func TestLineBoundAndSkipsSpaceNeedTheirPartners(t *testing.T) {
 		}
 	}
 }
+
+// ownedLang is a code table with one group of its own, `(` … `)`, and one owned by a
+// parser above it, `@` … `;` (R390).
+func ownedLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"@"}, Close: ";", Owner: "x"},
+	}}
+}
+
+// nodeTypeAsker asks the bracket parser's NodeType at every offer before parsing, and
+// records each kind it reports.
+type nodeTypeAsker struct {
+	*BracketParser
+	got map[int]string
+}
+
+func (a *nodeTypeAsker) Parse(st *ParserState) {
+	if k, ok := a.BracketParser.NodeType(st); ok {
+		a.got[st.Pos()] = k
+	}
+	a.BracketParser.Parse(st)
+}
+
+// CRC: crc-BracketParser.md | R391
+func TestAnOwnedGroupIsNeverMatched(t *testing.T) {
+	for _, src := range []string{"a @ b ; c", "@b;", "( @ )"} {
+		a := &nodeTypeAsker{NewBracketParser(ownedLang()), map[int]string{}}
+		d := Parse(src, 0, a)
+		ctx := a.Context()
+		checkCovers(t, d, src, src)
+		for _, n := range d.Nodes() {
+			s, _ := n.Render()
+			switch n.(type) {
+			case *Opener, *Closer:
+				if s == "@" || s == ";" {
+					t.Errorf("%q: the owned %q was matched", src, s)
+				}
+				if o, ok := n.(*Opener); ok && ctx.Closer(o) == nil {
+					t.Errorf("%q: %q does not pair", src, s)
+				}
+			}
+		}
+		for i, c := range src {
+			if _, asked := a.got[i]; asked && (c == '@' || c == ';') {
+				t.Errorf("%q: NodeType reports %q at the owned %q", src, a.got[i], c)
+			}
+		}
+	}
+}

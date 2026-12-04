@@ -56,6 +56,8 @@ its Item 7 needs Items 2 and 3. Nothing here blocks mini-spec, which works its I
 skill) meanwhile. The status block above keeps the request's numbering; the queue carries the
 order.
 
+<a id="1"></a>
+
 ## Item 1
 
 `minispecsdom.TestDoc`, for `design/test-*.md`.
@@ -105,6 +107,8 @@ not this carve.
 `tool/design/crc-Alarm.md`, `tool/design/test-Alarm.md`; requirements R375–R384, R425, R426,
 R458, R460.
 
+<a id="2"></a>
+
 ## Item 2
 
 A requirements reader, for `design/requirements.md`.
@@ -125,6 +129,8 @@ lines like an alarm field does.
 
 **Prior art.** `old-sdom` `tool/internal/parser/requirements.go`; requirements R77, R80,
 R193, R454, R455.
+
+<a id="3"></a>
 
 ## Item 3
 

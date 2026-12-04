@@ -15,7 +15,10 @@ const (
 	emphasis = `\*+`
 )
 
-// CRC: crc-MarkdownParser.md | R226, R312
+// markdownOwner is the Owner of the groups MarkdownParser emits itself (R390).
+const markdownOwner = "markdown"
+
+// CRC: crc-MarkdownParser.md | R226, R393
 //
 // LangMarkdown is the markdown BASE: the subset mini-spec's own documents use, and
 // only the structure a reader binds. The trajectory file schemas embed it; nothing
@@ -51,6 +54,11 @@ var LangMarkdown = sdom.IndentLang{
 		{OpenRegex: codeRun, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, AllowedInner: []string{}, Kind: "code"},
 		{OpenRegex: emphasis, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
 		{Open: []string{"~~"}, Close: "~~", DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
+		// R393: the indented code region. MarkdownParser emits it whole, so the bracket
+		// parser never matches it (R391) and the context still pairs it (R392). Its closer
+		// is the region's last newline, or zero-width at end of input, a pattern safe only
+		// because it is never matched.
+		{OpenRegex: ` {4}|\t`, CloseRegex: `\n?`, AllowedInner: []string{}, Kind: "code", Owner: markdownOwner},
 	}},
 	Tab: 4,
 }
@@ -118,31 +126,44 @@ var (
 	checkboxRe = regexp.MustCompile(`^\[[ x]\]`)
 )
 
-// CRC: crc-MarkdownParser.md | R228
+// CRC: crc-MarkdownParser.md | R394
 //
 // MarkdownParser is one pass over markdown: it holds an IndentParser the way that one
 // holds a BracketParser, delegates first, and emits a line-head marker where the
 // delegate emitted nothing. No post-pass and no Replace.
 type MarkdownParser struct {
 	indent *sdom.IndentParser
+	region *sdom.BracketGroup // the indented code group, found in the table by its Owner
 }
 
-// CRC: crc-MarkdownParser.md | R228
+// CRC: crc-MarkdownParser.md | R394, R393
 func NewMarkdownParser() *MarkdownParser {
-	return &MarkdownParser{indent: sdom.NewIndentParser(&LangMarkdown)}
+	p := &MarkdownParser{indent: sdom.NewIndentParser(&LangMarkdown)}
+	for i := range LangMarkdown.Brackets {
+		if LangMarkdown.Brackets[i].Owner == markdownOwner {
+			p.region = &LangMarkdown.Brackets[i]
+		}
+	}
+	return p
 }
 
-// CRC: crc-MarkdownParser.md | R228
+// CRC: crc-MarkdownParser.md | R394
 // Indent returns the delegate, whose contexts a consumer reads.
 func (p *MarkdownParser) Indent() *sdom.IndentParser { return p.indent }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1 | R228, R229, R230, R231, R232
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1 | R394, R395, R230, R231, R232, R400
 //
-// Parse delegates, and checks for a line-head marker only when the delegate did
-// nothing. Checking AFTER delegating is sound because `#`, `-` and `[` open no group
-// (R231); and inside a fence or code span this parser is never offered a position at
-// all, since the bracket parser takes the loop (R232).
+// Parse takes an indented code region where one starts, before the delegate, which would
+// read its indentation as list depth (R400). Otherwise it delegates, and checks for a
+// line-head marker only when the delegate did nothing. Checking AFTER delegating is sound
+// because `#`, `-` and `[` open no group (R231); and inside a fence or code span this
+// parser is never offered a position at all, since the bracket parser takes the loop
+// (R232).
 func (p *MarkdownParser) Parse(st *sdom.ParserState) {
+	if m := p.regionAt(st); m != "" {
+		emitRegion(st, m)
+		return
+	}
 	pos, n := st.Pos(), st.NodeCount()
 	p.indent.Parse(st)
 	if st.Pos() != pos || st.NodeCount() != n {
@@ -163,7 +184,7 @@ func (p *MarkdownParser) Parse(st *sdom.ParserState) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R229, R230
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R395, R230
 //
 // head reports the line-head marker at the position, if any: the bytes it matched and
 // the kind NodeType answers with. Line-headness is read from Last() — which is what
@@ -188,11 +209,12 @@ func (p *MarkdownParser) head(st *sdom.ParserState) (marker, kind string) {
 	return "", ""
 }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3.1 | R229
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3.1 | R395
 //
 // lineHead reports whether the node just emitted leaves the position at the head of a
-// line: an Indent, or a Text ending in a newline followed only by spaces or tabs — an
-// indented line at an UNCHANGED level keeps its leading spaces in the run.
+// line: an Indent; a Text ending in a newline followed only by spaces or tabs — an
+// indented line at an UNCHANGED level keeps its leading spaces in the run; or a Closer
+// ending in a newline, which is how an indented code region ends.
 func lineHead(last sdom.Node) bool {
 	switch last := last.(type) {
 	case *sdom.Indent:
@@ -200,13 +222,92 @@ func lineHead(last sdom.Node) bool {
 	case *sdom.Text:
 		s, _ := last.Render()
 		return strings.HasSuffix(strings.TrimRight(s, " \t"), "\n")
+	case *sdom.Closer:
+		s, _ := last.Render()
+		return strings.HasSuffix(s, "\n")
 	}
 	return false
 }
 
-// CRC: crc-MarkdownParser.md | R233
-// NodeType answers for the three line-head kinds and otherwise delegates.
+// regionRe matches an indented code region from its first line: lines indented by four
+// spaces or a tab, each holding something besides whitespace, with blank lines between
+// them only where another indented line follows. A line's newline is optional only at
+// end of input.
+var regionRe = regexp.MustCompile(`^(?: {4}|\t)[ \t]*\S[^\n]*(?:\n|$)(?:(?:[ \t]*\n)*(?: {4}|\t)[ \t]*\S[^\n]*(?:\n|$))*`)
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2.1 | R397
+//
+// regionStarts reports whether pos may start an indented code region: it begins a line,
+// the line before is blank or there is none, and the last non-blank line before is
+// neither a `- ` item nor indented. That last test is read from the text because the
+// indent parser's level is 0 inside a top-level list as well as outside one.
+func regionStarts(src string, pos int) bool {
+	if pos >= len(src) || (src[pos] != ' ' && src[pos] != '\t') {
+		return false
+	}
+	if pos == 0 {
+		return true
+	}
+	if src[pos-1] != '\n' {
+		return false
+	}
+	// Walk back a line at a time, over the blank line before and any blank lines before
+	// it, so the cost is the blank run rather than the document.
+	end := pos - 1
+	start := strings.LastIndexByte(src[:end], '\n') + 1
+	if strings.TrimSpace(src[start:end]) != "" {
+		return false
+	}
+	for start > 0 {
+		end = start - 1
+		start = strings.LastIndexByte(src[:end], '\n') + 1
+		if l := src[start:end]; strings.TrimSpace(l) != "" {
+			return l[0] != ' ' && l[0] != '\t' && !strings.HasPrefix(l, "- ")
+		}
+	}
+	return true
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2.2 | R397, R398, R400
+//
+// regionAt reports the indented code region starting here, or "". It waits for the
+// indent parser's root, which seeds that parser's levels, so a region at the start of
+// the document is taken at the second offer of byte 0.
+func (p *MarkdownParser) regionAt(st *sdom.ParserState) string {
+	if p.region == nil || st.NodeCount() == 0 || !regionStarts(st.Src(), st.Pos()) {
+		return ""
+	}
+	return regionRe.FindString(st.Src()[st.Pos():])
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2.3 | R399
+//
+// emitRegion emits region m whole: an Opener holding its first line's indentation, one
+// Text holding the rest, and a Closer holding its last newline, zero-width when the
+// document ends without one. No parser is offered a position inside it.
+func emitRegion(st *sdom.ParserState, m string) {
+	pos := st.Pos()
+	ind := 4
+	if m[0] == '\t' {
+		ind = 1
+	}
+	closer := ""
+	if strings.HasSuffix(m, "\n") {
+		closer = "\n"
+	}
+	body := m[ind : len(m)-len(closer)]
+	st.Emit(sdom.NewOpener(m[:ind], st.At(pos, ind)))
+	st.Emit(sdom.NewText(body, st.At(pos+ind, len(body))))
+	st.Emit(sdom.NewCloser(closer, st.At(pos+len(m)-len(closer), len(closer))))
+}
+
+// CRC: crc-MarkdownParser.md | R396
+// NodeType answers the region's kind where one starts, answers for the three line-head
+// kinds, and otherwise delegates.
 func (p *MarkdownParser) NodeType(st *sdom.ParserState) (string, bool) {
+	if p.regionAt(st) != "" {
+		return p.region.Kind, true
+	}
 	if k, ok := p.indent.NodeType(st); ok {
 		return k, true
 	}
@@ -214,5 +315,5 @@ func (p *MarkdownParser) NodeType(st *sdom.ParserState) (string, bool) {
 	return kind, m != ""
 }
 
-// CRC: crc-MarkdownParser.md | R233
+// CRC: crc-MarkdownParser.md | R396
 func (p *MarkdownParser) Done(d *sdom.Doc) { p.indent.Done(d) }
