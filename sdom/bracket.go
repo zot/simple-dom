@@ -99,7 +99,14 @@ type BracketGroup struct {
 
 	AfterOpen   string
 	BeforeClose string
-	Escape      string
+
+	// R401: the opener and the closer match only at a line head — spaces or tabs alone
+	// between the previous newline, or the start of input, and the marker — the test
+	// LineHeadUnbound makes of an opener. A tilde fence: a run of tildes mid-line is prose
+	// about fences, never one.
+	LineHead bool
+
+	Escape string
 
 	// R309: inside a close-is-open pattern group, a match longer than the opened text
 	// is rejected as content — an unbalanced closer that ends the group — rather than

@@ -47,7 +47,7 @@ the opener and the closer match only with spaces or tabs alone before them on th
 
 ## Status
 
-- [ ] **Item 1 — tilde fences in `LangMarkdown`.** **OPEN (#48.)**
+- [x] ~~**Item 1 — tilde fences in `LangMarkdown`.**~~ **LANDED (2026-12-04 — `#48`.)**
 - [ ] **Item 2 — mini-spec is told.** **OPEN (not queued.)**
 
 ## Decisions

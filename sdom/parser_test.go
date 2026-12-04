@@ -727,3 +727,59 @@ func TestAnOwnedGroupIsNeverMatched(t *testing.T) {
 		}
 	}
 }
+
+// lineHeadLang is a code table with a paren group and a raw fence of three or more `%`
+// that stands only at a line head (R401) — the tilde fence's shape, on a byte no shipped
+// table uses.
+func lineHeadLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"("}, Close: ")"},
+		{OpenRegex: `%{3,}`, CloseIsOpen: true, RejectLongerCloses: true, LineHead: true, AllowedInner: []string{}},
+	}}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1 | R401
+func TestLineHeadKeepsAnOpenerAtALineHead(t *testing.T) {
+	cases := []struct {
+		src, want string
+		mid       int // offset of a mid-line run, or -1
+	}{
+		{"%%%\nx\n%%%\n", `O"%%%" T"\nx\n" C"%%%" T"\n"`, -1},
+		{"a\n  %%%\n( x\n  %%%\n", `T"a\n  " O"%%%" T"\n( x\n  " C"%%%" T"\n"`, -1},
+		{"a\n\t%%%\n( x\n\t%%%\n", `T"a\n\t" O"%%%" T"\n( x\n\t" C"%%%" T"\n"`, -1},
+		{"a %%% (b)\n", `T"a %%% " O"(" T"b" C")" T"\n"`, 2},
+	}
+	for _, c := range cases {
+		a := &nodeTypeAsker{NewBracketParser(lineHeadLang()), map[int]string{}}
+		d := Parse(c.src, 0, a)
+		checkCovers(t, d, c.src, c.src)
+		if got := stream(d); got != c.want {
+			t.Errorf("%q:\n  got  %s\n  want %s", c.src, got, c.want)
+		}
+		if c.mid >= 0 {
+			for i := c.mid; i < c.mid+3; i++ {
+				if k, asked := a.got[i]; asked {
+					t.Errorf("%q: NodeType reports %q at the mid-line run", c.src, k)
+				}
+			}
+		}
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R401
+func TestLineHeadKeepsACloserAtALineHead(t *testing.T) {
+	assertStream(t, lineHeadLang(), "%%%\na %%% b\n%%%\n", `O"%%%" T"\na %%% b\n" C"%%%" T"\n"`)
+	assertStream(t, lineHeadLang(), "%%%\nx\n    %%%\n", `O"%%%" T"\nx\n    " C"%%%" T"\n"`)
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4.1 | R309, R401
+func TestUnderLineHeadALongerRunMidLineIsContent(t *testing.T) {
+	assertStream(t, lineHeadLang(), "%%%\na %%%% b\n%%%\n", `O"%%%" T"\na %%%% b\n" C"%%%" T"\n"`)
+	d, ctx := parse("%%%\n%%%%\nx\n", 0, lineHeadLang())
+	if got, want := stream(d), `O"%%%" T"\n" C"%%%%" T"\nx\n"`; got != want {
+		t.Errorf("longer run at a line head:\n  got  %s\n  want %s", got, want)
+	}
+	if o := d.Nodes()[0].(*Opener); ctx.Closer(o) != nil {
+		t.Errorf("the longer run pairs with the opener; it should end the group unpaired")
+	}
+}

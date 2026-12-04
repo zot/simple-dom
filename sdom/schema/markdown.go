@@ -7,18 +7,19 @@ import (
 	"github.com/zot/simple-dom/sdom"
 )
 
-// codeRun and emphasis are the two pattern groups' patterns, and so their NAMES: a
-// pattern group is named by its OpenRegex, which is how the escape hatches in the table
-// below reach them (R295).
+// codeRun and emphasis are pattern groups' patterns, and so their NAMES: a pattern
+// group is named by its OpenRegex, which is how the escape hatches in the table below
+// reach them (R295). tildeFence is named by nothing, but stands beside them.
 const (
-	codeRun  = "`+"
-	emphasis = `\*+`
+	codeRun    = "`+"
+	tildeFence = `~{3,}`
+	emphasis   = `\*+`
 )
 
 // markdownOwner is the Owner of the groups MarkdownParser emits itself (R390).
 const markdownOwner = "markdown"
 
-// CRC: crc-MarkdownParser.md | R226, R393
+// CRC: crc-MarkdownParser.md | R226, R402, R404
 //
 // LangMarkdown is the markdown BASE: the subset mini-spec's own documents use, and
 // only the structure a reader binds. The trajectory file schemas embed it; nothing
@@ -33,9 +34,15 @@ const markdownOwner = "markdown"
 // for three backticks and one, read a two-run as an empty span and flipped every later
 // backtick in the file from open to close (measured 2026-09-05: 41 of 58 done entries
 // lost with nothing unread). Links are NOT groups — `[` opens no group — because a
-// line-head marker may share no first byte with an opener (R231), and the code pattern
-// matches at none of them. One code kind, so a consumer that skips code skips one
+// line-head marker may share no first byte with an opener (R405), and neither fence's
+// pattern matches at any of them. One code kind, so a consumer that skips code skips one
 // label.
+//
+// A tilde fence is a group of its own (R404): tildes make no span, so a run mid-line is
+// prose about fences, and LineHead keeps both its markers at a line head. Otherwise it is
+// the backtick group's shape. It is matched BEFORE strike, whose `~~` opened on a fence's
+// first two tildes: a `~~~` fence hid its body by that accident and lost it at the first
+// blank line inside, and a `~~~~` fence hid nothing (measured 2026-12-04).
 //
 // Emphasis and strike are RESTRICTED with escape hatches — the template-literal shape
 // — and not code-mode groups, because a symmetric marker in code mode reopens rather
@@ -48,13 +55,14 @@ const markdownOwner = "markdown"
 // `**LANDED (`abc`)**` need and nothing more.
 var LangMarkdown = sdom.IndentLang{
 	BracketLang: sdom.BracketLang{Brackets: []sdom.BracketGroup{
-		// R352: all three demote an opener never closed and end at a blank line; the
-		// code group alone exempts an opener at a line head, a fence, which holds blank
-		// lines and is demoted at end of input or ended by a longer run.
+		// R403: all four demote an opener never closed and end at a blank line; the two
+		// fence groups exempt an opener at a line head, a fence, which holds blank lines
+		// and is demoted at end of input or ended by a longer run.
 		{OpenRegex: codeRun, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, AllowedInner: []string{}, Kind: "code"},
+		{OpenRegex: tildeFence, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, LineHead: true, AllowedInner: []string{}, Kind: "code"},
 		{OpenRegex: emphasis, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
 		{Open: []string{"~~"}, Close: "~~", DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
-		// R393: the indented code region. MarkdownParser emits it whole, so the bracket
+		// R402: the indented code region. MarkdownParser emits it whole, so the bracket
 		// parser never matches it (R391) and the context still pairs it (R392). Its closer
 		// is the region's last newline, or zero-width at end of input, a pattern safe only
 		// because it is never matched.
@@ -136,7 +144,7 @@ type MarkdownParser struct {
 	region *sdom.BracketGroup // the indented code group, found in the table by its Owner
 }
 
-// CRC: crc-MarkdownParser.md | R394, R393
+// CRC: crc-MarkdownParser.md | R394, R402
 func NewMarkdownParser() *MarkdownParser {
 	p := &MarkdownParser{indent: sdom.NewIndentParser(&LangMarkdown)}
 	for i := range LangMarkdown.Brackets {
@@ -151,12 +159,12 @@ func NewMarkdownParser() *MarkdownParser {
 // Indent returns the delegate, whose contexts a consumer reads.
 func (p *MarkdownParser) Indent() *sdom.IndentParser { return p.indent }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1 | R394, R395, R230, R231, R232, R400
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1 | R394, R395, R230, R405, R232, R400
 //
 // Parse takes an indented code region where one starts, before the delegate, which would
 // read its indentation as list depth (R400). Otherwise it delegates, and checks for a
 // line-head marker only when the delegate did nothing. Checking AFTER delegating is sound
-// because `#`, `-` and `[` open no group (R231); and inside a fence or code span this
+// because `#`, `-` and `[` open no group (R405); and inside a fence or code span this
 // parser is never offered a position at all, since the bracket parser takes the loop
 // (R232).
 func (p *MarkdownParser) Parse(st *sdom.ParserState) {

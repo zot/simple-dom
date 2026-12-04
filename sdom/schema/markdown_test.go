@@ -54,7 +54,7 @@ func count(d *sdom.Doc) (c counts) {
 	return
 }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R226, R393, R394, R395, R230
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#1.3 | R226, R402, R394, R395, R230
 func TestTheFixtureRoundTripsAndIsRecognized(t *testing.T) {
 	src := sample(t)
 	d, _ := parseMarkdown(src)
@@ -108,7 +108,7 @@ func TestCodeHidesStructure(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R231
+// CRC: crc-MarkdownParser.md | R405
 func TestNoLineHeadMarkerSharesAFirstByteWithAnOpener(t *testing.T) {
 	for _, g := range LangMarkdown.Brackets {
 		for _, o := range g.Open {
@@ -128,7 +128,7 @@ func TestNoLineHeadMarkerSharesAFirstByteWithAnOpener(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R393
+// CRC: crc-MarkdownParser.md | R402
 //
 // The fixture is the shape that lost 41 of 58 done entries: a two-run span holding one
 // backtick, a four-run fence around a three-run fence, a three-run inside a two-run,
@@ -231,7 +231,7 @@ func (r *nodeTypeRecorder) NodeType(st *sdom.ParserState) (string, bool) { retur
 
 func (r *nodeTypeRecorder) Done(d *sdom.Doc) { r.inner.Done(d) }
 
-// CRC: crc-MarkdownParser.md | R393
+// CRC: crc-MarkdownParser.md | R402
 //
 // Found by injecting past the alarm list: with bold admitting no code span, every
 // count in the fixture test stayed the same. The hatches are the part line's shape —
@@ -255,7 +255,7 @@ func TestTheEscapeHatchesPair(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R393
+// CRC: crc-MarkdownParser.md | R402
 //
 // Emphasis nests by flanking, so a bold heading with bold inside it reads whole; and a
 // run longer than an open code span is rejected — a closer that closes nothing — rather
@@ -309,7 +309,7 @@ func TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired(t *testing.T) {
 	}
 }
 
-// CRC: crc-MarkdownParser.md | R352, R349
+// CRC: crc-MarkdownParser.md | R403, R349
 // The three groups demote, so the entries after an opener never closed survive, and
 // every demotion is listed at its line.
 func TestAnOpenerNeverClosedIsText(t *testing.T) {
@@ -438,7 +438,7 @@ func regionShape(d *sdom.Doc, openers []*sdom.Opener) []string {
 	return out
 }
 
-// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2 | R393, R397, R398, R399
+// CRC: crc-MarkdownParser.md | Seq: seq-markdown.md#2 | R402, R397, R398, R399
 //
 // Found by injecting past the alarm list: dropping the blank line before a region left
 // the package green, since no source put an indented line straight under a paragraph
@@ -549,6 +549,98 @@ func TestAFenceLineInsideARegionOpensNothing(t *testing.T) {
 	for _, n := range d.Nodes() {
 		if s, _ := n.Render(); strings.HasPrefix(s, "Closing") && ctx.Enclosing(n) != nil {
 			t.Errorf("the closing paragraph is inside a group")
+		}
+	}
+}
+
+// fenceAt returns the first opener whose bytes are a fence run of the given rune, and
+// checks the fence is whole: the opener, one raw Text, and the closer it pairs with.
+func fenceAt(t *testing.T, name string, d *sdom.Doc, ctx *sdom.BracketContext, run byte) *sdom.Opener {
+	t.Helper()
+	nodes := d.Nodes()
+	for i, n := range nodes {
+		o, ok := n.(*sdom.Opener)
+		if s, _ := n.Render(); !ok || len(s) < 3 || strings.Trim(s, string(run)) != "" {
+			continue
+		}
+		if i+2 >= len(nodes) {
+			t.Errorf("%s: the fence has no body and closer", name)
+			return o
+		}
+		if _, raw := nodes[i+1].(*sdom.Text); !raw || ctx.Closer(o) != nodes[i+2] {
+			t.Errorf("%s: the fence is not opener, one text, its closer: %v", name, nodes[i:i+3])
+		}
+		return o
+	}
+	t.Errorf("%s: no %c fence", name, run)
+	return nil
+}
+
+// CRC: crc-MarkdownParser.md | R402, R403, R404
+func TestATildeFenceHidesItsBody(t *testing.T) {
+	whole := []struct {
+		name, src string
+		run       byte
+	}{
+		{"three", "P.\n\n~~~\n- [ ] in\n## not\n**b**\n~~~\nAfter.\n", '~'},
+		{"four", "P.\n\n~~~~\n- [ ] in\n## not\n~~~~\nAfter.\n", '~'},
+		{"blank inside", "P.\n\n~~~\na\n\n- [ ] in\n## not\n~~~\nAfter.\n", '~'},
+		{"info string", "P.\n\n~~~sh\n## not\n~~~\n", '~'},
+		{"mid-line run in body", "~~~\na ~~~ b\n## not\n~~~\n", '~'},
+		{"backtick fence inside", "~~~\n```\n## not\n```\n~~~\n", '~'},
+		{"inside a backtick fence", "```\n~~~\n## not\n~~~\n```\n", '`'},
+	}
+	for _, c := range whole {
+		d, p := parseMarkdown(c.src)
+		if s, _ := d.Render(); s != c.src {
+			t.Errorf("%s: no round trip", c.name)
+		}
+		if got := count(d); got.headings+got.items+got.boxes+got.bolds != 0 {
+			t.Errorf("%s: structure read inside the fence: %+v", c.name, got)
+		}
+		fenceAt(t, c.name, d, p.Indent().Brackets().Context(), c.run)
+	}
+
+	d, p := parseMarkdown("- item\n\n  ~~~\n  ## not\n  ~~~\n- next\n")
+	if c := count(d); c.items != 2 || c.headings != 0 {
+		t.Errorf("in a list: %+v, want the two items and no heading", c)
+	}
+	fenceAt(t, "in a list", d, p.Indent().Brackets().Context(), '~')
+
+	d, p = parseMarkdown("~~~\n## not\n~~~~\n## Real\n")
+	ctx := p.Indent().Brackets().Context()
+	if o, ok := d.Nodes()[1].(*sdom.Opener); !ok {
+		t.Errorf("longer closer: the fence did not open; node 1 is %T", d.Nodes()[1])
+	} else if ctx.Closer(o) != nil {
+		t.Errorf("longer closer: the fence pairs; a longer run should end it unclosed")
+	}
+	if c := count(d); c.headings != 1 {
+		t.Errorf("longer closer: %d headings, want the one after the fence", c.headings)
+	}
+
+	d, p = parseMarkdown("P.\n\n~~~\n## not\n")
+	if c, dem := count(d), p.Indent().Brackets().Context().Demoted(); c.headings != 1 || len(dem) != 1 {
+		t.Errorf("unclosed: %d headings and %d demotions, want the fence demoted and its heading read", c.headings, len(dem))
+	}
+
+	for _, c := range []struct {
+		name, src       string
+		headings, bolds int
+	}{
+		{"mention", "Tags in fences (``` or ~~~) are mentions.\n\n## Real\n", 1, 0},
+		{"strike", "~~**Item 1**~~ **DONE**\n\n## Real\n", 1, 2},
+	} {
+		d, _ := parseMarkdown(c.src)
+		got := count(d)
+		if got.headings != c.headings || got.bolds != c.bolds {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+		for _, n := range d.Nodes() {
+			if s, _ := n.Render(); strings.HasPrefix(s, "~~~") {
+				if _, ok := n.(*sdom.Opener); ok {
+					t.Errorf("%s: a tilde run opened a fence", c.name)
+				}
+			}
 		}
 	}
 }

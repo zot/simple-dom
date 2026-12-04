@@ -380,3 +380,6 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - T16: R228 retired by R394 (2026-12-04 indented code regions (#47))
 - T17: R229 retired by R395 (2026-12-04 indented code regions (#47))
 - T18: R233 retired by R396 (2026-12-04 indented code regions (#47))
+- T19: R393 retired by R402 (2026-12-04 tilde fences (#48))
+- T20: R352 retired by R403 (2026-12-04 tilde fences (#48))
+- T21: R231 retired by R405 (2026-12-04 tilde fences (#48))

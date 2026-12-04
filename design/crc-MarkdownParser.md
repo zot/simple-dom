@@ -1,5 +1,5 @@
 # MarkdownParser
-**Requirements:** R226, R230-232, R234, R235, R352, R393-400
+**Requirements:** R226, R230, R232, R234, R235, R394-400, R402-405
 
 The markdown base's parser: one pass, wrapping an `IndentParser`, taking indented code
 regions before the delegate sees them and emitting line-head markers where the delegate
@@ -35,8 +35,8 @@ alone.
 - **It has to be the parse that takes a region**: a fence line inside one opens a fence
   that pairs with a real fence further down, damage a later pass could not undo
 - **A line-head marker is checked after delegating.** Sound only because no line-head marker shares a
-  first byte with a bracket opener — `#`, `-`, `[` open nothing, and the code pattern
-  matches at none of them. Links are kept out of the table for exactly this reason; a
+  first byte with a bracket opener — `#`, `-`, `[` open nothing, and neither fence's
+  pattern matches at any of them. Links are kept out of the table for exactly this reason; a
   test over the table guards it
 - **No post-pass, no `Replace`.** A heading or list item is a line-head marker like
   `Indent`, holding only its bytes. Extents are a consumer's derivation
@@ -47,6 +47,10 @@ alone.
   pattern and so admits every run
 - **Code hides everything inside it structurally**: the bracket parser takes the loop,
   so this parser is never offered a position there
+- **A tilde fence is a group of its own, at a line head**: tildes make no span, so a run of
+  them mid-line is prose about fences; `LineHead` keeps its opener and closer at a line
+  head, and it is matched before the strike group, whose `~~` otherwise opened on a fence's
+  first two tildes. A longer run inside ends it, as it does a backtick fence
 - **The fence and the code span are one group**: a pattern opener of one or more
   backticks, `CloseIsOpen`, `RejectLongerCloses` — CommonMark's run-of-N rule in one entry,
   with a longer run inside rejected rather than content, by decision.

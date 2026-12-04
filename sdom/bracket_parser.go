@@ -130,11 +130,17 @@ func bounded(src string, pos int, g *BracketGroup) boundKind {
 	if !g.LineHeadUnbound {
 		return atBlankLine
 	}
-	beforeOpener := src[strings.LastIndexByte(src[:pos], '\n')+1 : pos]
-	if strings.TrimLeft(beforeOpener, " \t") != "" {
+	if !atLineHead(src, pos) {
 		return atBlankLine
 	}
 	return unbounded
+}
+
+// CRC: crc-BracketParser.md | R353, R401
+// atLineHead reports whether only spaces or tabs lie between the previous newline, or
+// the start of input, and pos — where a fence stands. Bounded by the line before pos.
+func atLineHead(src string, pos int) bool {
+	return strings.TrimLeft(src[strings.LastIndexByte(src[:pos], '\n')+1:pos], " \t") == ""
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R373
@@ -305,7 +311,7 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 	return -1
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372, R391
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372, R391, R401
 //
 // matchGroupOpen reports the opener of group i at pos, or "": a pattern match or a
 // literal opener, honouring the group's BeforeOpen and AfterOpen. Code mode and a
@@ -316,6 +322,10 @@ func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
 	// R391: an owned group's opener is another parser's to emit. Code mode, a restricted
 	// group's hatches and NodeType all find openers here, so this one check covers them.
 	if bp.lang.Brackets[i].Owner != "" {
+		return ""
+	}
+	// R401: a LineHead group opens only at a line head.
+	if bp.lang.Brackets[i].LineHead && !atLineHead(src, pos) {
 		return ""
 	}
 	before := pos
@@ -362,7 +372,7 @@ func matchRegexp(src string, pos int, re *regexp.Regexp, prefix string) string {
 	return rest[:loc[1]]
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R309
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R309, R401
 //
 // otherRun handles a match of a close-is-open group's pattern that is not the text
 // that opened it. A shorter run is content, taken whole so the parse never stands one
@@ -382,7 +392,9 @@ func (bp *BracketParser) otherRun(st *ParserState, g *BracketGroup, opened strin
 	if m == "" || m == opened {
 		return false, false
 	}
-	if g.RejectLongerCloses && len(m) > len(opened) {
+	// R401: a rejected closer is a closer, so a LineHead group's stands at a line head;
+	// a longer run elsewhere is content.
+	if g.RejectLongerCloses && len(m) > len(opened) && (!g.LineHead || atLineHead(st.Src(), st.Pos())) {
 		st.Emit(NewCloser(m, st.At(st.Pos(), len(m))))
 		return true, true
 	}
@@ -390,7 +402,7 @@ func (bp *BracketParser) otherRun(st *ParserState, g *BracketGroup, opened strin
 	return true, false
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R291, R309, R358
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R291, R309, R358, R401
 // matchCloser reports group i's closer at pos, or "": its literal Close, or with
 // CloseIsOpen the very bytes that opened it — for a pattern group, the pattern's match
 // here equal to them — or its CloseRegex match whose named groups agree with them, under
@@ -398,6 +410,10 @@ func (bp *BracketParser) otherRun(st *ParserState, g *BracketGroup, opened strin
 // is not CloseIsOpen, which is what lets the any-close fallback ask this question with
 // no group open.
 func (bp *BracketParser) matchCloser(src string, pos, i int, opened string) string {
+	// R401: a LineHead group closes only at a line head.
+	if bp.lang.Brackets[i].LineHead && !atLineHead(src, pos) {
+		return ""
+	}
 	if re := bp.pats.close[i]; re != nil {
 		// R358: a pattern closer, and only where its named groups agree with the opened
 		// text. One that disagrees is not a closer here, so the loop takes one byte as

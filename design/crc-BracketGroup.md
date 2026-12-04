@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374, R390
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374, R390, R401
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -24,6 +24,8 @@ all. Code brackets, strings and comments are all this one type.
 - `BeforeOpenSkipsSpace`: `BeforeOpen` reads the last non-whitespace rune before the opener,
   across newlines — a regex literal's slash, decided by the token before it with a space
   between
+- `LineHead`: the opener and the closer match only at a line head, with spaces or tabs alone
+  before them on their line — a tilde fence, which a run of tildes mid-line never is
 - `LineBound`: the group also ends, unclosed and demoted, at a newline — a regex literal,
   which never crosses a line
 - `DemoteUnclosed`: an opener of this group whose closer is never found was text — the

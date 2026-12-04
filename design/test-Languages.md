@@ -13,9 +13,10 @@ day it is added, is set by at least one group, and `AllowedInner` is seen in all
 **Refs:** crc-BracketLang.md
 **Code:** sdom/schema/fields_test.go
 **Alarm:** 4
-**Fire alarm:** drop `LineHeadUnbound` from markdown's code group, its only user. Red: `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside the fence fixture test.
+**Fire alarm:** drop `LineHeadUnbound` from markdown's backtick and tilde groups, its only users. Red: `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside the fence fixture tests. Dropped from one group alone, the field is still live and this test stays green.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-**Pulled:** 2026-09-25 — rang: this test, naming `LineHeadUnbound`, and `TestAnOpenerNeverClosedIsText`.
+@alarm-hash: db6f28d6f83b219a
+**Pulled:** 2026-12-04 — Red, with the brief corrected first. Since #48 the tilde group also sets `LineHeadUnbound`, so dropping it from the backtick group alone left this test green (the run went red only through `TestAnOpenerNeverClosedIsText`); the brief now drops it from both groups. So injected, this test failed with `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside `TestAnOpenerNeverClosedIsText` and `TestATildeFenceHidesItsBody`'s blank-line case. Restored; `cmp` clean. *Earlier —* 2026-09-25 — rang: this test, naming `LineHeadUnbound`, and `TestAnOpenerNeverClosedIsText`.
 
 ## Test: Go
 **Purpose:** R59, R62 — comments and strings as groups, not special cases

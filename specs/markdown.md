@@ -6,8 +6,8 @@ the trajectory file schemas embed it and add their own stencils, and nothing par
 file with the base alone. It lives in `sdom/schema` beside Go and Lua because markdown
 is a language and nothing here knows what a queue is.
 
-**Narrow, on purpose.** Headings, list items, the checkbox, the fence, the code span,
-the indented code block, `**` and `~~`. As the parsers over it accumulate, commonality among them earns
+**Narrow, on purpose.** Headings, list items, the checkbox, the backtick and tilde
+fences, the code span, the indented code block, `**` and `~~`. As the parsers over it accumulate, commonality among them earns
 generalization; nothing is generalized ahead of it. The seam for more is a
 `BracketLang` entry.
 
@@ -22,6 +22,7 @@ Its bracket groups, in match order:
 | group | open / close | mode | kind |
 |---|---|---|---|
 | code | a run of backticks, closed by a run of the same length; a longer run inside is rejected; unclosed at a blank line — or, at a line head, at end of input — it was text | restricted: nothing inside is recognized | `code` |
+| tilde fence | a run of three or more tildes at a line head, closed by a run of the same length at a line head; a longer run inside is rejected; unclosed at end of input, it was text | restricted: nothing inside is recognized | `code` |
 | emphasis | a run of asterisks, opening before and closing after non-whitespace; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
 | strike | `~~` … `~~`; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
 | indented code | the indentation of a region's first line, closed by its last newline, or zero-width at end of input; owned by `MarkdownParser`, which emits it whole, so the bracket parser never matches it | raw | `code` |
@@ -36,15 +37,27 @@ and every later backtick in the file flipped open for close: 41 of 58 done entri
 from one file with nothing listed as unread, because nothing entry-like survived to be
 unread. A four-backtick fence around a fenced sample needs nothing the span does not.
 
-**An opener never closed was text, in all three groups.** A lone backtick, a three-run
+**A tilde fence is a group of its own, and stands only at a line head.** Tildes make no
+span, so a run of them mid-line is prose about fences, never a fence: the group sets
+`LineHead`, and both its opener and its closer match only with spaces or tabs alone before
+them on their line. A fence indented in a list item is a fence, and a `~~~` mid-line inside
+a body is content. Otherwise it is the code group's shape: a run closed by a run of the same
+length, and a longer run inside rejected, which ends the fence where CommonMark would close
+it, so the two fences agree (Bill, 2026-12-04). It is matched before the strike group,
+which opened on a fence's first two tildes: a `~~~` fence hid its body by that accident and
+lost it at the first blank line inside, and a `~~~~` fence hid nothing (measured
+2026-12-04).
+
+**An opener never closed was text, in all four groups.** A lone backtick, a three-run
 quoted in prose, an asterisk in a glob: each opened a group that swallowed every heading
 and list item to the end of the file, and the reader listed the opener and read nothing
-after it (measured 2026-09-07: ark's requirements read 1419 of about 2800). All three groups
+after it (measured 2026-09-07: ark's requirements read 1419 of about 2800). All four groups
 set `DemoteUnclosed`, so the parse rewinds and re-reads what the failed group enclosed, and
-the context lists the demotion. All three set `BlankLineBound`, CommonMark's inline rule,
-and the code group alone sets `LineHeadUnbound`: a run at a line head is a fence, holds
+the context lists the demotion. All four set `BlankLineBound`, CommonMark's inline rule,
+and the two fence groups set `LineHeadUnbound`: a run at a line head is a fence, holds
 blank lines, and is demoted at end of input only — or ended by a longer run inside it,
-which is a rejected closer. A run elsewhere on its line is a span and ends at a blank line,
+which is a rejected closer. A tilde run is only ever at a line head; a backtick run
+elsewhere on its line is a span and ends at a blank line,
 which is what stops one odd backtick from pairing every later one across the headings
 between them (measured 2026-09-07: three test designs read short that way with demotion
 alone).
@@ -57,8 +70,8 @@ template-literal shape — rather than code-mode groups, so that only their hatc
 recognized inside them; each names the code group once, by its pattern, and admits every run.
 The hatches are what a part line and an entry heading use, and no more.
 
-Both code groups carry the kind `code`, so a consumer that wants to skip code skips one
-label. **Links are not groups.** `[doc](path)` is text; the stencil that wants the path
+All three code groups carry the kind `code`, so a consumer that wants to skip code skips
+one label. **Links are not groups.** `[doc](path)` is text; the stencil that wants the path
 reads it out of the run. Keeping `[` out of the table is also what keeps the checkbox
 recognizable — see the ordering rule below.
 
@@ -92,7 +105,7 @@ ends, so a heading or list item straight after one is still recognized. That is 
 live text run was landed for.
 
 **A line-head marker shares no first byte with any bracket opener.** `#`, `-` and `[`
-open no group, and the code group's pattern matches at none of them. This is the rule that lets the wrapper check *after* delegating: were
+open no group, and neither fence's pattern matches at any of them. This is the rule that lets the wrapper check *after* delegating: were
 `[` an opener, the bracket parser would claim a checkbox before the wrapper saw it. It
 is stated here and guarded by a test over the table.
 

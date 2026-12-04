@@ -40,10 +40,8 @@ corpus round-trips stayed green.
 **Alarm:** 2
 **Fire alarm:** Make `matchAnyClose` always return no match. Red: the unmatched `}` becomes text instead of a `Closer`, **and** `TestWordMarkersRespectBoundaries` fails too — its fixture ends with an `end` that only the fallback recognizes. No byte moves and the array still tiles, which is why a fallback that quietly stops firing needs its own assertion.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchAnyClose
-**Pulled:** 2026-09-25 — re-pulled after R358 excluded pattern closers from `matchAnyClose`; rang: this test, `TestWordMarkersRespectBoundaries`, `TestOpenerAndCloserAreTyped`, and four R356 cases whose stray went missing. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: four tests — this one, the word-boundary fixture, `TestOpenerAndCloserAreTyped` (`a stray closer has an opener`) and the new close-is-open fallback test. Previously 2026-09-01 — re-pulled after the file split and rang again, on the same two tests. The anchor resolved under its new home, `sdom/bracket_parser.go:BracketParser.matchAnyClose`, which is what this pull was taken for. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on this test and `TestWordMarkersRespectBoundaries`, as before. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang. This test failed, and so did
-`TestWordMarkersRespectBoundaries`, whose fixture ends with an `end` that only
-the fallback can recognize. **The recognition count did not catch it**, and
-neither corpus round-trip did.
+@alarm-hash: 1c27bc6d07cfe7a1
+**Pulled:** 2026-12-04 — Red, as briefed. Making `matchAnyClose` return no match failed `TestStrayCloserLandsAsABracket` on `"a } b"` and `TestWordMarkersRespectBoundaries`, and also `TestOpenerAndCloserAreTyped`, `TestAnEnclosingCloserEndsTheGroupsBetween` (four cases, each naming the pairing it got), `TestTheAnyCloseFallbackIgnoresCloseIsOpenGroups` and `TestABlankLineBoundsADemotingGroup`. Restored; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R358 excluded pattern closers from `matchAnyClose`; rang: this test, `TestWordMarkersRespectBoundaries`, `TestOpenerAndCloserAreTyped`, and four R356 cases whose stray went missing. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: four tests — this one, the word-boundary fixture, `TestOpenerAndCloserAreTyped` (`a stray closer has an opener`) and the new close-is-open fallback test. Previously 2026-09-01 — re-pulled after the file split and rang again, on the same two tests. The anchor resolved under its new home, `sdom/bracket_parser.go:BracketParser.matchAnyClose`, which is what this pull was taken for. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on this test and `TestWordMarkersRespectBoundaries`, as before. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang. This test failed, and so did `TestWordMarkersRespectBoundaries`, whose fixture ends with an `end` that only the fallback can recognize. **The recognition count did not catch it**, and neither corpus round-trip did.
 
 ## Test: the parse never stalls
 **Purpose:** R74 — the guarantee that makes unknown input safe
@@ -340,8 +338,8 @@ tiles it
 **Alarm:** 22
 **Fire alarm:** ignore `BeforeOpenSkipsSpace` in `matchGroupOpen`, so `BeforeOpen` reads the rune just before the opener. Red: `x = /a/`, the two-line form and `f( /a/ )` open no group, the space being what it reads; `/a/` still opens, at the start of input.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
-@alarm-hash: 4751a72006156849
-**Pulled:** 2026-12-01 — rang: `x = /a/`, the two-line form and `f( /a/ )` opened no group, while `/a/` still did at the start of input; also the regex-literal language test on four sources and both TypeScript tests reading `appearance.ts`.
+@alarm-hash: 544bbfb648c3cede
+**Pulled:** 2026-12-04 — Red, as briefed. Ignoring `BeforeOpenSkipsSpace` in `matchGroupOpen` failed `TestBeforeOpenSkipsSpaceReadsPastWhitespace` on `x = /a/`, the two-line form and `f( /a/ )`, each `slash group false, want true` with its stream; it also failed `TestAJavaScriptRegexLiteralIsARawGroup`, whose literals after `=` and `(` stopped opening. Restored; `cmp` clean. *Earlier —* 2026-12-01 — rang: `x = /a/`, the two-line form and `f( /a/ )` opened no group, while `/a/` still did at the start of input; also the regex-literal language test on four sources and both TypeScript tests reading `appearance.ts`.
 
 ## Test: LineBound ends a group at a newline and demotes it
 **Purpose:** R373 — an unclosed line-bound group gives its line back
@@ -378,3 +376,39 @@ tiles it
 **Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
 @alarm-hash: fb86a290adf560b1
 **Pulled:** 2026-12-04 — rang: without the `Owner` check in `matchGroupOpen`, `@` opened a group in all three sources (`;` closed it, and in `( @ )` it went unpaired), and `NodeType` answered at `@`, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.
+
+## Test: LineHead keeps an opener at a line head
+**Purpose:** R401 — with `LineHead`, an opener matches only with spaces or tabs alone before it on its line
+**Input:** a synthetic table: `(` … `)` in code mode, and a restricted group opening on a run of three or more `%`, `CloseIsOpen`, `RejectLongerCloses`, with `LineHead`; sources `%%%\nx\n%%%\n` (the opener at byte 0), `a\n  %%%\n( x\n  %%%\n` (an opener indented by spaces), `a\n\t%%%\n( x\n\t%%%\n` (one indented by a tab), and `a %%% (b)\n` (a run mid-line); `NodeType` asked at every `%%%`
+**Expected:** `render == src`; the first three sources each hold one `%%%` group that pairs, with the paren inside it text; in the third, no `%` opens anything, the parens pair, and `NodeType` reports nothing at the mid-line run
+**Refs:** crc-BracketParser.md, crc-BracketGroup.md, seq-parse.md
+**Code:** sdom/parser_test.go
+**Alarm:** 26
+**Fire alarm:** drop the `LineHead` check from `matchGroupOpen`. Red: the mid-line `%%%` opens a group that runs to end of input, and `NodeType` reports it.
+**Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
+@alarm-hash: 544bbfb648c3cede
+**Pulled:** 2026-12-04 — Red, as briefed. Dropping the `LineHead` check from `matchGroupOpen` failed `TestLineHeadKeepsAnOpenerAtALineHead` on `"a %%% (b)\n"`: the mid-line `%%%` opened a group running to end of input (the stream mismatch), and the NodeType check fired with `NodeType reports "" at the mid-line run` — the empty quotes are the opener's Kind, since the test group sets none, so the line means it reported an opener there. Restored; `cmp` clean.
+
+## Test: LineHead keeps a closer at a line head
+**Purpose:** R401 — with `LineHead`, a closer matches only with spaces or tabs alone before it on its line
+**Input:** the table of the opener test; sources `%%%\na %%% b\n%%%\n` (a run mid-line inside the body) and `%%%\nx\n    %%%\n` (an indented closer)
+**Expected:** in each, one group, its opener the first `%%%` and its closer the last, so the mid-line run is content and the indented closer closes
+**Refs:** crc-BracketParser.md, seq-parse.md
+**Code:** sdom/parser_test.go
+**Alarm:** 27
+**Fire alarm:** drop the `LineHead` check from `matchCloser`. Red: the mid-line run closes the group, and the last `%%%` opens another.
+**Inject:** sdom/bracket_parser.go:BracketParser.matchCloser
+@alarm-hash: 22971bd46a1fcf61
+**Pulled:** 2026-12-04 — Red, as briefed. Dropping the `LineHead` check from `matchCloser` failed `TestLineHeadKeepsACloserAtALineHead` on `"%%%\na %%% b\n%%%\n"`: got `O"%%%" T"\na " C"%%%" T" b\n" O"%%%" T"\n"` — the mid-line run closed the group and the last `%%%` opened another. Restored; `cmp` clean.
+
+## Test: under LineHead a longer run mid-line is content
+**Purpose:** R401 — a rejected closer is a closer, so a `LineHead` group's longer run ends it only at a line head
+**Input:** the table of the opener test; sources `%%%\na %%%% b\n%%%\n` (a longer run mid-line inside the body) and `%%%\n%%%%\nx\n` (a longer run at a line head)
+**Expected:** in the first, one group closed by the last `%%%`, the longer run inside its text; in the second, the longer run is an unbalanced `Closer` that ends the group, unpaired, as `RejectLongerCloses` says
+**Refs:** crc-BracketParser.md, seq-parse.md
+**Code:** sdom/parser_test.go
+**Alarm:** 28
+**Fire alarm:** drop the line-head condition from the rejected closer in `otherRun`. Red: the mid-line `%%%%` ends the group, and the last `%%%` opens another.
+**Inject:** sdom/bracket_parser.go:BracketParser.otherRun
+@alarm-hash: c0d2189d66afc6b8
+**Pulled:** 2026-12-04 — Red, as briefed. Dropping the line-head condition from the rejected closer in `otherRun` failed `TestUnderLineHeadALongerRunMidLineIsContent` on `"%%%\na %%%% b\n%%%\n"`: got `O"%%%" T"\na " C"%%%%" T" b\n" O"%%%" T"\n"` — the mid-line `%%%%` ended the group and the last `%%%` opened another. Restored; `cmp` clean.

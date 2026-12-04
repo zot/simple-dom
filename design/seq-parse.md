@@ -1,5 +1,5 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362
+**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401
 
 Three diagrams: a code-mode group, a scan-restricted one, and the rules that keep
 the scan from stalling or losing bytes.
@@ -7,7 +7,7 @@ the scan from stalling or losing bytes.
 ## 1. A code-mode group
 
 1. The parser meets an opener
-   1.1. The marker matches under the group's `BeforeOpen` and `AfterOpen`, and the
+   1.1. The marker matches under the group's `BeforeOpen`, `AfterOpen` and `LineHead`, and the
         group's `AllowedParent` permits the context currently open
    1.2. An `Opener` node is constructed and **appended to the document's array**
    1.3. The group's loop runs, receiving the group as the enclosing context — the loop
@@ -20,7 +20,7 @@ the scan from stalling or losing bytes.
    1.4. This group's closer matches — the literal `Close`, or with `CloseIsOpen` the
         very bytes that opened it, for a pattern group the pattern's match equal to them,
         or a `CloseRegex` match whose named groups equal the opened text's, under the
-        group's `BeforeClose`; a `Closer` is appended and the loop returns
+        group's `BeforeClose` and `LineHead`; a `Closer` is appended and the loop returns
         1.4.1. A run of the pattern that is not the opener's text: content, whole — or,
                longer and rejected, an unbalanced `Closer` that ends the group
         1.4.2. A `CloseRegex` match whose named groups disagree: content, one byte at a
@@ -44,7 +44,7 @@ the scan from stalling or losing bytes.
         2.2.2. Its `Escape`, which consumes itself and the following byte as
                literal
         2.2.3. An opener of a group named in `AllowedInner` — by a literal opener or by
-               its pattern, under that group's `BeforeOpen` and `AfterOpen` — which
+               its pattern, under that group's `BeforeOpen`, `AfterOpen` and `LineHead` — which
                recurses into whatever mode that group declares
    2.3. Every other byte accumulates as literal `Text` — comments inside strings
         are not comments, and brackets inside comments are not brackets

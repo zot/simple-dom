@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -25,7 +25,9 @@ The source and the position belong to `ParserState`, which it is handed.
   mode — and every opener is matched under its group's `BeforeOpen` and `AfterOpen`, in
   code mode and among a restricted group's `AllowedInner` alike, every closer under its
   `BeforeClose`; with `BeforeOpenSkipsSpace` the rune `BeforeOpen` reads is the last
-  non-whitespace one, a backward step bounded by the whitespace run
+  non-whitespace one, a backward step bounded by the whitespace run; with `LineHead` an
+  opener and a closer match only at a line head, the same test `LineHeadUnbound` makes
+  of an opener
 - **ends a `LineBound` group unclosed at a newline**, and it is demoted there as at end of
   input, so a slash misread as a regex gives its line back
 - **matches a `CloseRegex` closer only where its named groups agree** with the opened

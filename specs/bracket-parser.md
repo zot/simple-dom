@@ -27,6 +27,7 @@ type BracketGroup struct {
     BeforeOpenSkipsSpace bool // BeforeOpen reads the last non-whitespace rune before the opener; needs BeforeOpen
     AfterOpen   string   // a pattern the bytes after an opener must satisfy; "" for none
     BeforeClose string   // a pattern the rune before a closer must satisfy; "" for none
+    LineHead    bool     // an opener or closer matches only with spaces or tabs alone before it on its line
     RejectLongerCloses bool // a longer run inside a close-is-open pattern group is a rejected closer, not content
     DemoteUnclosed bool  // an opener whose closer is never found was text: rewind and re-parse
     BlankLineBound bool  // the group also ends, unclosed, at a blank line; needs DemoteUnclosed
@@ -77,6 +78,14 @@ Four fields say all of this without a group per length or a rule in the parser:
   `(a + b) / 255` divides. One rune before the slash is the space in both. Still one rune,
   so the check stays bounded, by the whitespace run before the opener. The flag without
   `BeforeOpen` is a construction error.
+- **`LineHead`** says the group's opener and closer stand only at a line head: each matches
+  only where spaces or tabs alone lie between the previous newline, or the start of input,
+  and it. A Markdown tilde fence needs it. `~~~` opens a fence only where a line starts, and
+  the same run mid-line is prose about fences (measured 2026-12-04: 8 mid-line runs in 1,499
+  markdown files, every one a mention). `BeforeOpen` cannot say it, since the one rune before
+  an indented fence is a space, as it is before a mention, and `BeforeOpenSkipsSpace` skips
+  newlines. The test is the one `LineHeadUnbound` makes of an opener, and it is additive to
+  `BeforeOpen` and `BeforeClose`.
 - **`RejectLongerCloses`** decides what a run *longer* than the opener is, inside a
   close-is-open pattern group. By default it is content, which is CommonMark's reading;
   with the flag it is rejected — an unbalanced closer that ends the group, paired with
