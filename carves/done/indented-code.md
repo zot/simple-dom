@@ -7,7 +7,7 @@ structural check notices. The consumers do: mini-spec's link, pointer and delimi
 ask whether a byte is inside a group of kind `code`, and for an indented block the answer
 is no. A link shown as an example in an indented block is checked as a real link and
 reported as one a cloner cannot follow. A status line shown in an indented block is worse:
-the example at [`carves/done/trajectory.md`](done/trajectory.md) line 170,
+the example at [`carves/done/trajectory.md`](trajectory.md) line 170,
 `- [x] ~~**Item 1 — …`, parses today as a real `ListItem` and `Checkbox`, so a tool that
 reads or flips checkboxes sees a carve part where there is only an example (measured
 2026-12-03). mini-spec's `tool/specs/part-line.md` opens with the same kind of example.
@@ -17,7 +17,7 @@ mini-spec writes indented blocks itself (its
 true.
 
 **Provenance.** On 2026-12-03, `minispec validate trajectory` flagged the `Source:`
-example in [`carves/done/sdomification.md`](done/sdomification.md), which sat in an
+example in [`carves/done/sdomification.md`](sdomification.md), which sat in an
 indented block. We fenced it to get past the check. A request to mini-spec was drafted and
 not sent, once reading its code showed the gap is ours: `scanLinks` in mini-spec's
 `internal/minispecsdom/mdbase.go` skips a `[` only when `inCode` says so, and `inCode`
@@ -62,7 +62,7 @@ and a `Closer` holding the final `"\n"`. One entry added to the table let the
 ## Status
 
 - [x] ~~**Item 1 — indented code regions in the markdown base.**~~ **LANDED (2026-12-04 — `#47`.)**
-- [ ] **Item 2 — mini-spec is told.** **OPEN (not queued.)**
+- [x] ~~**Item 2 — mini-spec is told.**~~ **SENT (mini-spec, 2026-12-04.)**
 
 ## Decisions
 
@@ -100,7 +100,7 @@ table by that owner. The region is taken only after the indent parser's root, si
 node seeds the indent parser's level stack. A region starts at a line head that follows a blank line, or at the start of the
 document, when the last non-blank line before it is not inside a list. It runs over every
 following line indented by four spaces or a tab, taking blank lines only when another
-indented line follows them. The spec ([`specs/markdown.md`](../specs/markdown.md)) gains
+indented line follows them. The spec ([`specs/markdown.md`](../../specs/markdown.md)) gains
 the rule, and `LangMarkdown`'s comment stops claiming to be the subset mini-spec uses.
 
 The owner field is enforced in one place. The bracket parser is the only parser that
@@ -124,7 +124,7 @@ Measured on 2026-12-03, in the spike:
 
 A heredoc's deferred body is not an owned group: the bracket parser still opens it, from
 the queue rather than by matching, so the table-home question in
-[`carves/heredoc.md`](heredoc.md#1) stays its own.
+[`carves/heredoc.md`](../heredoc.md#1) stays its own.
 
 Tests: the cases the spike ran, each round-tripped with the region paired and its body
 code; a list continuation left alone; four spaces or a tab mid-line opening nothing; a
