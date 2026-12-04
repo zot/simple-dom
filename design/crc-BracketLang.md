@@ -1,11 +1,15 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
 
 ## Knows
 - its `BracketGroup`s
+- its **heredoc forms**, `Heredocs`, each an announcement pattern (`OpenRegex`), the
+  closing line's pattern (`CloseRegex`, from the line's head), a `BeforeOpen`, and a
+  `Kind` it never reads. A form is not a group: none of its fields mean anything to a
+  group, nor a group's to it
 - its `Comment` style — `Prefix`, `Suffix`, `Kind` — which is how a comment is
   **written**, not how one is recognized
 
@@ -18,7 +22,8 @@ adding an entry, not writing code.
   `OpenRegex` beside a non-empty `Open`, `CloseIsOpen` beside a `Close`, a `CloseRegex`
   beside a `Close` or `CloseIsOpen`, or a `CloseRegex` naming a different set of groups
   from the opener's panics naming the group, and a test over every shipped table keeps that panic from a
-  consumer
+  consumer; a heredoc form with an empty or uncompilable pattern, or a `CloseRegex` naming
+  different groups from its `OpenRegex`, panics naming the form
 - answers `Check`, the same construction check returned as an error rather than
   panicked, for a table that is caller input — a consumer's configuration — whose
   errors belong to the caller; an `IndentLang` answers it through the embedding

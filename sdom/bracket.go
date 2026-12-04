@@ -30,6 +30,10 @@ import (
 type BracketLang struct {
 	Brackets []BracketGroup
 
+	// R406: the heredoc forms — a body announced on a line and following it. Not
+	// groups: none of a form's fields mean anything to a group, nor a group's to it.
+	Heredocs []Heredoc
+
 	// R207: how this language WRITES a comment. Distinct from recognition: the
 	// group's opener is "//" but a written comment wants "// ", and the closer is a
 	// structural "\n". Kind is what the written comment must parse back as, and
@@ -44,6 +48,21 @@ type BracketLang struct {
 // never reads it: the value is the language's, the way IndentLang.Transparent is.
 type CommentStyle struct {
 	Prefix, Suffix, Kind string
+}
+
+// CRC: crc-BracketLang.md | R406
+//
+// Heredoc is one heredoc form: an announcement, and the line that closes its body.
+// OpenRegex is the announcement, anchored where the parse stands; CloseRegex is the
+// closing line, matched whole from the head of a body line, and the capture groups it
+// names must equal the same groups in the announcement — how the delimiter agrees
+// across the two ends. BeforeOpen is against the one rune before an announcement, as a
+// group's is. Kind is an uninterpreted label for a layer above, never read here.
+type Heredoc struct {
+	OpenRegex  string
+	CloseRegex string
+	BeforeOpen string
+	Kind       string
 }
 
 // CRC: crc-BracketGroup.md | R61, R63, R64, R66, R67, R290, R291, R292, R309, R362
@@ -227,6 +246,11 @@ func (l *BracketLang) label(i int) string {
 type patterns struct {
 	open, beforeOpen, after, before, close []*regexp.Regexp
 	prefix, closePrefix                    []string
+
+	// R406: one slot per heredoc form. hdLine is the closing line's pattern, anchored
+	// at the line's head and leftmost-longest, since a body's closer is a whole line.
+	hdOpen, hdLine, hdBefore []*regexp.Regexp
+	hdPrefix                 []string
 }
 
 // CRC: crc-BracketGroup.md | R358
@@ -234,7 +258,14 @@ type patterns struct {
 // text in closed as in opened, the opened text matched against OpenRegex again rather
 // than remembered. Patterns that name no groups always agree.
 func (p *patterns) agree(i int, opened, closed string) bool {
-	cre, ore := p.close[i], p.open[i]
+	return agreeRe(p.open[i], p.close[i], opened, closed)
+}
+
+// CRC: crc-BracketGroup.md | R358, R409
+// agreeRe reports whether every capture group cre names holds the same text in closed
+// as ore's match of opened does — a group's closer against its opener, or a body's
+// closing line against its announcement.
+func agreeRe(ore, cre *regexp.Regexp, opened, closed string) bool {
 	cm := cre.FindStringSubmatch(closed)
 	if cm == nil {
 		return false
@@ -280,7 +311,7 @@ func (l *BracketLang) Check() error {
 	return err
 }
 
-// CRC: crc-BracketLang.md | R296, R362, R374
+// CRC: crc-BracketLang.md | R296, R362, R374, R415
 //
 // check compiles the table's patterns and reports the construction errors: a pattern
 // that does not compile, an OpenRegex beside a non-empty Open, CloseIsOpen beside a
@@ -366,7 +397,51 @@ func (l *BracketLang) check() (*patterns, error) {
 			p.before[i] = re
 		}
 	}
+	for i := range l.Heredocs {
+		if err := l.checkHeredoc(i, p); err != nil {
+			return nil, err
+		}
+	}
 	return p, nil
+}
+
+// CRC: crc-BracketLang.md | R415
+// checkHeredoc compiles heredoc form i into p and reports its construction errors: an
+// empty or uncompilable OpenRegex or CloseRegex, or a CloseRegex naming other groups
+// than the announcement's — named for the form, as a group's errors are.
+func (l *BracketLang) checkHeredoc(i int, p *patterns) error {
+	h := &l.Heredocs[i]
+	label := fmt.Sprintf("heredoc %d (/%s/)", i, h.OpenRegex)
+	if h.OpenRegex == "" || h.CloseRegex == "" {
+		return fmt.Errorf("sdom: %s: OpenRegex and CloseRegex are both required", label)
+	}
+	open, err := regexp.Compile(`^(?:` + h.OpenRegex + `)`)
+	if err != nil {
+		return fmt.Errorf("sdom: %s: OpenRegex: %w", label, err)
+	}
+	line, err := regexp.Compile(`^(?:` + h.CloseRegex + `)`)
+	if err != nil {
+		return fmt.Errorf("sdom: %s: CloseRegex: %w", label, err)
+	}
+	// Leftmost-longest, so a whole-line match is found whenever one exists, and the
+	// line's end is tested where the line is read.
+	line.Longest()
+	if on, cn := names(open), names(line); !slices.Equal(on, cn) {
+		return fmt.Errorf("sdom: %s: CloseRegex names groups %v, the announcement %v", label, cn, on)
+	}
+	var before *regexp.Regexp
+	if h.BeforeOpen != "" {
+		if before, err = regexp.Compile(`(?:` + h.BeforeOpen + `)$`); err != nil {
+			return fmt.Errorf("sdom: %s: BeforeOpen: %w", label, err)
+		}
+	}
+	bare, _ := regexp.Compile(h.OpenRegex)
+	prefix, _ := bare.LiteralPrefix()
+	p.hdOpen = append(p.hdOpen, open)
+	p.hdLine = append(p.hdLine, line)
+	p.hdBefore = append(p.hdBefore, before)
+	p.hdPrefix = append(p.hdPrefix, prefix)
+	return nil
 }
 
 // anchored compiles pat to match only where the parse stands — the form every table

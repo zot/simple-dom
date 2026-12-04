@@ -52,7 +52,7 @@ panic
 **Code:** sdom/protocol_test.go
 
 ## Test: the last node is the live text
-**Purpose:** R224, R225, R156 — the array is the only parse state, and its last node is current at every offer; a lookahead consumes nothing
+**Purpose:** R224, R421, R156 — the array is the only parse state, and its last node is current at every offer; a lookahead consumes nothing
 **Input:** `ab|cd` with a recording parser that notes `Last()` at every offer and emits a marker at 2; and a parser that peeks two bytes ahead with `SetPos` and restores
 **Expected:** at 0 `Last` is nil; at 1 and 2 it is the text `a` then `ab`, ending exactly at the position; at 3 it is the marker; at 4 the text `c`; the final array is `ab`, `|`, `cd`; the peeking parser leaves the text run unchanged
 **Refs:** crc-ParserState.md, seq-collaborate.md#1.4
@@ -77,3 +77,15 @@ node. `Parse` is not called and nothing moves in either case
 **Expected:** it is offered no position between the opener and the closer
 **Refs:** crc-Parser.md, seq-collaborate.md#2.4
 **Code:** sdom/protocol_test.go
+
+## Test: Retext turns a marker into text where it stands
+**Purpose:** R420, R421 — the marker joins the text runs on either side into one, and the joined run is live when it is last
+**Input:** a parser that emits `a`, a marker `<<`, `b`, a marker `(`, then retexts `<<`; another that emits `a`, `<<`, `b` and retexts `<<`, then advances one more byte
+**Expected:** the first array is `Text "a<<b"`, `Opener "("`; the second ends in one `Text` that the advanced byte extends; both tile and stay faithful
+**Refs:** crc-ParserState.md, seq-parse.md#4.6.3
+**Code:** sdom/protocol_test.go
+**Alarm:** 4
+**Fire alarm:** have `Retext` join only the text before the marker. Red: two adjacent `Text` nodes, `a<<` and `b`.
+**Inject:** sdom/parser.go:ParserState.Retext
+@alarm-hash: abe2f6022f93e5e9
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Having `Retext` join only the text before the marker failed `TestRetextTurnsAMarkerIntoTextWhereItStands`: nodes `["a<<" "b" "("]`, two adjacent runs. Restored; `diff` clean.

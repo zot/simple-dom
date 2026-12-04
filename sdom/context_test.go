@@ -1,4 +1,4 @@
-// CRC: crc-BracketContext.md | R82, R83, R84, R85, R86, R87
+// CRC: crc-BracketContext.md | R82, R83, R84, R85, R86, R417, R418
 package sdom
 
 import (
@@ -74,20 +74,23 @@ func TestEveryNodeKnowsItsEnclosingOpener(t *testing.T) {
 	}
 }
 
-// CRC: crc-BracketContext.md | Seq: seq-pair.md#2 | R87
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2, seq-pair.md#2.3a | R418
 //
 // independentLinks derives every bracket link from the flat array ALONE — a stack
-// of open openers, the source, and the table. No parse, no context, no index.
+// of open openers, a queue of announcements, the source, and the table. No parse, no
+// context, no index.
 //
-// This is the second derivation R87 promises a consumer can perform, and it lives
+// This is the second derivation R418 promises a consumer can perform, and it lives
 // HERE rather than in the library on purpose: an index checked by code that shares
 // its author, its file and its helpers is checked by something liable to share its
 // misconceptions too. What the library owes is that the answer is reproducible from
 // the array; proving it is a consumer's job, and a test is a consumer.
-func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, openerOf map[Node]*Opener, enclosing map[Node]Node, seps map[Node][]Node) {
+func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, openerOf map[Node]*Opener, enclosing map[Node]Node, seps map[Node][]Node, bodyOf map[Node]*Opener) {
 	closerOf, openerOf, enclosing = map[Node]*Closer{}, map[Node]*Opener{}, map[Node]Node{}
-	seps = map[Node][]Node{}
+	seps, bodyOf = map[Node][]Node{}, map[Node]*Opener{}
 	var stack []*Opener
+	var queue []*Announcement
+	announced := map[*Opener]*Announcement{} // a body's opener, to its announcement
 	top := func() *Opener {
 		if len(stack) == 0 {
 			return nil
@@ -129,7 +132,22 @@ func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, ope
 		return err == nil && len(ct) > len(ot) && regexp.MustCompile(`^(?:`+g.OpenRegex+`)$`).MatchString(ct)
 	}
 	for _, n := range d.Nodes() {
+		// Inside a body only its agreeing closing line is a marker.
+		if a := announced[top()]; a != nil {
+			if c, ok := n.(*Closer); ok && closesBody(lang, a, c) {
+				closerOf[top()], openerOf[c] = c, top()
+				stack = stack[:len(stack)-1]
+			} else {
+				enclosing[n] = top()
+			}
+			continue
+		}
 		switch m := n.(type) {
+		case *Announcement:
+			if e := top(); e != nil {
+				enclosing[n] = e
+			}
+			queue = append(queue, m)
 		case *Closer:
 			// A closer records NO enclosing opener — it is paired with its own
 			// instead. A stray one, which the any-close fallback emits unpaired,
@@ -159,6 +177,12 @@ func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, ope
 				enclosing[n] = e
 			}
 			stack = append(stack, m)
+			// A body's opener is the newline that ended its line, or empty after a
+			// closer that took it, and while bodies wait it is the oldest one's.
+			if s, _ := m.Render(); len(queue) > 0 && (s == "\n" || s == "") {
+				bodyOf[queue[0]], announced[m] = m, queue[0]
+				queue = queue[1:]
+			}
 		case *Separator:
 			if e := top(); e != nil {
 				enclosing[n] = e
@@ -171,6 +195,33 @@ func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, ope
 		}
 	}
 	return
+}
+
+// closesBody is R409 for the independent walk: c is a whole match of the closing line
+// of the first form whose announcement matches a's text whole, and agrees with it.
+// Compiled here from the table, never through the library.
+func closesBody(lang *BracketLang, a *Announcement, c *Closer) bool {
+	at, _ := a.Render()
+	ct, _ := c.Render()
+	for _, h := range lang.Heredocs {
+		ore := regexp.MustCompile(`^(?:` + h.OpenRegex + `)$`)
+		om := ore.FindStringSubmatch(at)
+		if om == nil {
+			continue
+		}
+		cre := regexp.MustCompile(`^(?:` + h.CloseRegex + `)$`)
+		cm := cre.FindStringSubmatch(ct)
+		if cm == nil {
+			return false
+		}
+		for k, name := range cre.SubexpNames() {
+			if name != "" && cm[k] != om[ore.SubexpIndex(name)] {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // agreeing is R360 for the independent walk: the closer's text is a whole match of
@@ -214,10 +265,17 @@ func TestIndexAgreesWithTheIndependentDerivation(t *testing.T) {
 	langs["rejecting"] = rejectingCodeLang()
 	// Nor does any shipped table close on a pattern, so one that does rides along too.
 	langs["pattern-closing"] = patternClosingLang()
-	for path, src := range corpus(t) {
+	// Nor read heredocs: the shell table with its forms rides along, and the heredoc
+	// sources join the corpus — Go's shifts and the carves' examples announce bodies too.
+	langs["heredoc"] = heredocShell()
+	sources := corpus(t)
+	for i, src := range heredocSources {
+		sources[fmt.Sprintf("heredoc source %d", i)] = src
+	}
+	for path, src := range sources {
 		for name, lang := range langs {
 			d, ctx := parse(src, 0, lang)
-			closerOf, openerOf, enclosing, seps := independentLinks(d, lang)
+			closerOf, openerOf, enclosing, seps, bodyOf := independentLinks(d, lang)
 
 			for _, n := range d.Nodes() {
 				if got, want := ctx.Enclosing(n), enclosing[n]; got != want {
@@ -234,6 +292,14 @@ func TestIndexAgreesWithTheIndependentDerivation(t *testing.T) {
 				case *Closer:
 					if got, want := ctx.Opener(n), openerOf[n]; got != want {
 						t.Fatalf("%s under %s: the two derivations disagree on an opener", path, name)
+					}
+				case *Announcement:
+					b := bodyOf[n]
+					if got := ctx.Body(n.(*Announcement)); got != b {
+						t.Fatalf("%s under %s: the two derivations disagree on a body", path, name)
+					}
+					if b != nil && ctx.Announcement(b) != n {
+						t.Fatalf("%s under %s: a body does not know its announcement", path, name)
 					}
 				}
 			}
@@ -760,7 +826,7 @@ func TestAPatternCloserAgreesWithItsOpener(t *testing.T) {
 			t.Errorf("%s: render %q, want the source", c.name, r)
 		}
 		// The corpus holds no nested blocks, so the independent walk is held to these too.
-		closerOf, _, _, _ := independentLinks(d, c.lang)
+		closerOf, _, _, _, _ := independentLinks(d, c.lang)
 		for _, n := range d.Nodes() {
 			if o, ok := n.(*Opener); ok && ctx.Closer(o) != closerOf[o] {
 				t.Errorf("%s: the independent walk pairs an opener differently", c.name)
@@ -848,5 +914,55 @@ func TestAGroupAnotherParserEmitsStillPairs(t *testing.T) {
 	}
 	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
 		t.Errorf("unclosed %d, unpaired %d", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+}
+
+// heredocSources are the sources of the heredoc parser tests, for the agreement check.
+var heredocSources = []string{
+	"cat <<EOF | while read l; do\nbody don't\nEOF\n\techo \"$l\"\ndone\n",
+	"cat <<a | cat <<b\none\na\ntwo\nb\n",
+	"cat <<a | (cat <<b)\none\na\ntwo\nb\n",
+	"f() {\n\tcat <<-'END'\n\tit's raw\n\tEND\n}\n",
+	"cat <<EOF\nEOF\n",
+	"cat <<EOF \"a\nb\"\nbody\nEOF\n",
+	"cat <<EOF\nEOF x\nEOF\n",
+	"cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n",
+	"if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n",
+	"cat <<EOF",
+}
+
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3a.2 | R417
+//
+// An announcement and its body know each other, both ways, nil where there is no link;
+// and both accessors refresh as every accessor does. Body is asked FIRST, on a freshly
+// attached context, so only its own refresh can build the index it answers from.
+func TestAnAnnouncementAndItsBodyKnowEachOther(t *testing.T) {
+	d, ctx := parse("cat <<a | (cat <<b)\none\na\ntwo\nb\n", 0, heredocShell())
+	as := announcements(d)
+	if len(as) != 2 {
+		t.Fatalf("%d announcements, want 2", len(as))
+	}
+	ba, bb := ctx.Body(as[0]), ctx.Body(as[1])
+	if ba == nil || bb == nil || ba == bb {
+		t.Fatalf("bodies %v, %v: want two distinct openers", ba, bb)
+	}
+	if d.IndexOf(ba) > d.IndexOf(bb) {
+		t.Errorf("a's body comes after b's")
+	}
+	if ctx.Announcement(ba) != as[0] || ctx.Announcement(bb) != as[1] {
+		t.Errorf("a body does not know its own announcement")
+	}
+	for _, n := range d.Nodes() {
+		if o, ok := n.(*Opener); ok && o.text == "(" && ctx.Announcement(o) != nil {
+			t.Errorf("the ( opener has an announcement")
+		}
+	}
+	if err := d.Mutate(func() error { return d.Remove(as[1]) }); err != nil {
+		t.Fatalf("Mutate: %v", err)
+	}
+	// No explicit rebuild: the accessor's own refresh is what must notice.
+	if got := ctx.Announcement(bb); got != nil {
+		t.Errorf("after removing <<b, its body's announcement is %v, want nil — the accessor "+
+			"answered from an index the document has moved past", got)
 	}
 }

@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401, R407-414, R419, R422
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -11,6 +11,11 @@ order it meets them.
   no language
 - the group currently open, which it receives rather than looks up — the node
   driving the loop *is* the enclosing context
+
+- the **queue of announced bodies** waiting to open, oldest first — a head and a tail, so a
+  demotion restores both — and its **memory of failed bodies**, each a form and delimiter
+  with the position its scan started from. Both steer the parse and are read by nothing once
+  it ends (R422)
 
 The source and the position belong to `ParserState`, which it is handed.
 
@@ -47,7 +52,36 @@ The source and the position belong to `ParserState`, which it is handed.
 - compiles each group's `OpenRegex`, `BeforeOpen`, `AfterOpen` and `BeforeClose` once, at
   construction;
   markers stay byte comparisons
-- emits `Opener`, `Closer`, `Separator` and `Text`, appending each to the
+- **reads heredocs** (`sdom/heredoc.go`), in code mode at any depth and before any group's
+  opener:
+  - **announces**: a form's `OpenRegex` matching here, under its `BeforeOpen` and the
+    word-boundary rule, the forms in table order, emits an `Announcement` and queues it
+  - **opens the oldest body** at a newline while bodies wait: emits an `Opener` holding the
+    newline, then scans raw for a closing line — a whole match of the form's `CloseRegex` at
+    the head of a body line, the first included, ending its line or the input, its named
+    groups agreeing with the announcement's — and emits it as the `Closer`
+  - **opens it with an empty opener** right after a closer whose text ends in a newline,
+    emitted while bodies wait — a comment on the announcement line
+  - **gives a failed body back**: a body reaching end of input rewinds as a demoted group
+    does, its announcement is retexted where it stands, and the demotion is recorded as the
+    announcement's; the form and delimiter are remembered with the scan's start, so a later
+    body that could only fail the same way fails without scanning
+  - **keeps what follows the announcement true when it gives a body back**: the retext
+    joins up to three nodes into one, so a group opened after the announcement and still
+    open — each frame carries its opener's node count — has that count lowered, a
+    demotion anchored to the run after it is anchored to the joined run, and the
+    announcement's own record is inserted in document order. All are found by byte
+    position, which no retext moves. The body is marked given back, so a demotion that
+    puts it back in the queue does not open it again, and the demotion keeps the
+    records of announcements before its opener, which nothing re-reads
+  - **queues and opens nothing** inside a parse-restricted group, and leaves an announcement
+    whose line has no newline an announcement
+- **saves and restores the queue around a demotion**: `open` takes its head and tail beside
+  `len(demoted)` and puts both back when the group demotes, so a re-read queues its
+  announcements afresh and a body the group opened is waiting again
+- reports from `NodeType` an announcement as a marker with no kind, and a body's opener with
+  its form's `Kind`
+- emits `Opener`, `Closer`, `Separator`, `Announcement` and `Text`, appending each to the
   document's flat array
 
 ## Constraints
@@ -82,8 +116,13 @@ The source and the position belong to `ParserState`, which it is handed.
   rather than a flag, and what leaves a parser registered only in the outermost loop
   with no position offered inside a group at all
 
+- **Heredocs are its own, not an indent parser's.** Under an `IndentParser` a newline at
+  bracket depth 0 is read by the indent parser first, so a body does not open there —
+  stated, not guarded; no shipped language has both
+
 ## Collaborators
-- ParserState: the walk it is handed; the source, the position and `Emit`
+- ParserState: the walk it is handed; the source, the position, `Emit`, `Rewind` and
+  `Retext`
 - BracketLang / BracketGroup: the table it parses by
 - BracketContext: the index it hands to a caller, and which it does not write to
 - Doc: receives the nodes, in order

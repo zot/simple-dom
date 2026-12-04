@@ -24,6 +24,7 @@ func (st *ParserState) Advance(n int)        // consume n bytes as text, extendi
 func (st *ParserState) At(pos, length int) Loc  // a location in this pass
 func (st *ParserState) Emit(n Node)          // append n, advance past it, end the live run
 func (st *ParserState) Rewind(count, pos int) // drop the nodes past count, move back to pos, and make the last node live again
+func (st *ParserState) Retext(n Node) *Text  // turn emitted marker n into text, joined with the text on either side; the joined run
 func (st *ParserState) NodeCount() int       // how many nodes have been emitted
 func (st *ParserState) Last() Node           // the most recent node, nil before any
 ```
@@ -50,8 +51,13 @@ run. The one parser that backs up — the bracket parser demoting an opener neve
 does so through **`Rewind`**, which truncates the array to a node count, moves the position
 back, and points the live run at the last remaining node when that node is a `Text`, so the
 bytes re-read from there extend it as declined bytes do; a rewind to a marker leaves no
-live run, and the next declined byte starts one. The rule holds because the only way back
-is the verb that keeps the run true.
+live run, and the next declined byte starts one. A heredoc body demoted that way also
+gives back its announcement, a marker emitted earlier with nodes after it, and **`Retext`**
+turns it into text where it stands, joining it with the text runs on either side into one,
+so a text run is still everything between two markers; when the joined run is last, it is
+the live one. It returns the joined run, which is the run before the marker extended when
+there is one, so a record anchored to that run stays good. The rule holds because the only ways back are the two verbs that keep the run
+true.
 
 **`Emit`, `NodeCount` and `Last` rather than an exported node slice.** A parser needs
 to append, to know how many nodes exist, and to see the one before it; it never needs
@@ -97,10 +103,14 @@ a derived index binds it to that document. Nothing earlier can — the nodes are
 emitted before the document exists — so the parser is told rather than the caller
 having to know a context needs attaching.
 
-**A parser records nothing while it parses**, and that is a rule rather than a
-habit. Whatever it could record is already implied by the array it is building, so
-recording it would be a second copy of the same fact — and a second copy is a thing
-that can disagree. The context derives what it owes on demand, once.
+**A parser records no fact the array implies**, and that is a rule rather than a
+habit. Whatever the context answers from is already implied by the array the parser is
+building, so recording it would be a second copy of the same fact — and a second copy is
+a thing that can disagree. The context derives what it owes on demand, once. State that
+only steers the parse is not a record: the bracket parser's recursion stack, its queue of
+announced heredoc bodies, and its memory of bodies that failed to close are read by
+nothing once the parse ends, and the context keeps its own queue, derived from the
+array.
 
 **`ParserState` holds one parser, which may delegate.** Composition is the parser's
 own business, not the walk's: an indent parser holds a bracket parser and hands off

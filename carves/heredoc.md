@@ -73,9 +73,51 @@ added, parsed with `schema.Shell` and round-tripped:
   newline ends the command line also depends on the mode (code, string, comment), which only
   the bracket parser knows.
 
+**Spiked against the code, 2026-12-04.** Item 1's shape, built in a throwaway worktree at
+`b2a1118`: an `Announcement` marker, a `Heredocs` table beside `Brackets`, a queue on
+`BracketParser`, the body opened by `parseCode` and `Parse` before any opener, and `rebuild`
+pairing bodies. The same two forms as the measurement above, with each body's closer matched
+only at the head of a body line and ending it.
+
+- Eleven sources, the two examples above among them, each round-tripped exactly, tiled, and
+  every node faithful. In the `while` example the body is enclosed by the `while` and `done`
+  pairs; in `cat <<a | (cat <<b)` the `(` closes before the line ends and the bodies follow
+  in announcement order; a newline inside a string on the announcement line opens nothing;
+  `<<<"x"` opens nothing; a `# CRC:` line inside a body is body text and one after it a
+  comment.
+- The four-function script, through `schema.Shell`: today's `LangShell` finds `one` and
+  `four` and no comment; with heredocs it finds all four names and the `# CRC:` comment.
+- Every `.sh` file under `~/work` (593 files, 2.3 MB): 300 bodies, every file round-trips,
+  1.4 times today's parse time in total and 3.3 times at worst for one file.
+- **`rebuild` keeps a queue of its own.** A body's opener is `\n`, or nothing (below), and
+  neither names a group nor holds a delimiter to agree with, so `groupOf` and `closes` cannot
+  pair it. `rebuild` replays the queue from the array: an announcement joins it, a `\n` or
+  empty opener met while it is not empty is the oldest one's body, and inside a body only a
+  closer agreeing with that announcement is a marker. Every link is still derived from the
+  array, so R87 holds — and its independent derivation in `sdom/context_test.go` needs the
+  queue too. Without it, it fails on this repository's corpus under the heredoc table: Go
+  shifts and this carve's own examples announce. Taught the queue, it agrees, and it rang
+  when `rebuild` was made to take the newest announcement instead of the oldest.
+- **Demotion turns the announcement into text where it stands.** An announcement encloses
+  nothing, so the code after it parses the same either way; only the failed body rewinds.
+  Rewinding to the announcement instead cannot work: in `if [ $((1<<2)) ]; then` the
+  announcement sits inside `((`, whose parse has returned before the body opens inside
+  `if`, and re-reading from it in another frame takes `then` as text. Joining the marker
+  with the text either side, so R76 holds, is a new `ParserState` verb beside `Rewind`.
+- **A failed scan is remembered.** Each one costs a scan to end of input, so a file of
+  `$((y<<2))` lines is quadratic: 4,000 lines took 3.35 s against 32 ms. But a failed scan
+  proves no closing line for that form and delimiter from its start to end of input, so a
+  later body of the same form and delimiter, starting further on, fails without scanning:
+  the same file took 63 ms. The record is a fact about the source, not the parse, so no
+  rewind touches it. Real scripts rarely meet it: 4 arithmetic shifts in the 593 files.
+- **A comment on the announcement line** closes on the newline that would open the body. A
+  closer ending in a newline, with a body pending, opens it with an empty opener, which
+  round-trips, tiles and is faithful. No script of the 593 has this shape, so it rests on
+  the spike's own case.
+
 ## Status
 
-- [ ] **Item 1 — heredocs in the bracket parser.** **OPEN (not queued.)**
+- [x] ~~**Item 1 — heredocs in the bracket parser.**~~ **LANDED (2026-12-04 — `#49`.)**
 - [ ] **Item 2 — `LangShell` reads heredocs.** **OPEN (not queued.)**
 
 ## Decisions
@@ -86,6 +128,38 @@ pervasive.
 
 **DECIDED (Bill, 2026-12-03): the parse is the shell's bytes, not its semantics.** bash and
 zsh run `cat <<a | cat <<b` differently and parse it to the same simple DOM.
+
+**DECIDED (Bill, 2026-12-04): a heredoc form is a type of its own.** `BracketLang` gains a
+list of heredoc forms beside `Brackets`, rather than fields on `BracketGroup`: none of a
+form's fields (announcement, body closer, tab stripping, trigger) mean anything to the other
+groups, nor theirs to it. It also leaves `BracketGroup` unchanged, so mini-spec's `GroupDef`,
+which mirrors it, keeps compiling.
+
+**DECIDED (Bill, 2026-12-04): an announcement is a new marker type** beside `Opener`,
+`Closer` and `Separator`. It is not an opener, and the stack walk must not push it.
+
+**DECIDED (Bill, 2026-12-04): the queue narrows the rule's wording, rather than being an
+exception to it.** "A parser records nothing while it parses"
+([specs/parser-protocol.md](../specs/parser-protocol.md)) is about what the context answers
+from. The queue is transient parse state, like the recursion stack: nothing reads it once the
+parse ends, and `rebuild` derives its own from the array. It can disagree with the array only
+inside a demotion, so `open` saves the queue's head and tail beside `len(demoted)` and
+restores both when the group demotes — the head too, because the demoted span may have taken
+a body off the front.
+
+**DECIDED (Bill, 2026-12-04): a comment on the announcement line opens the body with an empty
+opener.** In `cat <<EOF # note` the comment's closer is the newline that would open the body.
+A closer ending in a newline, with a body pending, opens the oldest one with an empty opener,
+which `rebuild` reads as one more opener met while the queue is not empty. The shell comment
+keeps its newline, and `CommentStyle` (R207) is untouched.
+
+**DECIDED (Bill, 2026-12-04): a failed body rewinds, and its announcement becomes text where
+it stands.** The body rewinds as any demotion does; the announcement is joined with the text
+on either side, so R76 holds, through a new `ParserState` verb beside `Rewind`. A failed scan
+is remembered by form and delimiter, so a later body that could only fail the same way fails
+without scanning, which keeps a file of arithmetic shifts linear. Rewinding to the
+announcement is ruled out, since it re-reads in another frame, and a tighter `BeforeOpen` is
+not needed.
 
 <a id="1"></a>
 
@@ -104,45 +178,24 @@ splits a heredoc into two units that each nest, plus one link that does not:
   Unlike a separator link it is not containment, and the spec says so: a consumer must not
   read an announcement as enclosing anything.
 
-Every span stays nested, so `rebuild`'s stack walk holds; the queue-ordered pairing lives in
-the one link that does not nest. **The queue belongs to the parse, not to a group:** in
-`cat <<a | (cat <<b)` the `(` closes before the line ends and `b`'s body still follows `a`'s.
+Every span stays nested, so `rebuild` still pairs with one stack walk, but the walk also
+replays the queue: a body's opener names neither its form nor its delimiter, so the body is
+the oldest queued announcement's, and its closer agrees with that announcement. R87's
+independent derivation replays it the same way. **The queue belongs to the parse, not to a
+group:** in `cat <<a | (cat <<b)` the `(` closes before the line ends and `b`'s body still
+follows `a`'s.
 
 With an empty body the newline is the opener, so the closer can no longer start with `\n`.
-It becomes `\t*(?P<d>\w+)(?m:$)` with `BeforeClose: \n`.
+It is matched only at the head of a body line, the one right after the opener included, and
+must end that line or the input: `\t*(?P<d>\w+)` for `<<-`.
 
 Perl, Ruby (`<<~EOS`) and PHP (`<<<EOT`) have the same construct, and Ruby's
 `foo(<<A, <<B)` is the crossing case. Only `LangShell` needs it now, so this item builds the
 capability and no other language's table.
 
-@undecided: the name and home of the table entry — its own type, such as
-`BracketLang.Heredocs []HeredocGroup`, or fields on `BracketGroup`. Proposed: its own type,
-since none of its fields (announcement, body closer, tab stripping, trigger) mean anything
-to the other groups, nor theirs to it. Settled by Bill's call.
-
-@undecided: the node kind of an announcement — a new marker type beside `Opener`, `Closer`
-and `Separator`, or one of those. Proposed: a new type, because an announcement is not an
-opener and the stack walk must not push it. Settled by Bill's call.
-
-@undecided: the queue and "a parser records nothing while it parses"
-([specs/parser-protocol.md](../specs/parser-protocol.md)). The queue is new parse state, transient like the recursion
-stack, but it can disagree with the array: a demotion that rewinds past an announcement
-leaves it in the queue. Proposed: a stated exception, with each entry stamped with the node
-count when it was queued and `Rewind` truncating the queue with the array. Settled by Bill's
-call on exception versus narrowing the rule.
-
-@undecided: the comment on the announcement line. In `cat <<EOF # note` the shell comment's
-closer is the `\n` that should open the body, and one node cannot be both a closer and an
-opener. Options: a closer that matches the trigger also opens the body (which then has a
-zero-length opener, or none), or the shell comment stops before its newline (touching
-`CommentStyle`, R207). Settled by Bill's call, after measuring which reads more simply in
-`rebuild`.
-
-@undecided: demoting through a deferral. In `$((1<<2))` the body never closes, so the
-announcement must become text too, which means rewinding past the rest of its line rather
-than to the byte after the body's opener. Each failed demotion costs a scan to the end of the
-file. Options: the new rewind, or a tighter `BeforeOpen` that keeps arithmetic out (and loses
-`cat<<EOF` written without a space). Settled by measuring both against a shell corpus.
+Every open question is decided above: the table entry's home, the announcement's node kind,
+the queue under the parser protocol, the comment on the announcement line, and demotion
+through a deferral.
 
 <a id="2"></a>
 
@@ -154,6 +207,8 @@ here-string `<<<` is not a heredoc. Bodies are raw, quoted or not: sdom does not
 in an unquoted body, because no tool here operates on it.
 
 Tests: the four-function script and both examples above, with every declaration found and
-every pair correct; `$((1<<2))` and `<<<"x"` opening nothing; a `# CRC:` line inside a body
-not read as a comment, and one after a body with an apostrophe read as one. Then a real shell
-corpus, round-tripped and compared against today's declaration count.
+every pair correct; `$((1<<2))` and `<<<"x"` opening nothing; `if [ $((1<<2)) ]; then`
+keeping `then` a separator and `fi` paired; a comment on the announcement line; a `# CRC:`
+line inside a body not read as a comment, and one after a body with an apostrophe read as
+one; a file of thousands of shift lines parsing in linear time. Then a real shell corpus,
+round-tripped and compared against today's declaration count.

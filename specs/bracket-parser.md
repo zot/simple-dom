@@ -13,6 +13,7 @@ Neither is a comment. That is why interpolation, word brackets, shell
 // BracketLang is the bracket table for one language.
 type BracketLang struct {
     Brackets []BracketGroup
+    Heredocs []Heredoc // bodies announced on a line and following it; nil for none
 }
 
 // BracketGroup is one set of matching markers — code, string, or comment.
@@ -40,6 +41,16 @@ type BracketGroup struct {
 
     Kind  string // an uninterpreted label for a layer above; never read here
     Owner string // the parser that emits this group's nodes; "" for this one
+}
+```
+
+```go
+// Heredoc is one heredoc form: an announcement, and the line that closes its body.
+type Heredoc struct {
+    OpenRegex  string // the announcement, anchored where the parse stands: `<<[ \t]*(?P<d>\w+)`
+    CloseRegex string // the closing line, from its head; its named groups agree with the announcement's
+    BeforeOpen string // a pattern the rune before an announcement must satisfy; "" for none
+    Kind       string // an uninterpreted label for a layer above, as a group's is
 }
 ```
 
@@ -171,8 +182,9 @@ constructed. A pattern that does not compile, an `OpenRegex` beside a non-empty 
 `CloseIsOpen` beside a non-empty `Close`, a `CloseRegex` beside a non-empty `Close` or
 `CloseIsOpen`, a `CloseRegex` naming a different set of groups from the opener's,
 `BlankLineBound` or `LineBound` without `DemoteUnclosed`, `LineHeadUnbound` without
-`BlankLineBound`, or `BeforeOpenSkipsSpace` without `BeforeOpen` is a construction error: `NewBracketParser` panics
-naming the group, and every shipped table is checked by a test so the panic is never seen by
+`BlankLineBound`, `BeforeOpenSkipsSpace` without `BeforeOpen`, or a heredoc form with an empty
+`OpenRegex` or `CloseRegex`, or a `CloseRegex` naming a different set of groups from its
+`OpenRegex`'s, is a construction error: `NewBracketParser` panics naming the group or form, and every shipped table is checked by a test so the panic is never seen by
 a consumer.
 
 **A table that is caller input is checked before it is used.** A table read from a user's
@@ -245,6 +257,53 @@ indentation on. A language that needs indent scope is described by a type that
 **embeds** `BracketLang` and adds what it needs, and **the type is the flag**. A
 brace language then carries no indent parameters at all, rather than meaningless
 zeroed ones.
+
+### Heredocs: a body that follows its line
+
+A heredoc is announced in one place and its body follows somewhere else. `cat <<EOF | while
+read l; do` announces a body that starts on the next line, inside the `while` the rest of
+the line opened, and ends at a line reading `EOF`; `cat <<a | cat <<b` announces two, whose
+bodies follow in that order. Brackets pair by stack and bodies pair by queue, so a heredoc
+is not a group: it is two things that each nest, and a link between them that does not.
+
+- **The announcement** is a marker, `Announcement`, holding the bytes a form's `OpenRegex`
+  matched. It encloses nothing. It is recognized in code mode at any depth, before any
+  group's opener, the forms tried in table order, honouring the form's `BeforeOpen` and the
+  word-boundary rule as a pattern opener does. It joins a queue of bodies waiting to open.
+- **The body** is a raw group. With bodies waiting, a newline met in code mode at any depth
+  opens the oldest one: its opener is that newline. The body is parse-restricted with
+  nothing allowed inside, and ends at its closer: a whole match of the form's `CloseRegex`
+  at the head of a body line — the line right after the opener included, so a body can be
+  empty — that ends its line or the input, and whose named groups agree with the
+  announcement's (as R358 ties a group's ends). With bodies still waiting, the newline
+  ending the closer's line opens the next.
+- **A closer that ends in the newline opens the body itself.** In `cat <<EOF # note` the
+  comment's closer is the newline that would open the body, and one node cannot be both. A
+  closer whose text ends in a newline, emitted while bodies wait, is followed at once by the
+  oldest one's body with an **empty** opener. The comment keeps its newline.
+- **The queue belongs to the parse, not to a group.** In `cat <<a | (cat <<b)` the `(`
+  closes before the line ends, and `b`'s body still follows `a`'s. Nothing opens or queues
+  inside a parse-restricted group: a newline inside a string on the announcement line opens
+  nothing, and neither does one inside a body.
+- **A body whose closer never comes was never a body.** At end of input without its closer,
+  the body is demoted as a `DemoteUnclosed` group is — the parse rewinds to its opener and
+  re-reads what it enclosed — and its announcement becomes text where it stands, joined
+  with the text on either side. Nothing after the announcement is re-read: it encloses
+  nothing, so the code after it parsed the same either way. `$((1<<2))` announces a body
+  named `2`, and gives it back. The demotion is reported in `Demoted()` as the
+  announcement's: its bytes, the run they joined, and their offset in it.
+- **A failed body costs one scan, once.** A body that never closed proves that no line from
+  its opener to end of input closes that form with that delimiter, so a later body of the
+  same form whose announcement agrees, opening further on, fails without scanning. A file
+  of arithmetic shifts parses in linear time.
+- **An announcement whose body never opens stays an announcement.** Its line is the last and
+  has no newline, so no body follows it, and the context links it to none.
+- **`NodeType` reports an announcement as a marker with no kind**, as it does a closer, and
+  a body's opener with its form's `Kind`.
+
+The forms are this parser's alone, and an `IndentParser` does not see them: it reads a
+newline at bracket depth 0 before this parser is offered it, so a body would not open
+there. No language the package ships has both.
 
 ## The languages the package ships
 
@@ -392,6 +451,7 @@ and the closer are **siblings in the array**.
 The kinds the parser adds to `sdom`:
 
 - **`Opener`**, **`Closer`**, **`Separator`** — marker nodes.
+- **`Announcement`** — a heredoc's announcement, a marker that encloses nothing.
 - Everything else is `Text`.
 
 Three kinds rather than one with a role, because a symmetric group's `"` is
@@ -442,7 +502,14 @@ carry the pairing links:
 - an opener knows its **closer**, its **separators**, and its **enclosing opener**
 - a closer knows its **opener**
 - a separator knows its **opener**
+- an announcement knows its **body**, the opener of the body it announced, and a body's
+  opener knows its **announcement**
 - any other node knows its **enclosing opener**
+
+**An announcement encloses nothing**, and the link to its body is not containment: a
+consumer must not read the bytes between an announcement and its body as belonging to
+either. `Body(a *Announcement) *Opener` and `Announcement(body *Opener) *Announcement`
+answer the link, nil when there is none.
 
 **The separator direction completes an asymmetry, and it is a contract matter.** A
 separator could always be traced back to its opener, because it is enclosed by one;
@@ -513,8 +580,8 @@ document, reads or mutates it, and discards it within one operation, so there is
 lifetime in which aliasing becomes a hazard, and a copy per call would buy nothing.
 
 **The index is checkable rather than merely believed.** Every link is derivable
-from the flat array alone, so a consumer walking it with its own stack reaches the
-same answers — the index is a convenience over structure the array already carries,
+from the flat array alone, so a consumer walking it with its own stack, and the queue
+heredocs add (below), reaches the same answers — the index is a convenience over structure the array already carries,
 never a fact only the index holds. That is also why the parse records nothing: one
 derivation, on demand, and nothing to fall out of step with.
 
@@ -527,4 +594,11 @@ group on top is in code mode, a closer that does neither but pairs with an opene
 pops every opener above that one, unclosed, and pairs with it, the nearest if several would,
 never searching below a parse-restricted group.
 A closer that does none of these is stray and ends nothing.
+
+**A body is derivable from the array the same way, with a queue.** A body's opener is a
+newline or empty, and names neither its form nor its delimiter, so the derivation keeps the
+queue the parse kept: an announcement joins it, an opener met while it is not empty is the
+oldest announcement's body, and inside a body only a closer agreeing with that announcement,
+under the form its text matches, is a marker. A consumer walking the array reaches the same
+links by keeping the same queue.
 

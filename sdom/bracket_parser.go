@@ -6,7 +6,7 @@ import (
 	"unicode"
 )
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md, seq-collaborate.md | R57, R72, R73, R74, R75, R76, R77, R78, R165, R166
+// CRC: crc-BracketParser.md | Seq: seq-parse.md, seq-collaborate.md | R57, R72, R73, R74, R75, R76, R77, R165, R166, R416, R422
 //
 // BracketParser is the table-driven parser, as a Parser.
 //
@@ -18,10 +18,11 @@ import (
 // from the data afterwards, which is what makes the emitted array flat without
 // anything having to flatten it.
 //
-// R87: it records NO links while it parses. Every bracket link is derivable from the
-// finished array, so the context derives them once, on demand, and the parse stays a
-// parse. Recording them here would be a second copy of a fact the array already
-// carries — and a second copy is a thing that can disagree.
+// R418, R422: it records NO links while it parses. Every bracket link is derivable from
+// the finished array, so the context derives them once, on demand, and the parse stays
+// a parse. Recording them here would be a second copy of a fact the array already
+// carries — and a second copy is a thing that can disagree. The stack, the heredoc
+// queue and the failed-body memory only steer the parse, and nothing reads them after.
 type BracketParser struct {
 	lang *BracketLang
 	pats *patterns
@@ -30,13 +31,26 @@ type BracketParser struct {
 	// R356: the groups open around the parse, innermost last, pushed and popped by
 	// open. Scratch rather than a record — empty whenever a parse is not inside one.
 	stack []frame
+
+	// R408, R422: the announced bodies, oldest first; queue[qhead:] are waiting. A
+	// head and not a shrinking slice, so a demotion can put back a body it opened.
+	queue []waiting
+	qhead int
+
+	// R412: each failed body's form and delimiter, with the position its scan started.
+	failed map[string]int
 }
 
-// frame is one open group and the text that opened it, which a CloseIsOpen closer
-// must equal.
+// frame is one open group, the text that opened it, which a CloseIsOpen closer must
+// equal, and where its opener stands: the node count and the byte, which a demotion
+// rewinds to. The count lives here rather than in open's locals because a heredoc body
+// that gives itself back retexts an announcement standing before this opener, and that
+// shifts the opener down the array (giveBack).
 type frame struct {
 	g      *BracketGroup
 	opened string
+	count  int
+	pos    int
 }
 
 // CRC: crc-BracketParser.md | R296
@@ -63,19 +77,31 @@ func (bp *BracketParser) Context() *BracketContext { return bp.ctx }
 // registered only in the outermost loop with no position offered inside a group.
 func (bp *BracketParser) Parse(st *ParserState) {
 	bp.bind(st)
+	if bp.heredoc(st) {
+		return
+	}
 	if g, m := bp.matchOpen(st, nil); g != nil {
 		bp.open(st, g, m)
+		bp.bodyAfterCloser(st)
 		return
 	}
 	if m := bp.matchAnyClose(st); m != "" {
 		st.Emit(NewCloser(m, st.At(st.Pos(), len(m))))
+		bp.bodyAfterCloser(st)
 	}
 }
 
-// CRC: crc-BracketParser.md | R160
-// NodeType reports the kind of the node Parse would emit here, without emitting it.
+// CRC: crc-BracketParser.md | R160, R414
+// NodeType reports the kind of the node Parse would emit here, without emitting it: a
+// body's opener carries its form's Kind, and an announcement, like a closer, none.
 func (bp *BracketParser) NodeType(st *ParserState) (string, bool) {
 	bp.bind(st)
+	if bp.waits() && st.Src()[st.Pos()] == '\n' {
+		return bp.lang.Heredocs[bp.queue[bp.qhead].form].Kind, true
+	}
+	if _, m := bp.matchAnnouncement(st.Src(), st.Pos()); m != "" {
+		return "", true
+	}
 	if g, _ := bp.matchOpen(st, nil); g != nil {
 		return g.Kind, true
 	}
@@ -191,8 +217,13 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 				continue
 			}
 		}
+		// R407, R408: heredocs come before any group's opener, at any depth.
+		if bp.heredoc(st) {
+			continue
+		}
 		if g, m := bp.matchOpen(st, enclosing); g != nil {
 			bp.open(st, g, m)
+			bp.bodyAfterCloser(st)
 			continue
 		}
 		if enclosing != nil {
@@ -213,6 +244,7 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 		// derailing the parse.
 		if m := bp.matchAnyClose(st); m != "" {
 			st.Emit(NewCloser(m, st.At(st.Pos(), len(m))))
+			bp.bodyAfterCloser(st)
 			continue
 		}
 		// Nothing matched here, so this byte is text. Advancing unconditionally is
@@ -260,7 +292,7 @@ func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opene
 	return false
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2 | R81, R346, R349
+// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2, seq-parse.md#4.7 | R81, R346, R349, R407
 //
 // open emits an opener for g and parses its body. When the body ends without the
 // group ending and the group demotes, the opener was text: the state rewinds to
@@ -268,22 +300,35 @@ func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opene
 // — after dropping any recorded inside the group, which the outer re-parse records
 // again — and the enclosing loop re-reads everything the group had enclosed in its
 // own mode. The indent parser and the markdown wrapper were never offered a position
-// inside the group, so nothing above this parser has state to rewind.
+// inside the group, so nothing above this parser has state to rewind. The heredoc queue
+// is put back as it was — its tail, so an announcement the re-read meets queues afresh,
+// and its head, so a body the group opened is waiting again.
 func (bp *BracketParser) open(st *ParserState, g *BracketGroup, marker string) {
-	count, pos, recorded := st.NodeCount(), st.Pos(), len(bp.ctx.demoted)
+	pos, recorded := st.Pos(), len(bp.ctx.demoted)
+	head, tail := bp.qhead, len(bp.queue)
 	bound := bounded(st.Src(), pos, g)
+	bp.stack = append(bp.stack, frame{g, marker, st.NodeCount(), pos})
 	st.Emit(NewOpener(marker, st.At(pos, len(marker))))
-	bp.stack = append(bp.stack, frame{g, marker})
 	ended := bp.parseBody(st, g, marker, bound)
+	count := bp.stack[len(bp.stack)-1].count
 	bp.stack = bp.stack[:len(bp.stack)-1]
 	if ended || !g.DemoteUnclosed {
 		return
 	}
 	st.Rewind(count, pos)
+	bp.queue, bp.qhead = bp.queue[:tail], head
 	st.Advance(len(marker))
 	run := st.Last().(*Text)
+	// A demotion recorded inside the group is recorded again by the re-read — except an
+	// announcement before the opener, given back from inside it, which nothing re-reads.
+	kept := bp.ctx.demoted[:recorded]
+	for _, d := range bp.ctx.demoted[recorded:] {
+		if d.Run.loc.Offset()+d.Offset < pos {
+			kept = append(kept, d)
+		}
+	}
 	demotion := DemotedOpener{Marker: marker, Run: run, Offset: pos - run.Location().Offset()}
-	bp.ctx.demoted = append(bp.ctx.demoted[:recorded], demotion)
+	bp.ctx.demoted = append(kept, demotion)
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R82, R83, R291

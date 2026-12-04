@@ -1,8 +1,8 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401
+**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420
 
-Three diagrams: a code-mode group, a scan-restricted one, and the rules that keep
-the scan from stalling or losing bytes.
+Four diagrams: a code-mode group, a scan-restricted one, the rules that keep the scan
+from stalling or losing bytes, and a heredoc, whose body follows its line.
 
 ## 1. A code-mode group
 
@@ -72,3 +72,34 @@ the scan from stalling or losing bytes.
                mode: markers the group had enclosed are recognized, and a later opener of
                the same group opens afresh
    3.5. The array tiles the source: every byte belongs to exactly one node
+
+## 4. A heredoc
+
+4. The parser meets `cat <<a | (cat <<b) # note`, in code mode at any depth
+   4.1. Before any group's opener, the heredoc forms are tried in table order: `<<a`
+        matches a form's `OpenRegex` under its `BeforeOpen`, and is emitted as an
+        `Announcement` that encloses nothing and joins the queue
+   4.2. `(` opens and closes as in diagram 1; `<<b` inside it joins the same queue,
+        which belongs to the parse, not to the `(`
+   4.3. The comment's closer is the newline ending the line, emitted while bodies wait
+        4.3.1. With no comment, the newline is met in code mode and is the body's opener
+        4.3.2. After a closer that ends in a newline, the body opens at once with an
+               empty opener
+   4.4. The oldest announcement, `<<a`, leaves the queue; its body is raw
+        4.4.1. At the head of each body line, the first included, a whole match of the
+               form's `CloseRegex` that ends its line or the input and agrees with the
+               announcement's named groups is the `Closer`
+        4.4.2. Every other byte is the body's text
+   4.5. The newline ending the closer's line opens the next body, `<<b`'s, the same way
+   4.6. A body reaching end of input without its closer gives itself back
+        4.6.1. Its form and delimiter are remembered with the scan's start; a later body
+               of the same form whose announcement agrees, opening further on, fails here
+               without scanning
+        4.6.2. `ParserState.Rewind` drops the body's opener and text, back to the newline
+        4.6.3. `ParserState.Retext` turns the announcement into text where it stands,
+               joined with the runs on either side; nothing after it is re-read
+        4.6.4. The demotion is recorded as the announcement's, and the newline is offered
+               again: it opens the next waiting body, or is text
+   4.7. A group demoted around an announcement restores the queue's head and tail with
+        its rewind, so the re-read queues the announcement afresh
+   4.8. An announcement on a last line with no newline opens no body and stays one

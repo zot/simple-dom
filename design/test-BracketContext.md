@@ -19,17 +19,11 @@ level report none
 **Alarm:** 1
 **Fire alarm:** In `BracketContext.rebuild`, push the opener onto the stack *before* calling `enclose` on it rather than after — the same defect as the original, moved to where the stack now lives (retargeted 2026-09-12, Bill). Red: an opener records **itself** as its own enclosing opener instead of the one containing it. The bytes, the tiling and the pairing are untouched. ~~so this is silent everywhere else~~ — **corrected 2026-09-01: it is now the loudest alarm in the suite**, because the rest of this sentence came true: it *would quietly corrupt any layer walking enclosure to find scope*, and Item 4 built one.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — re-pulled after R355 added a branch to `rebuild`; rang: this test (`node 1 ("{"): enclosed by node 1 ("{"), want none`), both cross-checks, and the Lua declaration tests (`want "function[foo] "`). Previously 2026-09-12 — retargeted to `rebuild` and pulled by delegate; rang: this test (`node 1 ("{"): enclosed by node 1`), the independent-derivation and rescan cross-checks, and two Lua declaration tests reading top level as `Enclosing == nil`. Previously 2026-09-05 — **not re-pulled, and the prescription no longer applies:** `open` keeps no stack — the enclosing link is derived by `rebuild` from the finished array — so there is nothing to push before emitting. The site changed only in signature this day (the opener's text now rides to `parseBody`). The alarm needs a new injection against `rebuild`'s enclosing derivation, or retiring; Bill decides. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang **far louder than at any previous pull** — not because the property moved, but because the coverage grew into the hazard this alarm had already named. **13 failures across both packages:** this test, the corpus cross-check, and **eleven declaration tests** in `sdom/schema`, ending with `TestADeclarationPassIsAdditive` reporting **0 declarations over 24 files** against an independent count of 251. The mechanism is exactly the one the prose predicted: the declaration pass reads *top level* as `Enclosing(n) == nil`, so an index where every opener encloses itself leaves **nothing** top-level and the whole layer sees an empty document. On 2026-08-30 that consumer did not exist. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on the same two tests — this one and the cross-check. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang, and wider than designed. This test failed and so
-did the cross-check, **in the opposite column** from the alarm above: pairs equal
-at 316, enclosings 974 vs 962. The blast radius is larger than predicted, because
-~~`take` flushes pending text *before* emitting~~ (2026-09-03: the text run is already in the array when the opener is emitted): pushing first means the text
-**preceding** an opener is attributed to it as well. The failure output also
-showed this test's message was lossy — it printed nil-ness rather than which
-node, so a real failure could read `got true, want true`. Message rewritten
-afterwards to name the node; the assertion is unchanged, so this record stands.
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Pushing the opener in `rebuild` before enclosing it failed `TestEveryNodeKnowsItsEnclosingOpener`: `node 1 ("{"): enclosed by node 1 ("{"), want none`, and node 3 likewise. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R355 added a branch to `rebuild`; rang: this test (`node 1 ("{"): enclosed by node 1 ("{"), want none`), both cross-checks, and the Lua declaration tests (`want "function[foo] "`). Previously 2026-09-12 — retargeted to `rebuild` and pulled by delegate; rang: this test (`node 1 ("{"): enclosed by node 1`), the independent-derivation and rescan cross-checks, and two Lua declaration tests reading top level as `Enclosing == nil`. Previously 2026-09-05 — **not re-pulled, and the prescription no longer applies:** `open` keeps no stack — the enclosing link is derived by `rebuild` from the finished array — so there is nothing to push before emitting. The site changed only in signature this day (the opener's text now rides to `parseBody`). The alarm needs a new injection against `rebuild`'s enclosing derivation, or retiring; Bill decides. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang **far louder than at any previous pull** — not because the property moved, but because the coverage grew into the hazard this alarm had already named. **13 failures across both packages:** this test, the corpus cross-check, and **eleven declaration tests** in `sdom/schema`, ending with `TestADeclarationPassIsAdditive` reporting **0 declarations over 24 files** against an independent count of 251. The mechanism is exactly the one the prose predicted: the declaration pass reads *top level* as `Enclosing(n) == nil`, so an index where every opener encloses itself leaves **nothing** top-level and the whole layer sees an empty document. On 2026-08-30 that consumer did not exist. Previously 2026-08-31 — re-pulled after the parser rename and rang again, on the same two tests — this one and the cross-check. The rename moved no property; only symbols changed name. Originally 2026-08-30 — rang, and wider than designed. This test failed and so did the cross-check, **in the opposite column** from the alarm above: pairs equal at 316, enclosings 974 vs 962. The blast radius is larger than predicted, because ~~`take` flushes pending text *before* emitting~~ (2026-09-03: the text run is already in the array when the opener is emitted): pushing first means the text **preceding** an opener is attributed to it as well. The failure output also showed this test's message was lossy — it printed nil-ness rather than which node, so a real failure could read `got true, want true`. Message rewritten afterwards to name the node; the assertion is unchanged, so this record stands.
 
 ## Test: an independent derivation agrees, over the corpus
-**Purpose:** R87 — the check that makes the index a fact rather than an assertion
+**Purpose:** R418 — the check that makes the index a fact rather than an assertion
 **Input:** every corpus file under each shipped language, and under a code table whose
 backtick-run group rejects longer closes (no shipped code table does; the corpus yields six
 rejected runs in three files under it); every link the context
@@ -52,10 +46,11 @@ is a consumer.
 **Alarm:** 9
 **Fire alarm:** drop the rejected-run branch from `rebuild`, so the ended span stays on the stack. Red: this test (the parenthesis's closer is nil; the parenthesis is unclosed and its closer unpaired), the markdown emphasis case, and the corpus agreement check under the rejecting table, since the independent walk still ends the span.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — rang: this test, `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired` (`the emphasis is unclosed; unpaired 2, unclosed 2`), and the agreement check (`../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`). Past the list the same day: dropping the `RejectLongerCloses` guard from `rejects` left everything green, because a parse never emits a longer run as a closer under a group that does not reject; the guard matters only for an array built or edited by hand.
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Dropping the rejected-run branch from `rebuild` failed `TestARejectedRunEndsItsGroupInTheIndex`: the paren closer nil, the text after the run enclosed by the span, unclosed the paren and the two-backtick span, unpaired the three-backtick run and the paren's closer. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: this test, `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired` (`the emphasis is unclosed; unpaired 2, unclosed 2`), and the agreement check (`../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`). Past the list the same day: dropping the `RejectLongerCloses` guard from `rejects` left everything green, because a parse never emits a longer run as a closer under a group that does not reject; the guard matters only for an array built or edited by hand.
 
 ## Test: the independent walk ends a rejected group too
-**Purpose:** R355, R87 — the corpus agreement check reaches the rejected-run rule, rather than two derivations sharing an omission
+**Purpose:** R355, R418 — the corpus agreement check reaches the rejected-run rule, rather than two derivations sharing an omission
 **Input:** the corpus agreement check above, under the rejecting table
 **Expected:** the two derivations agree
 **Refs:** crc-BracketContext.md, seq-pair.md
@@ -63,7 +58,8 @@ is a consumer.
 **Alarm:** 10
 **Fire alarm:** drop the rejected-run branch from the test's own walk, leaving the library's in place. Red: the agreement check alone, on a file under the rejecting table.
 **Inject:** sdom/context_test.go:independentLinks
-**Pulled:** 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check alone, `context_test.go under rejecting: the two derivations disagree on a closer`. Previously 2026-09-25 — rang: the agreement check alone, `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`.
+@alarm-hash: 7319472ef26ac400
+**Pulled:** 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the rejected-run branch from the test's own walk failed the agreement check alone: `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check alone, `context_test.go under rejecting: the two derivations disagree on a closer`. Previously 2026-09-25 — rang: the agreement check alone, `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`.
 
 ## Test: an enclosing closer ends the groups between
 **Purpose:** R356, R357 — a closer of an enclosing group closes it from inside a child, and the derivation pairs it the same way
@@ -96,7 +92,8 @@ is a consumer.
 **Alarm:** 13
 **Fire alarm:** drop the enclosing-closer branch from `rebuild`. Red: this test, the enclosing closer reported unpaired, and the corpus agreement check, since the independent walk still pairs it.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — rang: three cases (`"( { )" pairs as "(- {- | ) |"`, the nearest-wins case, and Lua's `end` unpaired), and the agreement check (`lang_test.go under rejecting: the two derivations disagree on a closer`).
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Dropping the enclosing-closer branch from `rebuild` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `"( { )" pairs as "(- {- | ) |"`, the nearest-wins case, and Lua's `end` through a parenthesis, under every shipped language. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: three cases (`"( { )" pairs as "(- {- | ) |"`, the nearest-wins case, and Lua's `end` unpaired), and the agreement check (`lang_test.go under rejecting: the two derivations disagree on a closer`).
 
 ## Test: an enclosing closer ends the groups between — the derivation stops at a restricted group
 **Purpose:** R357 — the derivation's search never passes below a parse-restricted group
@@ -118,10 +115,11 @@ is a consumer.
 **Alarm:** 15
 **Fire alarm:** drop the pop after `parseBody` in `open`, so a closed group's frame leaks. Red: the closed-group case, the angle group ended and demoted by the closed brace's closer. Found past the list: before that case existed the leak was silent, since for code brackets the array is the same either way.
 **Inject:** sdom/bracket_parser.go:BracketParser.open
-**Pulled:** 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case.
+@alarm-hash: d80b7f41bfcebbcd
+**Pulled:** 2026-12-04 — Red. Dropping the pop after `parseBody` in `open` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case.
 
 ## Test: the independent walk pairs an enclosing closer too
-**Purpose:** R357, R87 — the corpus agreement check reaches the enclosing-closer rule
+**Purpose:** R357, R418 — the corpus agreement check reaches the enclosing-closer rule
 **Input:** the corpus agreement check, under every shipped code table and the rejecting table
 **Expected:** the two derivations agree
 **Refs:** crc-BracketContext.md, seq-pair.md
@@ -129,7 +127,8 @@ is a consumer.
 **Alarm:** 16
 **Fire alarm:** drop the enclosing-closer search from the test's own walk. Red: the agreement check alone.
 **Inject:** sdom/context_test.go:independentLinks
-**Pulled:** 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check (`lang_test.go under rejecting`) and the pattern-closer case table's walk check. Previously 2026-09-25 — rang: the agreement check alone, `doc_test.go under shell: the two derivations disagree on a closer`.
+@alarm-hash: 7319472ef26ac400
+**Pulled:** 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the enclosing-closer search from the test's own walk failed the agreement check (`lang_test.go under shell: the two derivations disagree on a closer`) and the pattern-closer case table's walk check (`template, an enclosing block's closer ends the inner one`). Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check (`lang_test.go under rejecting`) and the pattern-closer case table's walk check. Previously 2026-09-25 — rang: the agreement check alone, `doc_test.go under shell: the two derivations disagree on a closer`.
 
 ## Test: a pattern closer agrees with its opener
 **Purpose:** R358, R360 — a closer of another delimiter, level or hash count is content; a disagreeing closer can still close an enclosing group
@@ -140,7 +139,8 @@ is a consumer.
 **Alarm:** 17
 **Fire alarm:** make `patterns.agree` return true once the closer matches, comparing no groups. Red: every case where a closer of another delimiter, level or name stands inside, closing early.
 **Inject:** sdom/bracket.go:patterns.agree
-**Pulled:** 2026-09-25 — rang: every case with another delimiter or level inside (`R"x( a )" b )x"` pairs as `R"x()" "-`), the never-closed raw string, and the corpus agreement check under the pattern-closing table.
+@alarm-hash: d7097da0f8c0961b
+**Pulled:** 2026-12-04 — Red. Making `patterns.agree` return whether the closer matches, comparing no groups, failed `TestAPatternCloserAgreesWithItsOpener`: `R"x( a )" b )x"` pairs as `R"x()" "-`, the never-closed raw string closes, Lua's level-1 bracket closes on `]]`, and the independent walk disagrees in each. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: every case with another delimiter or level inside (`R"x( a )" b )x"` pairs as `R"x()" "-`), the never-closed raw string, and the corpus agreement check under the pattern-closing table.
 
 ## Test: a pattern closer agrees with its opener — one byte past a disagreeing match
 **Purpose:** R358 — a disagreeing match is content one byte at a time, so an overlapping real closer is found
@@ -155,7 +155,7 @@ is a consumer.
 **Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
 
 ## Test: a pattern closer agrees with its opener — the independent walk compares groups
-**Purpose:** R360, R87 — the second derivation compares the named groups itself
+**Purpose:** R360, R418 — the second derivation compares the named groups itself
 **Input:** the case table above, run through the independent walk
 **Expected:** as above
 **Refs:** crc-BracketContext.md, seq-pair.md
@@ -177,7 +177,7 @@ is a consumer.
 **Pulled:** 2026-09-25 — rang: this test (`paired true, want false`) and, against the prediction, the template enclosing-block case: under the parent rule `rebuild` asks `closes` of the inner block with the outer one's closer, and without the comparison it pairs them.
 
 ## Test: a rescan per node agrees, on a fixture
-**Purpose:** R87 — the same guarantee by a genuinely different algorithm
+**Purpose:** R418 — the same guarantee by a genuinely different algorithm
 **Input:** for each node, a rescan from the start of the document counting depth,
 taking the innermost opener still unclosed when that node is reached
 **Expected:** it agrees with the index, and a closer reports **no** enclosing
@@ -191,16 +191,8 @@ mistake common to both.
 **Alarm:** 2
 **Fire alarm:** Remove the `bc.closes(o, n)` condition from `rebuild`, so the stack walk pairs any closer with whatever opener is on top. **This is the real defect, hit while implementing:** on `( { )` the parse emits `)` unpaired via the any-close fallback while the walk pairs it with `{`. Red: the two derivations disagree, on most corpus files under most languages. Every other test stays green, because each derivation is individually self-consistent.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — re-pulled after R355 added a branch to `rebuild`; rang: `TestIndexAgreesWithTheIndependentDerivation` (`lang.go under rejecting: the two derivations disagree on a closer`), and now also the R309 and R355 tests, whose rejected run gets paired with its span. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `TestIndexAgreesWithTheIndependentDerivation` — `protocol_test.go under shell: the two derivations disagree on a closer`. `closes` now compares one closer, or the opener's own text for a close-is-open group. Previously 2026-09-02 — re-pulled after Item 6.1 typed the pair fields and rang: `indent.go under shell: the two derivations disagree on a closer`, only that test. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang again, at `stencil_test.go under shell: the parse recorded 655 entries; the independent walk found 664`. **Only this test failed**, both packages otherwise green — the claim that each derivation stays individually self-consistent, confirmed a third time. (That message now says *the parse recorded*; the quotes further down keep the wording actually printed on their own dates.) Previously 2026-08-31 — re-pulled after the index consolidation and rang again,
-disagreeing at the first corpus file it reached: *the scan recorded 192 entries; the
-independent walk found 194*. The message reads differently from the 2026-08-30 pull
-because the comparison is now over whole `BracketInfo` entries rather than two
-separate maps. Originally 2026-08-30 — rang. **Only this test failed**, out of 56, and the
-message named the divergence exactly: `doc.go under shell: scan recorded 268
-enclosings / 77 pairs; the independent walk found 268 / 86`. Enclosings equal,
-pairs differing by nine — the stray closers the fallback leaves unpaired. Each
-derivation stays individually self-consistent, which is why nothing but the
-comparison can see it.
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Removing the `bc.closes` condition from `rebuild` failed `TestIndexAgreesWithTheIndependentDerivation`: `parser.go under heredoc: the two derivations disagree on separators`; the rescan fixture stayed green, as its record expects. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R355 added a branch to `rebuild`; rang: `TestIndexAgreesWithTheIndependentDerivation` (`lang.go under rejecting: the two derivations disagree on a closer`), and now also the R309 and R355 tests, whose rejected run gets paired with its span. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `TestIndexAgreesWithTheIndependentDerivation` — `protocol_test.go under shell: the two derivations disagree on a closer`. `closes` now compares one closer, or the opener's own text for a close-is-open group. Previously 2026-09-02 — re-pulled after Item 6.1 typed the pair fields and rang: `indent.go under shell: the two derivations disagree on a closer`, only that test. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang again, at `stencil_test.go under shell: the parse recorded 655 entries; the independent walk found 664`. **Only this test failed**, both packages otherwise green — the claim that each derivation stays individually self-consistent, confirmed a third time. (That message now says *the parse recorded*; the quotes further down keep the wording actually printed on their own dates.) Previously 2026-08-31 — re-pulled after the index consolidation and rang again, disagreeing at the first corpus file it reached: *the scan recorded 192 entries; the independent walk found 194*. The message reads differently from the 2026-08-30 pull because the comparison is now over whole `BracketInfo` entries rather than two separate maps. Originally 2026-08-30 — rang. **Only this test failed**, out of 56, and the message named the divergence exactly: `doc.go under shell: scan recorded 268 enclosings / 77 pairs; the independent walk found 268 / 86`. Enclosings equal, pairs differing by nine — the stray closers the fallback leaves unpaired. Each derivation stays individually self-consistent, which is why nothing but the comparison can see it.
 
 ## Test: an opener knows its separators, and each names it back
 **Purpose:** R152, R153 — the direction the contract was missing
@@ -218,22 +210,8 @@ independent walk. ~~Red: **not immediately** — the links are right until a str
 edit makes the stamp stale, and then the rebuilt index has none.~~ — **corrected
 2026-08-31 by pulling it:** red **immediately**, and in two places at once. See below.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — re-pulled after R355 added a branch to `rebuild`, by skipping separators in its default case; rang in the same three places: the cross-check, `separators [], want [in do]`, and `before the edit: 0 separators, want 2`. Previously 2026-09-02 — re-pulled after Item 6.1 typed the pair fields and rang: in the same three places as before — the cross-check, `separators [], want [in do]`, and `before the edit: 0 separators, want 2`. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang in **three** places rather than two: this test (`separators [], want [in do]`), the corpus cross-check, and `TestSeparatorsRefreshesLikeEveryOtherAccessor`, which did not exist when the two-place record below was written — it came out of Item 11's own inject-past-the-list probe, so that probe is still earning its keep. Previously 2026-08-31 — rang, and **more loudly than predicted, which is the
-widened cross-derivation paying off.**
-
-This test failed as designed — `separators [], want [in do]` — and so did
-`TestIndexAgreesWithTheIndependentDerivation`, immediately, at 43 entries against 42.
-The prediction of a *delayed* failure assumed separators sat outside `R87`'s
-cross-check and would only surface once a stale stamp forced a rebuild. They do not:
-the corpus comparison is over whole `BracketInfo` entries, so a separator recorded by
-the parse and not by the walk is a disagreement the corpus test sees at once, with no
-stale stamp needed.
-
-*That is the change worth keeping from this item.* Comparing the entry rather than
-two chosen maps is what put separators inside the cross-derivation **by
-construction**, and it is why this alarm could not stay quiet. A field added to
-`BracketInfo` later is covered the same way, without anyone remembering to extend
-anything.
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Skipping separators in `rebuild`'s default case failed the agreement check (`../design/test-Stencil.md under heredoc: ... disagree on separators`), `TestAnOpenerKnowsItsSeparators` (`separators [], want [in do]`) and `TestSeparatorsRefreshesLikeEveryOtherAccessor` (`before the edit: 0 separators, want 2`). Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R355 added a branch to `rebuild`, by skipping separators in its default case; rang in the same three places: the cross-check, `separators [], want [in do]`, and `before the edit: 0 separators, want 2`. Previously 2026-09-02 — re-pulled after Item 6.1 typed the pair fields and rang: in the same three places as before — the cross-check, `separators [], want [in do]`, and `before the edit: 0 separators, want 2`. Previously 2026-09-01 — re-pulled after the vocabulary pass and rang in **three** places rather than two: this test (`separators [], want [in do]`), the corpus cross-check, and `TestSeparatorsRefreshesLikeEveryOtherAccessor`, which did not exist when the two-place record below was written — it came out of Item 11's own inject-past-the-list probe, so that probe is still earning its keep. Previously 2026-08-31 — rang, and **more loudly than predicted, which is the widened cross-derivation paying off.** This test failed as designed — `separators [], want [in do]` — and so did `TestIndexAgreesWithTheIndependentDerivation`, immediately, at 43 entries against 42. The prediction of a *delayed* failure assumed separators sat outside `R87`'s cross-check and would only surface once a stale stamp forced a rebuild. They do not: the corpus comparison is over whole `BracketInfo` entries, so a separator recorded by the parse and not by the walk is a disagreement the corpus test sees at once, with no stale stamp needed. *That is the change worth keeping from this item.* Comparing the entry rather than two chosen maps is what put separators inside the cross-derivation **by construction**, and it is why this alarm could not stay quiet. A field added to `BracketInfo` later is covered the same way, without anyone remembering to extend anything.
 
 ## Test: a stale stamp rebuilds, and a fresh one does not
 **Purpose:** R86 — the context is a derived index like any other
@@ -349,3 +327,27 @@ answer for the wrong reason and the test would prove nothing.
 **Inject:** sdom/context.go:BracketContext.groupOf
 @alarm-hash: fe47d818799dbac3
 **Pulled:** 2026-12-04 — rang: with `groupOf` declining an owned group, the `@` opener and `;` closer did not pair and were left unclosed and unpaired, and the inner text ran to end of input, only this test. Pulled by hand with a file backup, restored and compared clean.
+
+## Test: an announcement and its body know each other
+**Purpose:** R417 — `Body` and `Announcement` answer the link both ways, nil where there is none, and refresh like every accessor
+**Input:** the heredoc shell table of [test-BracketParser.md](test-BracketParser.md); `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `Body` asked first; then remove `<<b` in a mutation window and ask again without forcing a rebuild
+**Expected:** `Body(<<a)` is the first body's opener and `Announcement` of it `<<a`, likewise for `b`; `Announcement` of the `(` opener is nil; after the removal `Announcement` of `b`'s body opener is nil, read through a fresh index
+**Refs:** crc-BracketContext.md, seq-pair.md#2.3a.2
+**Code:** sdom/context_test.go
+**Alarm:** 22
+**Fire alarm:** remove `bc.refresh()` from `Body`. Red: before any other accessor is asked, `Body(<<a)` is nil on a freshly attached context.
+**Inject:** sdom/context.go:BracketContext.Body
+@alarm-hash: 0d8099d9446ff693
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Removing `bc.refresh()` from `Body` failed `TestAnAnnouncementAndItsBodyKnowEachOther` at once: `bodies <nil>, <nil>` on the freshly attached context. Restored; `diff` clean.
+
+## Test: the independent derivation keeps the queue
+**Purpose:** R418 — the context's heredoc links agree with a second derivation written outside the library, over the corpus and the heredoc sources
+**Input:** the corpus agreement check of R418 with the heredoc shell table among its languages, and the sources of [test-BracketParser.md](test-BracketParser.md)'s heredoc tests added to its inputs
+**Expected:** both derivations agree on every closer, opener, enclosing opener, separator and announcement link
+**Refs:** crc-BracketContext.md, seq-pair.md#2.3a
+**Code:** sdom/context_test.go
+**Alarm:** 23
+**Fire alarm:** have `rebuild` take the newest queued announcement for a body. Red: the two derivations disagree on a body — on [carves/heredoc.md](../carves/heredoc.md)'s `<<a <<b` example.
+**Inject:** sdom/context.go:BracketContext.rebuild
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation`: `../carves/heredoc.md under heredoc: the two derivations disagree on a body`. Restored; `diff` clean.

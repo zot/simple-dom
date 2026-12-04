@@ -1,5 +1,5 @@
 # ParserState
-**Requirements:** R155, R156, R157, R158, R161, R162, R163, R164, R167, R224, R225, R350
+**Requirements:** R155, R156, R157, R158, R161, R162, R163, R164, R167, R224, R350, R420, R421
 
 One pass over one source. It owns the walk and the loop; it knows nothing about
 any language.
@@ -21,8 +21,13 @@ any language.
   only moves — a lookahead goes forward and back and changes nothing
 - ends the live run at `Emit`; the next declined byte starts a new one
 - **rewinds** on request to a node count and a position, truncating the array and making
-  the last remaining node live again when it is a `Text` — the one way back, and it keeps
-  the run true
+  the last remaining node live again when it is a `Text`
+- **retexts** an emitted marker on request: the marker becomes text where it stands,
+  joined with the text runs on either side into one, so a run is still everything
+  between two markers; the joined run is live when it is last, and is returned. The run
+  before the marker is extended in place when there is one, so a record anchored to it
+  stays good. With `Rewind`, the two
+  ways back, and both keep the run true
 - builds the document from what was emitted, and returns it alone
 
 ## Constraints
@@ -30,8 +35,8 @@ any language.
   many, and looks at the node before the position; it never needs the array, and
   handing out the live one is the aliasing shape two gaps already record
 - **A parser never emits over bytes already in the live run** — stated at `Emit`,
-  not guarded. The run is not shrunk there, and the one parser that backs up does so
-  through `Rewind`
+  not guarded. The run is not shrunk there, and a parser that backs up does so
+  through `Rewind` or `Retext`
 - **One parse, one `Origin`.** With several parsers collaborating there is still
   one pass. A per-context origin would mint two for a single document, and merging
   a location from one with a location from the other is defined to panic

@@ -1,5 +1,5 @@
 # BracketContext
-**Requirements:** R80-87, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392
+**Requirements:** R80-86, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392, R411, R417, R418
 
 The schema's parse context: a concrete type, not an interface. It carries the
 language through the parse and **outlives** it to own the pairing links.
@@ -17,6 +17,8 @@ language through the parse and **outlives** it to own the pairing links.
   - a **closer** knows its opener
   - an **opener** also knows the **separators** belonging to its group
   - a **separator** knows its opener
+  - an **announcement** knows the opener of its body, and a **body's opener** its
+    announcement — a link that is not containment
   - **any other node** knows its enclosing opener
 - the **declaration links**: a `*DeclarationType` maps to every `*DeclarationName` it
   declares — one entry for a plain declaration, several for a group; typed at both ends
@@ -29,6 +31,10 @@ language through the parse and **outlives** it to own the pairing links.
 - reports whether its links are fresh, and rebuilds them when its stamp is stale
 - **holds** the declaration links; it does not derive them — and answers them through
   `DeclarationNames`, a method returning the document's own name nodes, refusing when stale
+- **derives the heredoc links with a queue** beside its stack: an announcement joins it, an
+  opener met while it is not empty is the oldest one's body, and inside a body only a closer
+  agreeing with that announcement, under the form its text matches, is a marker
+- answers `Body` and `Announcement`, nil where there is no link
 - answers `Opener` and `Closer` as the typed marker kinds, and `Doc`, the document it is
   bound to
 - **resolves every group whatever its `Owner`**: the pairing walk finds a marker's group from
@@ -40,7 +46,8 @@ language through the parse and **outlives** it to own the pairing links.
 - answers **`Unclosed`** and **`Unpaired`**: the openers with no closer and the closers
   with no opener, in document order — where a document's lost tail, a stray closer and a
   rejected longer run are visible
-- answers **`Demoted`**: every opener the parse demoted to text — marker, the `Text` run
+- answers **`Demoted`**: every opener the parse demoted to text, and every announcement a
+  failed body gave back — marker, the `Text` run
   it was folded into, its offset there — recorded at the rewind rather than derived, since
   the node no longer exists, and anchored to the run so a mutation elsewhere does not move
   it
@@ -54,10 +61,11 @@ language through the parse and **outlives** it to own the pairing links.
   issues no callbacks, and reading the generation inside a mutation window refuses,
   which reaches this index without it knowing a guard exists
 - **The index is checkable, not merely believed.** Every link is derivable from the
-  flat array alone, so a consumer walking it reaches the same answers. An index
+  flat array alone, so a consumer walking it with a stack, and a queue for heredocs,
+  reaches the same answers. An index
   nothing outside can contradict is an assertion
 - **It is the only derivation, and that is the simplification.** The parse records
-  nothing — one copy of a fact the array already implies, built on demand. What
+  no fact the array implies — one copy of it, built on demand. What
   checks it is a walk written *outside* the library, since an index verified by code
   sharing its author and its helpers is verified by something liable to share its
   misconceptions

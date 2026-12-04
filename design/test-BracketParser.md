@@ -195,8 +195,8 @@ tiles it
 **Alarm:** 18
 **Fire alarm:** drop the exclusivity check. Red: the first case constructs.
 **Inject:** sdom/bracket.go:BracketLang.check
-@alarm-hash: ee3329a2095fb740
-**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the "Open and OpenRegex" case constructed without panicking, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 added the `BeforeOpen` compile to `check`; rang: this test (`Open and OpenRegex: constructed without panicking`) and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
+@alarm-hash: b0e3d5db07c512b4
+**Pulled:** 2026-12-04 — Red. Dropping the Open/OpenRegex exclusivity check from `check` failed `TestAContradictoryTablePanicsAtConstruction`: `Open and OpenRegex: constructed without panicking`. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the "Open and OpenRegex" case constructed without panicking, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 added the `BeforeOpen` compile to `check`; rang: this test (`Open and OpenRegex: constructed without panicking`) and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test and `TestCheckReturnsWhatConstructionPanicsWith` (`Open and OpenRegex: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after `check` changed 2026-09-12; rang: `Open and OpenRegex: constructed without panicking`, only that case. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: rang: `Open and OpenRegex: constructed without panicking`, only that case of that test.
 
 ## Test: Check returns what construction panics with
 **Purpose:** R354 — a table that is caller input is checked without a panic, and the check is the constructor's own
@@ -218,8 +218,8 @@ tiles it
 **Alarm:** 20
 **Fire alarm:** drop the comparison of named-group sets from `check`. Red: the three naming cases construct without error, each reported as `Check <nil>` with no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-@alarm-hash: ee3329a2095fb740
-**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the three naming cases each reported `Check <nil>, panic <nil>`, only this test. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: the three naming cases, each `Check <nil>, panic <nil>`, only this test. Previously 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
+@alarm-hash: b0e3d5db07c512b4
+**Pulled:** 2026-12-04 — Red. Dropping the named-group comparison from `check` failed `TestCheckReturnsWhatConstructionPanicsWith` on all three naming cases: `Check <nil>, panic <nil>`. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: the three naming cases each reported `Check <nil>, panic <nil>`, only this test. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: the three naming cases, each `Check <nil>, panic <nil>`, only this test. Previously 2026-09-25 — rang: the three naming cases, each `Check <nil>, panic <nil>`.
 
 ## Test: the any-close fallback ignores close-is-open groups
 **Purpose:** R297
@@ -248,7 +248,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** keep the opener node at the rewind — truncate to one past the count. Red: `Unclosed` lists `<` and the run does not contain it.
 **Inject:** sdom/bracket_parser.go:BracketParser.open
-**Pulled:** 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; rang: this test (`unclosed 1, want none`), the four other demotion tests, and R356's demoting-group case. Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (`unclosed 1, want none`), the four other demotion tests, the markdown fixture test and the five reader tests. Previously 2026-09-07 — rang: this test and every other demotion test in the package, the fixture test, and the five reader tests — the opener survived the rewind everywhere.
+@alarm-hash: d80b7f41bfcebbcd
+**Pulled:** 2026-12-04 — Red. Rewinding to one past the count in `open` failed `TestAnOpenerNeverClosedIsDemotedToText`: stream `T"a " O"<" T"<b " ...`, `unclosed 1, want none`, and the record at offset 0. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; rang: this test (`unclosed 1, want none`), the four other demotion tests, and R356's demoting-group case. Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (`unclosed 1, want none`), the four other demotion tests, the markdown fixture test and the five reader tests. Previously 2026-09-07 — rang: this test and every other demotion test in the package, the fixture test, and the five reader tests — the opener survived the rewind everywhere.
 **Alarm:** 6
 
 ## Test: a demoted group's enclosure is re-read in the enclosing mode
@@ -259,7 +260,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** after the rewind, continue in the demoted group's own mode rather than returning. Red: `}` is not paired.
 **Inject:** sdom/bracket_parser.go:BracketParser.open
-**Pulled:** 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; the second `parseBody` rang the markdown fixture test (`headings 5 items 4`, `demoted 7, want 8`) and the depth test — not this test, as before. Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; the second `parseBody` rang the markdown fixture test (items 4 want 5, demoted 7 want 8), the depth test, and the done and pending reader tests — not this test, whose `}` still pairs, as on the first pull. Previously 2026-09-07 — the injection is a second `parseBody` after the rewind; rang in the fixture test, the depth test, and the done and pending reader tests — not in this one, whose `}` is a code-mode any-close and lands either way. The assertion here is weaker than the property; the fixture test carries it.
+@alarm-hash: d80b7f41bfcebbcd
+**Pulled:** 2026-12-04 — Red elsewhere, as on every pull: a second `parseBody` after the rewind in `open` left this test green, and rang the markdown fixture test (`headings 5 items 4, want 5 and 5`; `demoted 6, want 8`), the depth test (`items 2 headings 0 indents 2`) and now the tilde-fence test; in `sdom` it panicked in the run assertion, which teaches nothing. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; the second `parseBody` rang the markdown fixture test (`headings 5 items 4`, `demoted 7, want 8`) and the depth test — not this test, as before. Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; the second `parseBody` rang the markdown fixture test (items 4 want 5, demoted 7 want 8), the depth test, and the done and pending reader tests — not this test, whose `}` still pairs, as on the first pull. Previously 2026-09-07 — the injection is a second `parseBody` after the rewind; rang in the fixture test, the depth test, and the done and pending reader tests — not in this one, whose `}` is a code-mode any-close and lands either way. The assertion here is weaker than the property; the fixture test carries it.
 **Alarm:** 7
 
 ## Test: a blank line bounds a demoting group
@@ -281,7 +283,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** do not truncate the demoted list at the rewind — append to the whole list, with `_ = recorded` so it builds. Red: three records.
 **Inject:** sdom/bracket_parser.go:BracketParser.open
-**Pulled:** 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; rang: this test (three records, want two) and the markdown fixture test (demoted 9, want 8). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (three records, want two) and the markdown fixture test (demoted 9, want 8). Previously 2026-09-07 — rang: this test and the markdown fixture test.
+@alarm-hash: d80b7f41bfcebbcd
+**Pulled:** 2026-12-04 — Red. Appending to the whole demoted list in `open` (with `_ = recorded`) failed `TestADemotionInsideADemotedGroupIsRecordedOnce`: three records, want two at offsets 2 and 5. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — re-pulled after R356 put the stack push and pop in `open`; rang: this test (three records, want two) and the markdown fixture test (demoted 9, want 8). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (three records, want two) and the markdown fixture test (demoted 9, want 8). Previously 2026-09-07 — rang: this test and the markdown fixture test.
 **Alarm:** 9
 
 ## Test: the rewind keeps the live run true
@@ -292,7 +295,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** leave the live run nil after every rewind. Red: the first source renders as two `Text` nodes.
 **Inject:** sdom/parser.go:ParserState.Rewind
-**Pulled:** 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (`want one run`) and the four other demotion tests, every stream split at the marker. Previously 2026-09-07 — rang: this test and the four other demotion tests in the package, every stream split at the demoted marker.
+@alarm-hash: 2026ad2123a03e97
+**Pulled:** 2026-12-04 — Red. Leaving the live run nil after every rewind in `Rewind` failed `TestTheRewindKeepsTheLiveRunTrue`: stream `T"ab " T"<cd"`, want one run. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (`want one run`) and the four other demotion tests, every stream split at the marker. Previously 2026-09-07 — rang: this test and the four other demotion tests in the package, every stream split at the demoted marker.
 **Alarm:** 10
 
 ## Test: BlankLineBound without DemoteUnclosed panics at construction
@@ -303,8 +307,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** drop the check. Red: no panic.
 **Inject:** sdom/bracket.go:BracketLang.check
-@alarm-hash: ee3329a2095fb740
-**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: no panic, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
+@alarm-hash: b0e3d5db07c512b4
+**Pulled:** 2026-12-04 — Red. Dropping the `BlankLineBound` needs `DemoteUnclosed` check from `check` failed `TestBlankLineBoundWithoutDemoteUnclosedPanics`: `panic <nil>`. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: no panic, in this test and in `TestCheckReturnsWhatConstructionPanicsWith`. *Earlier —* 2026-09-30 — re-pulled after R362 changed `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-25 — re-pulled after R359 added checks to `check`; rang: this test (`panic <nil>, want one naming BlankLineBound`) and `TestCheckReturnsWhatConstructionPanicsWith` (`BlankLineBound: Check <nil>, panic <nil>`). Previously 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test alone, `panic <nil>, want one naming BlankLineBound`. Previously 2026-09-07 — rang: this test alone, with the `BlankLineBound` check dropped.
 **Alarm:** 11
 
 ## Test: BeforeOpen flanks an opener, wherever it is matched
@@ -327,8 +331,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** do not compile `BeforeOpen` in `check`. Red: `Check()` returns nil and nothing panics; the flanking test goes red too, since no pattern is stored.
 **Inject:** sdom/bracket.go:BracketLang.check
-@alarm-hash: ee3329a2095fb740
-**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `Check <nil>, panic <nil>` here; the flanking test went red on all four cases, and so did `TestShellCommentOpensOnlyAtTheStartOfAWord` and the JavaScript regex-literal test, which lean on `BeforeOpen`. *Earlier —* 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
+@alarm-hash: b0e3d5db07c512b4
+**Pulled:** 2026-12-04 — Red. Not compiling `BeforeOpen` in `check` failed `TestABeforeOpenThatDoesNotCompileIsAConstructionError`: `Check <nil>, panic <nil>`. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `Check <nil>, panic <nil>` here; the flanking test went red on all four cases, and so did `TestShellCommentOpensOnlyAtTheStartOfAWord` and the JavaScript regex-literal test, which lean on `BeforeOpen`. *Earlier —* 2026-09-27 — rang: this test (`Check <nil>, panic <nil>`), the flanking test and the shell test.
 **Alarm:** 13
 
 ## Test: BeforeOpenSkipsSpace reads past whitespace
@@ -364,8 +368,8 @@ tiles it
 **Alarm:** 24
 **Fire alarm:** drop the two checks from `check`. Red: `Check <nil>` and no panic, for both.
 **Inject:** sdom/bracket.go:BracketLang.check
-@alarm-hash: ee3329a2095fb740
-**Pulled:** 2026-12-01 — rang: `LineBound: Check <nil>, panic <nil>` and the same for `BeforeOpenSkipsSpace`.
+@alarm-hash: b0e3d5db07c512b4
+**Pulled:** 2026-12-04 — Red. Dropping the `LineBound` check from `check` failed `TestLineBoundAndSkipsSpaceNeedTheirPartners`: `LineBound: Check <nil>, panic <nil>`. Only the `LineBound` half was injected this time. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-12-01 — rang: `LineBound: Check <nil>, panic <nil>` and the same for `BeforeOpenSkipsSpace`.
 
 ## Test: an owned group is never matched
 **Purpose:** R391 — the bracket parser leaves a group whose `Owner` is not empty to the parser that emits it
@@ -414,3 +418,125 @@ tiles it
 **Inject:** sdom/bracket_parser.go:BracketParser.otherRun
 @alarm-hash: c0d2189d66afc6b8
 **Pulled:** 2026-12-04 — Red, as briefed. Dropping the line-head condition from the rejected closer in `otherRun` failed `TestUnderLineHeadALongerRunMidLineIsContent` on `"%%%\na %%%% b\n%%%\n"`: got `O"%%%" T"\na " C"%%%%" T" b\n" O"%%%" T"\n"` — the mid-line `%%%%` ended the group and the last `%%%` opened another. Restored; `cmp` clean.
+
+## Test: a heredoc body follows its line, oldest first
+**Purpose:** R407, R408, R409 — an announcement queues, a newline at any depth opens the oldest body, and its closing line agrees with it
+**Input:** a shell table with the two forms of carve Item 2 (`<<-` before `<<`); sources `cat <<EOF | while read l; do\nbody don't\nEOF\n\techo "$l"\ndone\n`, `cat <<a | cat <<b\none\na\ntwo\nb\n`, `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `f() {\n\tcat <<-'END'\n\tit's raw\n\tEND\n}\n` and the empty body `cat <<EOF\nEOF\n`
+**Expected:** `render == src`; each announcement is an `Announcement`; each body is an `Opener` holding the newline, one `Text` of the body (none when empty) and a `Closer` holding the closing line, `\tEND` with its tab; in the first, the body sits inside the `while`, `do` is its separator and `done` pairs with it; in the second and third, `a`'s body comes first and `b`'s second
+**Refs:** crc-BracketParser.md, seq-parse.md#4.4, seq-parse.md#4.5
+**Code:** sdom/parser_test.go
+**Alarm:** 29
+**Fire alarm:** have `openBody` take the newest waiting announcement instead of the oldest. Red: in the two-body sources `b`'s body opens first, takes `one\na\ntwo\n` and closes on `b`, and `a`'s announcement waits for a body that never comes.
+**Inject:** sdom/heredoc.go:BracketParser.openBody
+@alarm-hash: 834c860bc94b521d
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Taking the newest waiting announcement in `openBody` failed `TestAHeredocBodyFollowsItsLineOldestFirst` on `"cat <<a | cat <<b\none\na\ntwo\nb\n"`: got `T"cat " A"<<a" T" | cat <<b" O"\n" T"one\na\ntwo\n" C"b" T"\n"` — `b`'s body took all of it, `a`'s waited for none — with 1 unclosed, 1 unpaired, 1 demoted; the `(cat <<b)` source failed the same way. Restored; `diff` clean.
+
+## Test: nothing queues or opens inside a restricted group
+**Purpose:** R408 — a newline inside a string on the announcement line opens nothing, and an announcement inside a string or a comment is text
+**Input:** the shell table of the body test; sources `cat <<EOF "a\nb"\nbody\nEOF\n`, `echo "<<EOF"\nx='q'\n` and `# <<EOF\nx='q'\n`
+**Expected:** in the first, the string holds `a\nb` and the body opens at the newline after it; in the other two there is no `Announcement`, and the `'q'` string pairs
+**Refs:** crc-BracketParser.md, seq-parse.md#4
+**Code:** sdom/parser_test.go
+**Alarm:** 30
+**Fire alarm:** have `parseRestricted` try the heredoc step as `parseCode` does. Red: the newline inside the string opens the body, and the strings and comment hold announcements.
+**Inject:** sdom/bracket_parser.go:BracketParser.parseRestricted
+@alarm-hash: d1304981196740b9
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Having `parseRestricted` try the heredoc step failed `TestNothingQueuesOrOpensInsideARestrictedGroup`: the newline inside the string opened the body (`O"\"" T"a" O"\n" T"b\"\nbody\n" C"EOF"`), and `"<<EOF"` inside a string announced, so the string never closed. Restored; `diff` clean.
+
+## Test: a closing line agrees and ends its line
+**Purpose:** R409 — a body's closer is a whole line agreeing with its announcement
+**Input:** the shell table; sources `cat <<EOF\nEOFX\nEOF\n`, `cat <<EOF\nX EOF\nEOF\n`, `cat <<A\nB\nA\n`, `cat <<EOF\n\tEOF\nEOF\n` (a tab before the delimiter under `<<`) and `cat <<EOF\nEOF x\nEOF\n`
+**Expected:** each body's text holds every line before the last, and its closer is the last line alone
+**Refs:** crc-BracketParser.md, seq-parse.md#4.4.1
+**Code:** sdom/parser_test.go
+**Alarm:** 31
+**Fire alarm:** drop the end-of-line condition from the closing-line match in `bodyCloser`. Red: `EOF x` closes its body on `EOF`, and ` x` is read as code. (`EOFX` cannot ring: `\w+` takes the whole word, which disagrees.)
+**Inject:** sdom/heredoc.go:BracketParser.bodyCloser
+@alarm-hash: 9d0ee640aa7e1b53
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Dropping `m[1] != len(line)` from `bodyCloser` failed `TestAClosingLineAgreesAndEndsItsLine` on `"cat <<EOF\nEOF x\nEOF\n"`: got `O"\n" C"EOF" T" x\nEOF\n"` — the body closed on the prefix of its line. Restored; `diff` clean.
+
+## Test: a comment on the announcement line opens the body empty
+**Purpose:** R410 — a closer ending in a newline, emitted while bodies wait, is followed by the body with an empty opener
+**Input:** the shell table; source `cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n`
+**Expected:** the comment's `Closer` is `\n`; next an `Opener` with empty text, the body `body don't\n`, and the `Closer` `EOF`; `m`'s parens and braces pair; the array tiles the source and every node is faithful
+**Refs:** crc-BracketParser.md, seq-parse.md#4.3.2
+**Code:** sdom/parser_test.go
+**Alarm:** 32
+**Fire alarm:** have `bodyAfterCloser` return without opening. Red: the body is read as code, its apostrophe opens a string that swallows `EOF` and `m`'s brackets.
+**Inject:** sdom/heredoc.go:BracketParser.bodyAfterCloser
+@alarm-hash: fa6a32a460518ff2
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Returning at once from `bodyAfterCloser` failed `TestACommentOnTheAnnouncementLineOpensTheBodyEmpty`: the body was read as code, its apostrophe opened a string that swallowed `EOF` and `m`'s brackets (`T"body don" O"'" T"t\nEOF\nm() { :; }\n"`), 1 unclosed. Restored; `diff` clean.
+
+## Test: a body never closed gives its announcement back
+**Purpose:** R411, R420 — the body rewinds, the announcement becomes text where it stands, and nothing after it is re-read
+**Input:** the shell table; sources `x=$((1<<2))\ny='q'\n` and `if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n`
+**Expected:** no `Announcement` survives; `1<<2` is one `Text` between the inner parens; in the second, `then` is a `Separator`, `fi` pairs with `if`, and both functions' brackets pair; `Demoted` names `<<2`, its run `1<<2`, at offset 1
+**Refs:** crc-BracketParser.md, crc-ParserState.md, seq-parse.md#4.6
+**Code:** sdom/parser_test.go
+**Alarm:** 33
+**Fire alarm:** drop the `giveBack` call from `openBody`'s failure path, which is what retexts the announcement. Red: the `Announcement` `<<2` survives, and nothing is demoted.
+**Inject:** sdom/heredoc.go:BracketParser.openBody
+@alarm-hash: 834c860bc94b521d
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Dropping the `giveBack` call from `openBody`'s failure path failed `TestABodyNeverClosedGivesItsAnnouncementBack` on `"x=$((1<<2))\ny='q'\n"`: got `T"1" A"<<2"` — the announcement survived — and `demoted []`. Restored; `diff` clean.
+
+## Test: failed bodies cost linear time
+**Purpose:** R412 — a failed scan is remembered, so a later body that could only fail the same way does not scan
+**Input:** the shell table; `x=$((y<<2))\n` repeated 2,000 and 4,000 times, each parsed three times, the fastest kept
+**Expected:** the 4,000-line parse takes under three times the 2,000-line one (linear is about two, the quadratic scan about four)
+**Refs:** crc-BracketParser.md, seq-parse.md#4.6.1
+**Code:** sdom/parser_test.go
+**Alarm:** 34
+**Fire alarm:** skip the memory lookup in `openBody`, so every failed body scans. Red: the ratio is about four.
+**Inject:** sdom/heredoc.go:BracketParser.openBody
+@alarm-hash: 834c860bc94b521d
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Skipping the memory lookup in `openBody` failed `TestFailedBodiesCostLinearTime`: 4,000 lines took 3.6 times 2,000 (1.64 s against 460 ms), the whole test 6.7 s. Restored; `diff` clean.
+
+## Test: a demotion re-reads its announcements afresh
+**Purpose:** R407, R346 — `open` restores the queue's head and tail with its rewind
+**Input:** a synthetic table: the shell forms, and a line-bound, demoting group `/` … `/`; source `/ cat <<a\nbody\na\nz\n`
+**Expected:** the `/` demotes at the newline; one `Announcement` `<<a`, one body `body\n` closed by `a`, and `z\n` is text; `Unclosed` and `Unpaired` are empty
+**Refs:** crc-BracketParser.md, seq-parse.md#4.7
+**Code:** sdom/parser_test.go
+**Alarm:** 35
+**Fire alarm:** have `open` leave the queue as it is when its group demotes. Red: the announcement dropped by the rewind stays queued and takes the body, so the re-read one finds no closing line and is given back — `<<a` is text, and the body's opener and closer pair with nothing in the index.
+**Inject:** sdom/bracket_parser.go:BracketParser.open
+@alarm-hash: d80b7f41bfcebbcd
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Leaving the queue alone when `open`'s group demotes failed `TestADemotionReReadsItsAnnouncementsAfresh` on `"/ cat <<a\nbody\na\nz\n"`: got `T"/ cat <<a" O"\n" T"body\n" C"a" T"\nz\n"` — the stale entry took the body and the re-read announcement was given back — with 1 unclosed, 1 unpaired, and no body for the announcement. Restored; `diff` clean.
+
+## Test: a give-back inside a demoting group keeps its rewind true
+**Purpose:** R346, R349, R411 — a body given back from inside a demoting group opened after its announcement leaves that group's rewind, its queue and the demotion records right
+**Input:** the shell table with a demoting code group `[` … `]` added; source `cat <<Z [\nbody\nmore\n`
+**Expected:** one `Text` over the whole source; `Demoted` holds `<<Z` at offset 4, then `[` at offset 8, both anchored to that run
+**Refs:** crc-BracketParser.md, seq-parse.md#4.6
+**Code:** sdom/parser_test.go
+**Alarm:** 37
+**Fire alarm:** drop the frame-count shift from `giveBack`. Red: the `[` rewinds to its opener's old count, so the stream is not one run.
+**Inject:** sdom/heredoc.go:BracketParser.giveBack
+@alarm-hash: 11c58a7a7a4a703c
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Dropping the frame-count shift from `giveBack` failed `TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue`: got `T"cat <<Z " O"[" T"\nbody\nmore\n"` instead of one run, and the `[` record at offset -1. Restored; `diff` clean.
+
+## Test: an announcement on a last line stays one
+**Purpose:** R413 — an announcement with no newline after it opens no body
+**Input:** the shell table; source `cat <<EOF`
+**Expected:** `Text` `cat `, then the `Announcement` `<<EOF`; `Body` of it is nil; nothing is demoted
+**Refs:** crc-BracketParser.md, seq-parse.md#4.8
+**Code:** sdom/parser_test.go
+
+## Test: NodeType reports announcements and bodies
+**Purpose:** R414 — an announcement is a marker with no kind; a body's opener carries its form's `Kind`
+**Input:** the shell table with `Kind: "heredoc"` on both forms; source `cat <<EOF\nx\nEOF\n`, `NodeType` asked at `<<` and at the first newline after the announcement is emitted
+**Expected:** `("", true)` at `<<`; `("heredoc", true)` at the newline
+**Refs:** crc-BracketParser.md
+**Code:** sdom/parser_test.go
+
+## Test: heredoc forms are checked at construction
+**Purpose:** R415 — a form with an empty or uncompilable pattern, or with disagreeing named groups, is a construction error naming the form
+**Input:** tables with one form each: an empty `OpenRegex`; an empty `CloseRegex`; `OpenRegex: "<<("`; `OpenRegex: "<<(?P<d>\\w+)"` with `CloseRegex: "(?P<e>\\w+)"`
+**Expected:** `Check` returns an error naming the form for each, and `NewBracketParser` panics with it; the shell table checks clean
+**Refs:** crc-BracketLang.md
+**Code:** sdom/parser_test.go
+**Alarm:** 36
+**Fire alarm:** drop the named-group agreement check for heredoc forms. Red: the disagreeing table checks clean.
+**Inject:** sdom/bracket.go:checkHeredoc
+@alarm-hash: e68c2a9d28d859c9
+**Pulled:** 2026-12-04 — Red, after the simplification pass. Dropping the named-group agreement from `checkHeredoc` failed `TestHeredocFormsAreCheckedAtConstruction`: the `(?P<d>…)` / `(?P<e>…)` form checked clean, `Check() = <nil>`. Restored; `diff` clean.

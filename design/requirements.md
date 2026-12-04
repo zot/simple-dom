@@ -97,7 +97,7 @@
 - **R224:** The array is the only parse state: the first byte nobody recognizes creates a `Text` and
   every further byte consumed as text extends it, so the last node is always current; `Advance`
   consumes and extends, `SetPos` only moves.
-- **R225:** `Emit` ends the live text run and does not shrink it; a parser never emits a node over
+- **~~R225:~~** (Retired T24 — see R421) `Emit` ends the live text run and does not shrink it; a parser never emits a node over
   bytes already in the run — stated, not guarded; the one parser that backs up does so through
   `Rewind` (R350), which keeps the run true.
 - **R350:** `Rewind(count, pos)` truncates the array to `count` nodes, moves the position back to
@@ -125,6 +125,9 @@
   binds a derived index to it — nothing earlier can, the nodes being emitted first.
 - **R167:** Progress is a byte or a node, so the loop terminates. A parser that emits at one
   position without ever advancing is a parser bug and is stated rather than guarded.
+- **R420:** `ParserState.Retext(n)` turns an emitted marker into text where it stands, joined with the text runs on either side into one, and makes the joined run the live one when it is last; it returns the joined run, which is the run before the marker, extended, when there is one.
+- **R421:** `Emit` ends the live text run and does not shrink it; a parser never emits a node over bytes already in the run, stated rather than guarded; a parser that backs up does so through `Rewind` (R350) or `Retext`, which keep the run true.
+- **R422:** A parser records no fact the array implies: the context derives what it owes from the array on demand. State that only steers the parse, read by nothing once the parse ends, is not a record: the bracket parser's recursion stack, its heredoc queue, and its memory of bodies that failed to close.
 
 ## Feature: bracket parser
 **Source:** specs/bracket-parser.md
@@ -152,7 +155,7 @@
   bytes are dropped either way.
 - **R76:** Whitespace is not a node of its own: it folds into text, so a text run is everything between two recognized markers.
 - **R77:** The emitted stream is flat and in document order — an opener, everything between it and its closer, and the closer are siblings in the array.
-- **R78:** The parser adds the node kinds `Opener`, `Closer` and `Separator`; every other byte becomes `Text`.
+- **~~R78:~~** (Retired T22 — see R416) The parser adds the node kinds `Opener`, `Closer` and `Separator`; every other byte becomes `Text`.
 - **R79:** A marker node holds the bytes it matched and no reference to its bracket group; the active group comes from the parse context.
 - **R80:** The parser's parse context is a concrete type, carrying the language during the parse.
 - **R81:** The parse context outlives the parse and owns the bracket pairing links.
@@ -161,7 +164,7 @@
 - **R84:** Any node that is not a bracket marker knows its enclosing opener.
 - **R85:** The pairing links are owned by the parse context and never by `Doc`.
 - **R86:** The pairing links are a derived index: the context stamps itself with the document's structural generation and rebuilds when that stamp is stale.
-- **R87:** Every bracket link is derivable from the flat array alone: a consumer walking it with
+- **~~R87:~~** (Retired T23 — see R418) Every bracket link is derivable from the flat array alone: a consumer walking it with
   its own stack reaches the same closer, opener, enclosing opener and separators the context
   reports. The index is a convenience over structure the array already carries, never a fact
   only the index holds.
@@ -296,6 +299,20 @@
 - **R391:** The bracket parser never matches a group whose `Owner` is not empty, as an opener, a closer, a separator or a stray, and never reports one from `NodeType`; it reads only whether `Owner` is empty.
 - **R392:** The context resolves every group whatever its `Owner`: an opener another parser emitted pairs with its closer by the table, and the context answers for that group as for any other.
 - **R401:** With `LineHead`, an opener of the group matches only where spaces or tabs alone lie between the previous newline, or the start of input, and it, and so does its closer; the test is additive to `BeforeOpen` and `BeforeClose`.
+- **R406:** `BracketLang` carries `Heredocs`, a list of heredoc forms; a `Heredoc` has `OpenRegex`, the announcement, anchored where the parse stands; `CloseRegex`, the closing line from its head; `BeforeOpen`; and `Kind`, which the parser never reads.
+- **R407:** An announcement is recognized in code mode at any depth, before any group's opener, the forms tried in table order, honouring the form's `BeforeOpen` and the word-boundary rule as a pattern opener does; it is emitted as an `Announcement` marker that encloses nothing, and joins the parse's queue of bodies waiting to open.
+- **R408:** With bodies waiting, a newline met in code mode at any depth opens the oldest one's body: a parse-restricted group with nothing allowed inside, whose opener is that newline. The queue belongs to the parse, not to a group, and nothing queues or opens inside a parse-restricted group.
+- **R409:** A body ends at a whole match of its form's `CloseRegex` at the head of a body line, the line right after the opener included, that ends its line or the input and whose named groups agree with the announcement's; with bodies still waiting, the newline ending that line opens the next.
+- **R410:** A closer whose text ends in a newline, emitted while bodies wait, is followed at once by the oldest one's body with an empty opener.
+- **R411:** A body that reaches end of input without its closer is demoted as a `DemoteUnclosed` group is (R346), and its announcement becomes text where it stands, joined with the text on either side; nothing after the announcement is re-read. `Demoted` reports it as the announcement's: its bytes, the run they joined, and their offset in it.
+- **R412:** A body that failed to close proves no closing line for its form and delimiter from its opener to end of input, so a later body of the same form whose announcement agrees, opening further on, fails without scanning, and failed bodies cost linear time in all.
+- **R413:** An announcement whose body never opens, because no newline follows it, stays an announcement and is linked to no body.
+- **R414:** `NodeType` reports an announcement as a marker with no kind, and a body's opener with its form's `Kind`.
+- **R415:** A heredoc form with an empty or uncompilable `OpenRegex` or `CloseRegex`, or a `CloseRegex` naming a different set of groups from its `OpenRegex`'s, is a construction error, reported as R296's are, naming the form.
+- **R416:** The parser adds the node kinds `Opener`, `Closer`, `Separator` and `Announcement`; every other byte becomes `Text`.
+- **R417:** An announcement knows the opener of its body and a body's opener knows its announcement, through `Body` and `Announcement`, nil when there is none; the link is not containment.
+- **R418:** Every bracket link is derivable from the flat array alone: a consumer walking it with its own stack, and a queue of announcements whose oldest owns any opener met while it is not empty, reaches the same closer, opener, enclosing opener, separators and announcement links the context reports. The index is a convenience over structure the array already carries, never a fact only the index holds.
+- **R419:** Under an `IndentParser` a newline at bracket depth 0 is read by the indent parser first, so a body does not open there; this is stated, not guarded.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md

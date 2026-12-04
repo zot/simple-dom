@@ -1,10 +1,11 @@
-// CRC: crc-BracketParser.md | R57, R294, R71, R72, R73, R74, R75, R76, R77
+// CRC: crc-BracketParser.md | R57, R294, R71, R72, R73, R74, R75, R76, R77, R407-415
 package sdom
 
 import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // parse drives a BracketParser over src and hands back the document with the
@@ -34,6 +35,8 @@ func nodeStream(nodes []Node) string {
 			b.WriteByte('C')
 		case *Separator:
 			b.WriteByte('S')
+		case *Announcement:
+			b.WriteByte('A')
 		default:
 			b.WriteByte('T')
 		}
@@ -781,5 +784,275 @@ func TestUnderLineHeadALongerRunMidLineIsContent(t *testing.T) {
 	}
 	if o := d.Nodes()[0].(*Opener); ctx.Closer(o) != nil {
 		t.Errorf("the longer run pairs with the opener; it should end the group unpaired")
+	}
+}
+
+// --- heredocs ---------------------------------------------------------------
+
+// heredocShell is LangShell with carve Item 2's two forms, `<<-` before `<<`, each
+// labelled so NodeType has a kind to report.
+func heredocShell() *BracketLang {
+	l := LangShell
+	l.Heredocs = []Heredoc{
+		{OpenRegex: `<<-[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `\t*(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
+		{OpenRegex: `<<[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
+	}
+	return &l
+}
+
+// assertHeredoc parses src with lang, checks the round trip and the tiling, and the
+// whole node stream against want.
+func assertHeredoc(t *testing.T, lang *BracketLang, src, want string) (*Doc, *BracketContext) {
+	t.Helper()
+	d, ctx := parse(src, 0, lang)
+	checkCovers(t, d, src, fmt.Sprintf("%q", src))
+	if got := stream(d); got != want {
+		t.Errorf("%q:\n  got  %s\n  want %s", src, got, want)
+	}
+	return d, ctx
+}
+
+// announcements returns a document's announcements in order.
+func announcements(d *Doc) []*Announcement {
+	var out []*Announcement
+	for _, n := range d.Nodes() {
+		if a, ok := n.(*Announcement); ok {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.4, seq-parse.md#4.5 | R407, R408, R409
+// An announcement queues, a newline at any depth opens the oldest body, and its closing
+// line agrees with it.
+func TestAHeredocBodyFollowsItsLineOldestFirst(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{"cat <<EOF | while read l; do\nbody don't\nEOF\n\techo \"$l\"\ndone\n",
+			`T"cat " A"<<EOF" T" | " O"while" T" read l; " S"do" O"\n" T"body don't\n" C"EOF" T"\n\techo " O"\"" T"$l" C"\"" T"\n" C"done" T"\n"`},
+		{"cat <<a | cat <<b\none\na\ntwo\nb\n",
+			`T"cat " A"<<a" T" | cat " A"<<b" O"\n" T"one\n" C"a" O"\n" T"two\n" C"b" T"\n"`},
+		{"cat <<a | (cat <<b)\none\na\ntwo\nb\n",
+			`T"cat " A"<<a" T" | " O"(" T"cat " A"<<b" C")" O"\n" T"one\n" C"a" O"\n" T"two\n" C"b" T"\n"`},
+		{"f() {\n\tcat <<-'END'\n\tit's raw\n\tEND\n}\n",
+			`T"f" O"(" C")" T" " O"{" T"\n\tcat " A"<<-'END'" O"\n" T"\tit's raw\n" C"\tEND" T"\n" C"}" T"\n"`},
+		{"cat <<EOF\nEOF\n", `T"cat " A"<<EOF" O"\n" C"EOF" T"\n"`},
+	}
+	for _, c := range cases {
+		d, ctx := assertHeredoc(t, heredocShell(), c.src, c.want)
+		if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 || len(ctx.Demoted()) != 0 {
+			t.Errorf("%q: %d unclosed, %d unpaired, %d demoted, want none", c.src,
+				len(ctx.Unclosed()), len(ctx.Unpaired()), len(ctx.Demoted()))
+		}
+		// Each body is its own announcement's, in announcement order.
+		last := -1
+		for _, a := range announcements(d) {
+			b := ctx.Body(a)
+			if b == nil {
+				t.Fatalf("%q: %s has no body", c.src, a.text)
+			}
+			at := d.IndexOf(b)
+			if at <= last {
+				t.Errorf("%q: %s's body is not after the one before it", c.src, a.text)
+			}
+			last = at
+			delim := strings.Trim(strings.TrimLeft(a.text, "<-"), `'"\`)
+			if cl := ctx.Closer(b); cl == nil || strings.TrimLeft(cl.text, "\t") != delim {
+				t.Errorf("%q: %s's body closes on %v", c.src, a.text, cl)
+			}
+		}
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4 | R408
+// A newline inside a string on the announcement line opens nothing, and an announcement
+// inside a string or a comment is text.
+func TestNothingQueuesOrOpensInsideARestrictedGroup(t *testing.T) {
+	assertHeredoc(t, heredocShell(), "cat <<EOF \"a\nb\"\nbody\nEOF\n",
+		`T"cat " A"<<EOF" T" " O"\"" T"a\nb" C"\"" O"\n" T"body\n" C"EOF" T"\n"`)
+	assertHeredoc(t, heredocShell(), "echo \"<<EOF\"\nx='q'\n",
+		`T"echo " O"\"" T"<<EOF" C"\"" T"\nx=" O"'" T"q" C"'" T"\n"`)
+	assertHeredoc(t, heredocShell(), "# <<EOF\nx='q'\n",
+		`O"#" T" <<EOF" C"\n" T"x=" O"'" T"q" C"'" T"\n"`)
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.4.1 | R409
+// A body's closer is a whole line agreeing with its announcement: a longer word, a
+// delimiter after other text, a different word, a tab the form does not strip and a
+// delimiter with more after it on its line are all body text.
+func TestAClosingLineAgreesAndEndsItsLine(t *testing.T) {
+	for _, body := range []string{"EOFX\n", "X EOF\n", "\tEOF\n", "EOF x\n"} {
+		src := "cat <<EOF\n" + body + "EOF\n"
+		assertHeredoc(t, heredocShell(), src,
+			fmt.Sprintf(`T"cat " A"<<EOF" O"\n" T%q C"EOF" T"\n"`, body))
+	}
+	assertHeredoc(t, heredocShell(), "cat <<A\nB\nA\n", `T"cat " A"<<A" O"\n" T"B\n" C"A" T"\n"`)
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.3.2 | R410
+// A comment on the announcement line takes the newline, and the body opens right after
+// it with an empty opener.
+func TestACommentOnTheAnnouncementLineOpensTheBodyEmpty(t *testing.T) {
+	src := "cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n"
+	d, ctx := assertHeredoc(t, heredocShell(), src,
+		`T"cat " A"<<EOF" T" " O"#" T" note" C"\n" O"" T"body don't\n" C"EOF" T"\nm" O"(" C")" T" " O"{" T" :; " C"}" T"\n"`)
+	for i, n := range d.Nodes() {
+		l := n.Location()
+		if s, _ := n.Render(); !l.Faithful() || src[l.Offset():l.Offset()+l.Length()] != s {
+			t.Errorf("node %d %q is not faithful", i, s)
+		}
+	}
+	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+		t.Errorf("%d unclosed, %d unpaired, want none", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+}
+
+// CRC: crc-BracketParser.md | CRC: crc-ParserState.md | Seq: seq-parse.md#4.6 | R411, R420
+// A body never closed rewinds, its announcement becomes text where it stands, and
+// nothing after the announcement is re-read: `then` stays a separator inside `if`.
+func TestABodyNeverClosedGivesItsAnnouncementBack(t *testing.T) {
+	_, ctx := assertHeredoc(t, heredocShell(), "x=$((1<<2))\ny='q'\n",
+		`T"x=$" O"(" O"(" T"1<<2" C")" C")" T"\ny=" O"'" T"q" C"'" T"\n"`)
+	checkGivenBack(t, ctx)
+	_, ctx = assertHeredoc(t, heredocShell(), "if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n",
+		`O"if" T" [ $" O"(" O"(" T"1<<2" C")" C")" T" ]; " S"then" T"\n  f" O"(" C")" T" " O"{" T" :; " C"}" T"\n" C"fi" T"\nk" O"(" C")" T" " O"{" T" :; " C"}" T"\n"`)
+	checkGivenBack(t, ctx)
+}
+
+func checkGivenBack(t *testing.T, ctx *BracketContext) {
+	t.Helper()
+	dm := ctx.Demoted()
+	if len(dm) != 1 || dm[0].Marker != "<<2" || dm[0].Offset != 1 {
+		t.Fatalf("demoted %+v, want `<<2` at offset 1", dm)
+	}
+	if s, _ := dm[0].Run.Render(); s != "1<<2" {
+		t.Errorf("run %q, want `1<<2`", s)
+	}
+	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+		t.Errorf("%d unclosed, %d unpaired, want none", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.6.1 | R412
+// A failed scan is remembered, so a file of arithmetic shifts parses in linear time.
+// Linear doubles the time with the input; the quadratic scan quadruples it.
+func TestFailedBodiesCostLinearTime(t *testing.T) {
+	fastest := func(lines int) time.Duration {
+		src := strings.Repeat("x=$((y<<2))\n", lines)
+		best := time.Duration(1 << 62)
+		for range 3 {
+			start := time.Now()
+			parse(src, 0, heredocShell())
+			best = min(best, time.Since(start))
+		}
+		return best
+	}
+	small, large := fastest(2000), fastest(4000)
+	if ratio := float64(large) / float64(small); ratio >= 3 {
+		t.Errorf("4,000 lines took %.1f times 2,000 (%v, %v); linear is about two", ratio, large, small)
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.7 | R407, R346
+// A group demoted around an announcement puts the queue back with its rewind, so the
+// re-read queues the announcement afresh and its body pairs with it.
+func TestADemotionReReadsItsAnnouncementsAfresh(t *testing.T) {
+	l := heredocShell()
+	l.Brackets = append([]BracketGroup{{Open: []string{"/"}, Close: "/", DemoteUnclosed: true, LineBound: true}}, l.Brackets...)
+	d, ctx := assertHeredoc(t, l, "/ cat <<a\nbody\na\nz\n",
+		`T"/ cat " A"<<a" O"\n" T"body\n" C"a" T"\nz\n"`)
+	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+		t.Errorf("%d unclosed, %d unpaired, want none", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+	if a := announcements(d); len(a) != 1 || ctx.Body(a[0]) == nil {
+		t.Errorf("the re-read announcement has no body")
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.6 | R346, R349, R411
+// A body that gives itself back from inside a demoting group opened after its
+// announcement shifts that group's opener down the array; the group's own demotion must
+// rewind to where the opener now is, not where it was, must not open the given-back body
+// again, and must keep the announcement's record, in document order.
+func TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue(t *testing.T) {
+	l := heredocShell()
+	l.Brackets = append([]BracketGroup{{Open: []string{"["}, Close: "]", DemoteUnclosed: true}}, l.Brackets...)
+	_, ctx := assertHeredoc(t, l, "cat <<Z [\nbody\nmore\n", `T"cat <<Z [\nbody\nmore\n"`)
+	dm := ctx.Demoted()
+	if len(dm) != 2 || dm[0].Marker != "<<Z" || dm[0].Offset != 4 || dm[1].Marker != "[" || dm[1].Offset != 8 {
+		t.Fatalf("demoted %+v, want `<<Z` at 4 then `[` at 8", dm)
+	}
+	for _, r := range dm {
+		if s, _ := r.Run.Render(); s != "cat <<Z [\nbody\nmore\n" {
+			t.Errorf("%s anchored to %q, want the whole run", r.Marker, s)
+		}
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#4.8 | R413
+// An announcement with no newline after it opens no body and stays an announcement.
+func TestAnAnnouncementOnALastLineStaysOne(t *testing.T) {
+	d, ctx := assertHeredoc(t, heredocShell(), "cat <<EOF", `T"cat " A"<<EOF"`)
+	if b := ctx.Body(announcements(d)[0]); b != nil || len(ctx.Demoted()) != 0 {
+		t.Errorf("body %v, %d demoted; want neither", b, len(ctx.Demoted()))
+	}
+}
+
+// kindAt records what NodeType reports at one position, then parses on.
+type kindAt struct {
+	inner *BracketParser
+	at    int
+	kind  string
+	ok    bool
+}
+
+func (k *kindAt) Parse(st *ParserState) {
+	if st.Pos() == k.at {
+		k.kind, k.ok = k.inner.NodeType(st)
+	}
+	k.inner.Parse(st)
+}
+func (k *kindAt) NodeType(st *ParserState) (string, bool) { return k.inner.NodeType(st) }
+func (k *kindAt) Done(d *Doc)                             { k.inner.Done(d) }
+
+// CRC: crc-BracketParser.md | R414
+// NodeType reports an announcement as a marker with no kind, and a body's opener with
+// its form's Kind.
+func TestNodeTypeReportsAnnouncementsAndBodies(t *testing.T) {
+	src := "cat <<EOF\nx\nEOF\n"
+	for _, c := range []struct {
+		at   int
+		kind string
+	}{{4, ""}, {9, "heredoc"}} {
+		k := &kindAt{inner: NewBracketParser(heredocShell()), at: c.at}
+		Parse(src, 0, k)
+		if k.kind != c.kind || !k.ok {
+			t.Errorf("at %d: (%q, %v), want (%q, true)", c.at, k.kind, k.ok, c.kind)
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R415
+// A heredoc form with an empty or uncompilable pattern, or with disagreeing named
+// groups, is a construction error naming the form.
+func TestHeredocFormsAreCheckedAtConstruction(t *testing.T) {
+	for _, h := range []Heredoc{
+		{CloseRegex: `(?P<d>\w+)`},
+		{OpenRegex: `<<(?P<d>\w+)`},
+		{OpenRegex: `<<(`, CloseRegex: `x`},
+		{OpenRegex: `<<(?P<d>\w+)`, CloseRegex: `(?P<e>\w+)`},
+	} {
+		l := &BracketLang{Heredocs: []Heredoc{h}}
+		err := l.Check()
+		if err == nil || !strings.Contains(err.Error(), "heredoc 0") {
+			t.Errorf("%+v: Check() = %v, want an error naming the form", h, err)
+			continue
+		}
+		if r := recovered(func() { NewBracketParser(l) }); r == nil || fmt.Sprint(r) != err.Error() {
+			t.Errorf("%+v: NewBracketParser panicked with %v, want %v", h, r, err)
+		}
+	}
+	if err := heredocShell().Check(); err != nil {
+		t.Errorf("the heredoc shell table: %v", err)
 	}
 }

@@ -64,6 +64,11 @@ type BracketInfo struct {
 	enclosing  Node
 	separators []Node
 
+	// R417: a heredoc's two ends — set on an announcement and on its body's opener.
+	// Not containment: the bytes between them belong to neither.
+	body         *Opener
+	announcement *Announcement
+
 	// R126, R127, R197: the names a declaration keyword declares — one for a plain
 	// declaration, several for a group. FILLED IN by a schema, because filling it in
 	// means knowing what announces a declaration, and wiped by any rebuild, because
@@ -214,6 +219,22 @@ func (bc *BracketContext) Separators(opener Node) []Node {
 	return bc.info[opener].separators
 }
 
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3a.2 | R417
+// Body returns the opener of the body a announced, or nil when none opened — its line
+// was the last, or the body gave itself back and a is no longer an announcement.
+func (bc *BracketContext) Body(a *Announcement) *Opener {
+	bc.refresh()
+	return bc.info[a].body
+}
+
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3a.2 | R417
+// Announcement returns the announcement whose body body opens, or nil when body is any
+// other group's opener.
+func (bc *BracketContext) Announcement(body *Opener) *Announcement {
+	bc.refresh()
+	return bc.info[body].announcement
+}
+
 // CRC: crc-BracketContext.md | Seq: seq-pair.md#1.3 | R84
 // Enclosing returns the innermost opener containing n, or nil at top level.
 func (bc *BracketContext) Enclosing(n Node) Node {
@@ -295,7 +316,7 @@ func (bc *BracketContext) refresh() {
 	if bc.doc == nil {
 		return
 	}
-	// R87: built, not just the stamp. The parse records no links, so a freshly
+	// R418: built, not just the stamp. The parse records no links, so a freshly
 	// attached context is EMPTY — and its stamp would match the document's on the
 	// first read, reporting a current index that knows nothing. The flag is what
 	// makes "never built" different from "built and still fresh".
@@ -306,25 +327,46 @@ func (bc *BracketContext) refresh() {
 	}
 }
 
-// CRC: crc-BracketContext.md | R81, R82, R83, R84, R152, R153
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3a | R81, R82, R83, R84, R152, R153, R417, R418
 //
-// rebuild derives every link by walking the finished flat array with a stack. It
-// is the ONLY derivation the library performs: the parse records nothing, because
-// every link is already implied by the array and a second copy is a thing that can
+// rebuild derives every link by walking the finished flat array with a stack, and a
+// queue for heredocs. It is the ONLY derivation the library performs: the parse
+// records no fact the array implies, because a second copy is a thing that can
 // disagree.
 //
-// R87 is what makes that safe rather than merely cheap — a consumer can walk the
+// R418 is what makes that safe rather than merely cheap — a consumer can walk the
 // same array and reach the same answers, so the index is checkable from outside
 // rather than an assertion only this package can make.
+//
+// A body's opener is a newline, or empty, and names neither its form nor its
+// delimiter, so groupOf cannot pair it. The walk replays the parse's queue instead:
+// an announcement joins it, and an opener of that text met while it is not empty is
+// the oldest one's body.
 func (bc *BracketContext) rebuild() {
 	bc.info = make(map[Node]BracketInfo, len(bc.info))
 	var stack []*Opener
+	var queue []*Announcement
 	for _, n := range bc.doc.Nodes() {
 		var open *Opener
 		if len(stack) > 0 {
 			open = stack[len(stack)-1]
 		}
+		if a := bc.info[open].announcement; a != nil {
+			// R409: inside a body only its agreeing closing line is a marker.
+			if c, ok := n.(*Closer); ok && bc.closesBody(a, c) {
+				stack = stack[:len(stack)-1]
+				bc.pair(open, c)
+			} else {
+				bc.enclose(n, open)
+			}
+			continue
+		}
 		switch m := n.(type) {
+		case *Announcement:
+			queue = append(queue, m)
+			if open != nil {
+				bc.enclose(n, open)
+			}
 		case *Closer:
 			// Pair only when this closer belongs to the open group. The group is
 			// resolved from the OPENER'S TEXT through the table, not from anything
@@ -351,6 +393,12 @@ func (bc *BracketContext) rebuild() {
 				bc.enclose(m, open)
 			}
 			stack = append(stack, m)
+			if len(queue) > 0 && (m.text == "\n" || m.text == "") {
+				a := queue[0]
+				queue = queue[1:]
+				bc.with(a, func(i *BracketInfo) { i.body = m })
+				bc.with(m, func(i *BracketInfo) { i.announcement = a })
+			}
 		default:
 			// A Separator lands here, and enclose gives it BOTH directions: it
 			// learns its opener, and its opener learns it. Recovering separators
@@ -361,6 +409,22 @@ func (bc *BracketContext) rebuild() {
 			}
 		}
 	}
+}
+
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3a.3 | R409, R418
+// closesBody reports whether c is the closing line of a's body: a whole match of the
+// closing line of the first form whose announcement matches a's text whole, agreeing
+// with it — resolved from the two texts, as closes resolves a group.
+func (bc *BracketContext) closesBody(a *Announcement, c *Closer) bool {
+	for i, re := range bc.pats.hdOpen {
+		if loc := re.FindStringIndex(a.text); loc == nil || loc[1] != len(a.text) {
+			continue
+		}
+		line := bc.pats.hdLine[i]
+		loc := line.FindStringIndex(c.text)
+		return loc != nil && loc[1] == len(c.text) && agreeRe(re, line, a.text, c.text)
+	}
+	return false
 }
 
 // CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3 | R360
@@ -510,8 +574,9 @@ type DemotedOpener struct {
 	Offset int
 }
 
-// CRC: crc-BracketContext.md | R349
-// Demoted returns the openers the parse demoted to text, in document order — the
+// CRC: crc-BracketContext.md | R349, R411
+// Demoted returns the openers the parse demoted to text, and the announcements failed
+// bodies gave back, in document order — the
 // context's own slice, like the other accessors.
 func (bc *BracketContext) Demoted() []DemotedOpener { return bc.demoted }
 

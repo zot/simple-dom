@@ -26,8 +26,8 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] crc-BracketLang.md → `sdom/bracket.go`, `sdom/lang.go`
 - [x] crc-Marker.md → `sdom/marker.go`
 - [x] crc-ParserState.md → `sdom/parser.go`
-- [ ] crc-Parser.md → `sdom/parser.go`
-- [x] crc-BracketParser.md → `sdom/bracket_parser.go`
+- [x] crc-Parser.md → `sdom/parser.go`
+- [x] crc-BracketParser.md → `sdom/bracket_parser.go`, `sdom/heredoc.go`
 - [ ] crc-IndentLang.md → `sdom/indent.go`, `sdom/lang.go`
 - [ ] crc-IndentParser.md → `sdom/indent.go`
 - [ ] crc-IndentContext.md → `sdom/indent.go`
@@ -50,7 +50,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] seq-mutate.md → `sdom/mutate.go`, `sdom/doc.go`
 - [x] seq-stamp.md → `sdom/doc.go`
 - [x] seq-collaborate.md → `sdom/parser.go`, `sdom/bracket_parser.go`
-- [x] seq-parse.md → `sdom/bracket_parser.go`
+- [x] seq-parse.md → `sdom/bracket_parser.go`, `sdom/heredoc.go`
 - [ ] seq-indent.md → `sdom/indent.go`
 - [x] seq-pair.md → `sdom/context.go`
 - [x] seq-stencil.md → `sdom/stencil.go`
@@ -67,7 +67,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] test-BracketContext.md → `sdom/context_test.go`, `sdom/schema/declaration_test.go`
 - [x] test-Languages.md → `sdom/lang_test.go`, `sdom/schema/fields_test.go`
 - [x] test-Stencil.md → `sdom/stencil_test.go`
-- [ ] test-Protocol.md → `sdom/protocol_test.go`
+- [x] test-Protocol.md → `sdom/protocol_test.go`
 - [ ] test-Indent.md → `sdom/indent_test.go`
 - [ ] test-PythonSchema.md → `sdom/schema/python_test.go`
 - [x] test-TypeScriptSchema.md → `sdom/schema/typescript_test.go`
@@ -319,7 +319,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   re-stamp. Unifying them means an embedded `doc`/`built`/`stamp` struct with a rebuild hook,
   which is machinery to save eight lines and would restructure two types whose fields carry
   their own commentary. The two copies also hold *different* load-bearing prose: the bracket one
-  is where the `R87` reasoning lives for why `built` is checked and not just the stamp. The
+  is where the `R418` reasoning lives for why `built` is checked and not just the stamp. The
   simplification pass flagged this deliberately and left it, which is recorded here rather than
   in a commit message so the next reader meets the judgement rather than re-making it. Revisit
   if a third stamped context appears — two copies is a coincidence, three is a pattern.
@@ -383,3 +383,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - T19: R393 retired by R402 (2026-12-04 tilde fences (#48))
 - T20: R352 retired by R403 (2026-12-04 tilde fences (#48))
 - T21: R231 retired by R405 (2026-12-04 tilde fences (#48))
+- T22: R78 retired by R416 (2026-12-04 heredocs: Announcement joins the marker kinds)
+- T23: R87 retired by R418 (2026-12-04 heredocs: deriving a body's links takes a queue beside the stack)
+- T24: R225 retired by R421 (2026-12-04 heredocs: Retext is a second way back)
+- [ ] O32: A body's form is resolved by the index from the announcement's text alone (R418): `rebuild` and the independent walk take the first heredoc form whose `OpenRegex` matches it whole, while the parse also applied each form's `BeforeOpen`. If an earlier form matches an announcement's text whole but its `BeforeOpen` refused it there, the parse read the body under a later form and the index tests the closing line under the earlier one. No table has such forms, and `LangShell`'s two cannot match the same text, so it is documented, not guarded. Repair would be to read `BeforeOpen` against the byte before the announcement in the array.

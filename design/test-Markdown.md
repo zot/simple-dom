@@ -105,7 +105,8 @@
 **Alarm:** 10
 **Fire alarm:** the same injection as the context's rejected-run test: drop the rejected-run branch from `rebuild`. Red: the emphasis is unclosed, with two unpaired closers.
 **Inject:** sdom/context.go:BracketContext.rebuild
-**Pulled:** 2026-09-25 — rang: `the emphasis is unclosed; unpaired 2, unclosed 2` and `2 unpaired closers, want the three-run alone`.
+@alarm-hash: a85539ce5e695b86
+**Pulled:** 2026-12-04 — Red. Dropping the rejected-run branch from `rebuild` failed `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired`: `the emphasis is unclosed; unpaired 2, unclosed 2` and `2 unpaired closers`. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `the emphasis is unclosed; unpaired 2, unclosed 2` and `2 unpaired closers, want the three-run alone`.
 
 ## Test: an opener never closed is text
 **Purpose:** R403 — the groups demote, so the entries after a lone backtick, a three-run in prose, an asterisk in a glob and an unclosed bold survive; and every demotion is listed

@@ -1,5 +1,5 @@
 # Sequence: the pairing links
-**Requirements:** R81, R82, R83, R84, R85, R86, R87, R355, R357, R360
+**Requirements:** R81, R82, R83, R84, R85, R86, R355, R357, R360, R417, R418
 
 How the bracket structure is recovered from a flat array, and how the answer is
 checked rather than believed.
@@ -7,20 +7,21 @@ checked rather than believed.
 ## 1. Recording, and answering
 
 1. The context builds and serves the links
-   1.1. During the parse, an `Opener` is appended and becomes the context currently
-        open
-   1.2. When its `Closer` is appended, the context records the pair **both ways** —
-        opener to closer, closer to opener
-   1.3. Every node appended while that opener is open records it as its **enclosing
+   1.1. The parse appends an `Opener` and parses its group, and records no link: every
+        link is a fact the array implies (R422). `Done` binds the context to the
+        document, unbuilt
+   1.2. On the first read, the context walks the array (diagram 2's walk, its own
+        copy) and records each pair **both ways** — opener to closer, closer to opener
+   1.3. The same walk gives every node inside a group that opener as its **enclosing
         opener**; an opener records the one enclosing *it*
-   1.4. When the parse ends, the context stamps itself with the document's
-        structural generation
+   1.4. The same walk gives each separator its opener, and the opener its
+        **separators**, in document order
    1.5. A consumer asks for a node's enclosing opener
         1.5.1. The context reads the document's generation — and **inside a
                mutation window that read refuses**, which reaches this index
                without the context having written a guard
         1.5.2. Stamps equal: the links stand and are used
-        1.5.3. Stamps differ: the context rebuilds from the document's nodes and
+        1.5.3. Stamps differ, or the context was never built: it rebuilds from the document's nodes and
                re-stamps with the generation it just read
    1.6. `Doc` learns nothing of any of this — no registration, no callback. A
         document with no brackets carries no links rather than two dead maps
@@ -46,6 +47,14 @@ checked rather than believed.
                it, when that opener's group is in code mode, pairs with the nearest
                opener further down that it closes; every opener above that one leaves
                the stack unpaired, as the parse ended them there (R356)
+   2.3a. A heredoc's links take a queue beside the stack
+        2.3a.1. An `Announcement` joins the queue, and records its enclosing opener as any
+                node does
+        2.3a.2. An opener met while the queue is not empty — a newline, or empty — is the
+                oldest announcement's body: it leaves the queue, and the two are linked
+                both ways
+        2.3a.3. Inside a body only a closer agreeing with that announcement, under the
+                form whose `OpenRegex` matches its text whole, is a marker; it pops the body
    2.4. No index is consulted anywhere in this, which is what makes the answer
         independent of the one it checks
    2.5. It must agree with what the context reports. **That is the point** — an

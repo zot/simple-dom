@@ -125,7 +125,7 @@ func (st *ParserState) Advance(n int) {
 	st.text.loc.length = st.pos - start
 }
 
-// CRC: crc-ParserState.md | R158, R225
+// CRC: crc-ParserState.md | R158
 //
 // Last returns the most recently emitted node, or nil before any — the live text
 // run when the walk is inside one, a marker just after one was emitted. One node,
@@ -155,16 +155,16 @@ func (st *ParserState) At(pos, length int) Loc {
 // live one is the aliasing shape O2 and O21 already record.
 func (st *ParserState) NodeCount() int { return len(st.out) }
 
-// CRC: crc-ParserState.md | Seq: seq-collaborate.md#1.6 | R76, R77, R156, R225
+// CRC: crc-ParserState.md | Seq: seq-collaborate.md#1.6 | R76, R77, R156, R421
 //
 // Emit appends n, advances past it, and ends the live text run — the next declined
 // byte starts a new one, so a text run is everything between two markers (R76) and
 // the array is in document order without anyone ordering it. The width comes from
 // the node's own location, so the two cannot disagree.
 //
-// R225, stated rather than guarded: a parser never emits a node over bytes already
-// in the live run. None does — each is offered every position and never backs up —
-// but the walk relies on it, since the run is not shrunk here.
+// R421, stated rather than guarded: a parser never emits a node over bytes already
+// in the live run. None does — a parser that backs up does so through Rewind or
+// Retext — but the walk relies on it, since the run is not shrunk here.
 func (st *ParserState) Emit(n Node) {
 	st.append(n)
 	st.pos += n.Location().Length()
@@ -178,9 +178,9 @@ func (st *ParserState) append(n Node) { st.out = append(st.out, n) }
 // Rewind drops the nodes past count, moves the position back to pos, and makes the
 // last remaining node the live text run again when it is a Text — so the bytes re-read
 // from there extend it as declined bytes do. After a rewind to a marker there is no
-// live run and the next declined byte starts one. This is the one way back, and it is
-// what keeps R225 true for the one parser that backs up: the bracket parser demoting
-// an opener never closed.
+// live run and the next declined byte starts one. With Retext it is one of the two
+// ways back, and both keep R421 true for the parser that backs up: the bracket parser
+// demoting an opener never closed.
 func (st *ParserState) Rewind(count, pos int) {
 	st.out = st.out[:count]
 	st.pos = pos
@@ -188,4 +188,46 @@ func (st *ParserState) Rewind(count, pos int) {
 	if count > 0 {
 		st.text, _ = st.out[count-1].(*Text) // nil unless what remains ends in a run
 	}
+}
+
+// CRC: crc-ParserState.md | Seq: seq-parse.md#4.6.3 | R76, R420, R421
+//
+// Retext turns n, a marker already emitted, into text where it stands, joined with the
+// text runs on either side into ONE, so a run is still everything between two markers
+// (R76). The run before it, when there is one, is extended in place rather than
+// replaced, so a reference to it — a demotion anchored there — stays good. The joined
+// run is the live one when it is last, and is returned, so a caller can anchor a
+// record to it. n is sought from the end, since the one caller retexts an announcement
+// on the line just read.
+func (st *ParserState) Retext(n Node) *Text {
+	i := len(st.out) - 1
+	for i >= 0 && st.out[i] != n {
+		i--
+	}
+	if i < 0 {
+		panic("sdom: Retext: the node is not in this parse's array")
+	}
+	lo, hi := i, i+1
+	if hi < len(st.out) {
+		if _, ok := st.out[hi].(*Text); ok {
+			hi++
+		}
+	}
+	last := st.out[hi-1].Location()
+	end := last.Offset() + last.Length()
+	var run *Text
+	if lo > 0 {
+		run, _ = st.out[lo-1].(*Text)
+	}
+	if run != nil {
+		start := run.loc.Offset()
+		run.text, run.loc.length = st.src[start:end], end-start
+		lo--
+	} else {
+		start := n.Location().Offset()
+		run = NewText(st.src[start:end], st.At(start, end-start))
+	}
+	st.out = append(append(st.out[:lo], run), st.out[hi:]...)
+	st.text, _ = st.out[len(st.out)-1].(*Text)
+	return run
 }

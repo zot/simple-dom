@@ -1,5 +1,5 @@
 # Parser
-**Requirements:** R159, R160, R165, R166, R192
+**Requirements:** R159, R160, R165, R166, R192, R422
 
 What recognizes something at the head of the input. An interface, because the walk
 holds one and a language composes several.
@@ -24,9 +24,11 @@ holds one and a language composes several.
 - **`Done` is a callback so the caller needs no knowledge.** It fires once the
   document is built, which is the only moment a derived index can bind to it — the
   nodes exist before the document does
-- **A parser records nothing while it parses.** Whatever it could record is already
-  implied by the array it is building, so a parse-time copy is a second statement of
-  one fact, and a second statement can disagree with the first
+- **A parser records no fact the array implies** (R422). Whatever the context answers
+  from is already implied by the array it is building, so a parse-time copy is a second
+  statement of one fact, and a second statement can disagree with the first. State that
+  only steers the parse, read by nothing once it ends, is not a record: a recursion
+  stack, the bracket parser's heredoc queue and its memory of failed bodies
 - **`NodeType` returns two values.** One string would conflate *no node here* with
   *a node whose group carries no kind*, and those are different claims — the same
   reason a location's offset is stored biased so absence is not offset 0

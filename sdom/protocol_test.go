@@ -288,3 +288,70 @@ func TestADelegateTakingTheLoopHidesPositionsFromTheOuterParser(t *testing.T) {
 		t.Fatalf("nodes %q, want %q", got, want)
 	}
 }
+
+// retexter emits an announcement "<<" at 1 and, at retextAt, turns it back into text —
+// emitting an opener "(" there first when paren is set, advancing one byte after when it
+// is not.
+type retexter struct {
+	retextAt int
+	paren    bool
+	ann      Node
+}
+
+func (r *retexter) Parse(st *ParserState) {
+	switch st.Pos() {
+	case 1:
+		r.ann = NewAnnouncement("<<", st.At(1, 2))
+		st.Emit(r.ann)
+	case r.retextAt:
+		if r.paren {
+			st.Emit(NewOpener("(", st.At(st.Pos(), 1)))
+			st.Retext(r.ann)
+			return
+		}
+		st.Retext(r.ann)
+		st.Advance(1)
+	}
+}
+func (r *retexter) NodeType(*ParserState) (string, bool) { return "", false }
+func (r *retexter) Done(*Doc)                            {}
+
+// CRC: crc-ParserState.md | Seq: seq-parse.md#4.6.3 | R420, R421
+//
+// Retext joins the marker with the runs on either side into one run, so a run is still
+// everything between two markers, and the joined run is the live one when it is last.
+func TestRetextTurnsAMarkerIntoTextWhereItStands(t *testing.T) {
+	src := "a<<b("
+	d := Parse(src, 0, &retexter{retextAt: 4, paren: true})
+	if got, want := renders(d), []string{"a<<b", "("}; !slices.Equal(got, want) {
+		t.Fatalf("nodes %q, want %q", got, want)
+	}
+	if _, ok := d.Nodes()[0].(*Text); !ok {
+		t.Errorf("the joined run is a %T, want a Text", d.Nodes()[0])
+	}
+	checkTiles(t, d, src)
+
+	src = "a<<bcd"
+	d = Parse(src, 0, &retexter{retextAt: 4})
+	if got, want := renders(d), []string{"a<<bcd"}; !slices.Equal(got, want) {
+		t.Fatalf("nodes %q, want %q: the joined run must be live", got, want)
+	}
+	checkTiles(t, d, src)
+}
+
+// checkTiles asserts the nodes tile src in order, each rendering its own span.
+func checkTiles(t *testing.T, d *Doc, src string) {
+	t.Helper()
+	at := 0
+	for i, n := range d.Nodes() {
+		l := n.Location()
+		s, _ := n.Render()
+		if l.Offset() != at || !l.Faithful() || src[l.Offset():l.Offset()+l.Length()] != s {
+			t.Errorf("node %d %q does not tile at %d faithfully", i, s, at)
+		}
+		at = l.Offset() + l.Length()
+	}
+	if at != len(src) {
+		t.Errorf("tiling ends at %d of %d", at, len(src))
+	}
+}
