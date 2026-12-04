@@ -150,7 +150,8 @@ tiles it
 **Alarm:** 14
 **Fire alarm:** compare the closer by prefix — `matchAt(src, pos, opened)` alone, without the pattern equality. Red: the three-run inside the two-span closes it early — the parity inversion that lost 41 of 58 entries. (Until 2026-09-05 the injection was clearing a `Lookahead` field, since retired.)
 **Inject:** sdom/bracket_parser.go:BracketParser.matchCloser
-**Pulled:** 2026-09-25 — re-pulled after R358 added a pattern branch to `matchCloser`; rang: the markdown rejected-run tests (`0 unpaired closers, want the three-run`), the fixture test, and R355's rejected-run test. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: re-pulled by hand after Item 8 rewrote the site; rang: the prefix comparison rang in four tests across both packages — this one, the reject test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `TestARunClosesOnlyWithARunOfItsOwnLength` on the three-run-inside-a-two-span case, only that test. **Past the list, same day:** disabling `skipOtherRun` whole rang here and in `TestBacktickRuns` (`items 3, want 4`; an opener with no closer); dropping `lookOK`'s end-of-input clause rang in three tests, the last-byte closer among them. Both are now named by this alarm's neighbours rather than by luck.
+@alarm-hash: 22971bd46a1fcf61
+**Pulled:** 2026-12-04 — Red, as briefed. Comparing the closer by prefix failed `TestARunClosesOnlyWithARunOfItsOwnLength` on its two-run span holding a three-run, with the rejected-run tests in both packages and the tilde fence's test. The first run made `TestARejectedRunEndsItsGroupInTheIndex` panic on a nil closer pointer passed as a `Node`, which aborted the package before this test ran; that test now checks the pointer first and reports `the paren's closer is <nil>`, and on the rerun this test rang. Restored; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R358 added a pattern branch to `matchCloser`; rang: the markdown rejected-run tests (`0 unpaired closers, want the three-run`), the fixture test, and R355's rejected-run test. Previously 2026-09-05 — pulled again after the simplifier restructured the site; rang. Earlier the same day: re-pulled by hand after Item 8 rewrote the site; rang: the prefix comparison rang in four tests across both packages — this one, the reject test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `TestARunClosesOnlyWithARunOfItsOwnLength` on the three-run-inside-a-two-span case, only that test. **Past the list, same day:** disabling `skipOtherRun` whole rang here and in `TestBacktickRuns` (`items 3, want 4`; an opener with no closer); dropping `lookOK`'s end-of-input clause rang in three tests, the last-byte closer among them. Both are now named by this alarm's neighbours rather than by luck.
 
 ## Test: the closer is the opener's own bytes, not its length class
 **Purpose:** R291 — `CloseIsOpen` compares text
@@ -236,7 +237,8 @@ tiles it
 **Alarm:** 21
 **Fire alarm:** ignore the flag — treat the longer run as content. Red: the three-run is inside one text node and nothing is unpaired.
 **Inject:** sdom/bracket_parser.go:BracketParser.otherRun
-**Pulled:** 2026-09-05 — rang: this test, the emphasis test and the carve's closes-nothing test — the three-run became content and nothing was unpaired.
+@alarm-hash: c0d2189d66afc6b8
+**Pulled:** 2026-12-04 — Red, as briefed. Ignoring `RejectLongerCloses` in `otherRun` failed `TestRejectLongerClosesEndsTheGroupOnALongerRun` (`0 unpaired closers, want the three-run alone`), `TestARejectedRunEndsItsGroupInTheIndex`, the line-head longer-run test, and the markdown emphasis, never-closed and tilde tests. Pulled after the index test stopped panicking; before, the panic aborted the package. Restored; `cmp` clean. *Earlier —* 2026-09-05 — rang: this test, the emphasis test and the carve's closes-nothing test — the three-run became content and nothing was unpaired.
 
 ## Test: an opener never closed is demoted to text
 **Purpose:** R346, R349 — a `DemoteUnclosed` group reaching end of input rewinds, the markers it enclosed are read, and the demotion is recorded
@@ -313,8 +315,8 @@ tiles it
 **Code:** sdom/parser_test.go
 **Fire alarm:** drop the `BeforeOpen` test from `matchGroupOpen`. Red: `(f-exists? x)` opens a char group at `?`, and inside the vector `a?` does too — both places, because both find openers through the one function.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
-@alarm-hash: fb86a290adf560b1
-**Pulled:** 2026-12-04 — re-pulled after #47 added the `Owner` check at the head of the site; rang: `(f-exists? x)` and `[a? ?]]` opened a char group at `?` in both the `Open` and `OpenRegex` forms, only this test. Pulled by hand with a file backup, restored and compared clean. *Earlier —* 2026-09-27 — rang: this test, `(f-exists? x)` and `[a? ?]]` for both `Open` and `OpenRegex` (a char group at `a?`, closing on the space), and the shell test on four in-word sources.
+@alarm-hash: 544bbfb648c3cede
+**Pulled:** 2026-12-04 — Red, as briefed. Dropping the `BeforeOpen` test from `matchGroupOpen` failed `TestBeforeOpenFlanksAnOpenerWhereverItIsMatched`, `(f-exists? x)` and `[a? ?]]` each opening a char group at `?`, for literal `Open` and `OpenRegex` alike; also the Shell comment test (`#` mid-word opened) and the JavaScript regex test (division read as a literal). Restored; `cmp` clean. *Earlier —* 2026-12-04 — re-pulled after #47 added the `Owner` check at the head of the site; rang: `(f-exists? x)` and `[a? ?]]` opened a char group at `?` in both the `Open` and `OpenRegex` forms, only this test. Pulled by hand with a file backup, restored and compared clean. *Earlier —* 2026-09-27 — rang: this test, `(f-exists? x)` and `[a? ?]]` for both `Open` and `OpenRegex` (a char group at `a?`, closing on the space), and the shell test on four in-word sources.
 **Alarm:** 12
 
 ## Test: a BeforeOpen that does not compile is a construction error
@@ -350,8 +352,8 @@ tiles it
 **Alarm:** 23
 **Fire alarm:** let `bounded` ignore `LineBound`. Red: with the flag, `<` closes on the next line's `>`, exactly as without it.
 **Inject:** sdom/bracket_parser.go:bounded
-@alarm-hash: d29f3b25fe6fe257
-**Pulled:** 2026-12-01 — rang: with the flag, `<` closed on the next line's `>` around `(c)`, 0 demoted, as without it; nothing else objected.
+@alarm-hash: 40638e2fc197921c
+**Pulled:** 2026-12-04 — Red, as briefed. Letting `bounded` ignore `LineBound` failed `TestALineBoundEndsAGroupAtANewline`: `<` closed on the next line's `>`, `0 demoted`. Only that test. Restored; `cmp` clean. *Earlier —* 2026-12-01 — rang: with the flag, `<` closed on the next line's `>` around `(c)`, 0 demoted, as without it; nothing else objected.
 
 ## Test: LineBound and BeforeOpenSkipsSpace without their partners are construction errors
 **Purpose:** R374 — each is refused by `Check` and panics `NewBracketParser`, naming the flag
@@ -374,8 +376,8 @@ tiles it
 **Alarm:** 25
 **Fire alarm:** remove the `Owner` check from `matchGroupOpen`. Red: `@` opens a group in all three sources, and `NodeType` reports it.
 **Inject:** sdom/bracket_parser.go:BracketParser.matchGroupOpen
-@alarm-hash: fb86a290adf560b1
-**Pulled:** 2026-12-04 — rang: without the `Owner` check in `matchGroupOpen`, `@` opened a group in all three sources (`;` closed it, and in `( @ )` it went unpaired), and `NodeType` answered at `@`, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.
+@alarm-hash: 544bbfb648c3cede
+**Pulled:** 2026-12-04 — Red, as briefed. Removing the `Owner` check from `matchGroupOpen` failed `TestAnOwnedGroupIsNeverMatched` in all three sources (the owned `@` and `;` matched, and `NodeType` reported at `@`), and `TestAnIndentedCodeRegionIsOneGroup`'s mixed case. Restored; `cmp` clean. *Earlier —* 2026-12-04 — rang: without the `Owner` check in `matchGroupOpen`, `@` opened a group in all three sources (`;` closed it, and in `( @ )` it went unpaired), and `NodeType` answered at `@`, only this test. Pulled by hand on the uncommitted site with a file backup, restored and compared clean.
 
 ## Test: LineHead keeps an opener at a line head
 **Purpose:** R401 — with `LineHead`, an opener matches only with spaces or tabs alone before it on its line

@@ -604,7 +604,11 @@ func TestARejectedRunEndsItsGroupInTheIndex(t *testing.T) {
 		s, _ := n.Render()
 		return s
 	}
-	if got := render(ctx.Closer(ns[0])); got != ")" {
+	got := "<nil>" // a nil *Closer is a non-nil Node, so test it before render sees it
+	if c := ctx.Closer(ns[0]); c != nil {
+		got = render(c)
+	}
+	if got != ")" {
 		t.Errorf("the paren's closer is %s, want )", got)
 	}
 	var rest Node // the text after the rejected run, inside the paren again
