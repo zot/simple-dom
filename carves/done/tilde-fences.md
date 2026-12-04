@@ -48,7 +48,7 @@ the opener and the closer match only with spaces or tabs alone before them on th
 ## Status
 
 - [x] ~~**Item 1 — tilde fences in `LangMarkdown`.**~~ **LANDED (2026-12-04 — `#48`.)**
-- [ ] **Item 2 — mini-spec is told.** **OPEN (not queued.)**
+- [x] ~~**Item 2 — mini-spec is told.**~~ **SENT (mini-spec, 2026-12-04.)**
 
 ## Decisions
 
@@ -70,7 +70,7 @@ fence's rule by decision (R393), so the two fences agree.
 
 **Item 1** — in `sdom`, the line-head field; in `sdom/schema`, a group for fences of three
 or more tildes that sets it, placed before the strike group, kind `code`, its body raw.
-[specs/markdown.md](../specs/markdown.md) gains the fence beside the backtick one, R393's list of groups is retired
+[specs/markdown.md](../../specs/markdown.md) gains the fence beside the backtick one, R393's list of groups is retired
 for one that includes it, and the strike group's comment stops being the reason a `~~~`
 fence works.
 
