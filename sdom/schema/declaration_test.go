@@ -451,3 +451,32 @@ func TestShellsFunctionKeywordForm(t *testing.T) {
 		check(t, tc.name, tc.src, &sdom.LangShell, Shell, tc.want)
 	}
 }
+
+// CRC: crc-ShellSchema.md, crc-BracketLang.md | R426
+// Carve Item 2's four-function script: a body is raw, so an apostrophe or a # in it
+// changes nothing after it. Without heredocs the apostrophe in one's body hid two and
+// three and swallowed the comment between them.
+func TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema(t *testing.T) {
+	src := "one() {\n  cat <<EOF\nit's $x\nEOF\n}\n# CRC: crc-Shell.md\n" +
+		"two() {\n  echo two\n}\n" +
+		"three() {\n\tcat <<-'END'\n\tisn't # not a comment\n\tEND\n}\n" +
+		"four() {\n  echo $((1<<2)) <<<\"y\"\n}\n"
+	check(t, "four functions", src, &sdom.LangShell, Shell, "[one] [two] [three] [four] ")
+	d, ctx := parse(src, 0, &sdom.LangShell)
+	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+		t.Errorf("%d unclosed, %d unpaired, want none", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	}
+	var comments []string
+	nodes := d.Nodes()
+	for i, n := range nodes {
+		if o, ok := n.(*sdom.Opener); ok {
+			if s, _ := o.Render(); s == "#" {
+				body, _ := nodes[i+1].Render()
+				comments = append(comments, body)
+			}
+		}
+	}
+	if len(comments) != 1 || comments[0] != " CRC: crc-Shell.md" {
+		t.Errorf("comments %q, want the CRC line alone", comments)
+	}
+}

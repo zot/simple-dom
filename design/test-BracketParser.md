@@ -421,7 +421,7 @@ tiles it
 
 ## Test: a heredoc body follows its line, oldest first
 **Purpose:** R407, R408, R409 — an announcement queues, a newline at any depth opens the oldest body, and its closing line agrees with it
-**Input:** a shell table with the two forms of carve Item 2 (`<<-` before `<<`); sources `cat <<EOF | while read l; do\nbody don't\nEOF\n\techo "$l"\ndone\n`, `cat <<a | cat <<b\none\na\ntwo\nb\n`, `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `f() {\n\tcat <<-'END'\n\tit's raw\n\tEND\n}\n` and the empty body `cat <<EOF\nEOF\n`
+**Input:** `LangShell`, whose two forms are [test-Languages.md](test-Languages.md)'s; sources `cat <<EOF | while read l; do\nbody don't\nEOF\n\techo "$l"\ndone\n`, `cat <<a | cat <<b\none\na\ntwo\nb\n`, `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `f() {\n\tcat <<-'END'\n\tit's raw\n\tEND\n}\n` and the empty body `cat <<EOF\nEOF\n`
 **Expected:** `render == src`; each announcement is an `Announcement`; each body is an `Opener` holding the newline, one `Text` of the body (none when empty) and a `Closer` holding the closing line, `\tEND` with its tab; in the first, the body sits inside the `while`, `do` is its separator and `done` pairs with it; in the second and third, `a`'s body comes first and `b`'s second
 **Refs:** crc-BracketParser.md, seq-parse.md#4.4, seq-parse.md#4.5
 **Code:** sdom/parser_test.go
@@ -433,7 +433,7 @@ tiles it
 
 ## Test: nothing queues or opens inside a restricted group
 **Purpose:** R408 — a newline inside a string on the announcement line opens nothing, and an announcement inside a string or a comment is text
-**Input:** the shell table of the body test; sources `cat <<EOF "a\nb"\nbody\nEOF\n`, `echo "<<EOF"\nx='q'\n` and `# <<EOF\nx='q'\n`
+**Input:** `LangShell`; sources `cat <<EOF "a\nb"\nbody\nEOF\n`, `echo "<<EOF"\nx='q'\n` and `# <<EOF\nx='q'\n`
 **Expected:** in the first, the string holds `a\nb` and the body opens at the newline after it; in the other two there is no `Announcement`, and the `'q'` string pairs
 **Refs:** crc-BracketParser.md, seq-parse.md#4
 **Code:** sdom/parser_test.go
@@ -445,7 +445,7 @@ tiles it
 
 ## Test: a closing line agrees and ends its line
 **Purpose:** R409 — a body's closer is a whole line agreeing with its announcement
-**Input:** the shell table; sources `cat <<EOF\nEOFX\nEOF\n`, `cat <<EOF\nX EOF\nEOF\n`, `cat <<A\nB\nA\n`, `cat <<EOF\n\tEOF\nEOF\n` (a tab before the delimiter under `<<`) and `cat <<EOF\nEOF x\nEOF\n`
+**Input:** `LangShell`; sources `cat <<EOF\nEOFX\nEOF\n`, `cat <<EOF\nX EOF\nEOF\n`, `cat <<A\nB\nA\n`, `cat <<EOF\n\tEOF\nEOF\n` (a tab before the delimiter under `<<`) and `cat <<EOF\nEOF x\nEOF\n`
 **Expected:** each body's text holds every line before the last, and its closer is the last line alone
 **Refs:** crc-BracketParser.md, seq-parse.md#4.4.1
 **Code:** sdom/parser_test.go
@@ -457,7 +457,7 @@ tiles it
 
 ## Test: a comment on the announcement line opens the body empty
 **Purpose:** R410 — a closer ending in a newline, emitted while bodies wait, is followed by the body with an empty opener
-**Input:** the shell table; source `cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n`
+**Input:** `LangShell`; source `cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n`
 **Expected:** the comment's `Closer` is `\n`; next an `Opener` with empty text, the body `body don't\n`, and the `Closer` `EOF`; `m`'s parens and braces pair; the array tiles the source and every node is faithful
 **Refs:** crc-BracketParser.md, seq-parse.md#4.3.2
 **Code:** sdom/parser_test.go
@@ -469,7 +469,7 @@ tiles it
 
 ## Test: a body never closed gives its announcement back
 **Purpose:** R411, R420 — the body rewinds, the announcement becomes text where it stands, and nothing after it is re-read
-**Input:** the shell table; sources `x=$((1<<2))\ny='q'\n` and `if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n`
+**Input:** `LangShell`; sources `x=$((1<<2))\ny='q'\n` and `if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n`
 **Expected:** no `Announcement` survives; `1<<2` is one `Text` between the inner parens; in the second, `then` is a `Separator`, `fi` pairs with `if`, and both functions' brackets pair; `Demoted` names `<<2`, its run `1<<2`, at offset 1
 **Refs:** crc-BracketParser.md, crc-ParserState.md, seq-parse.md#4.6
 **Code:** sdom/parser_test.go
@@ -481,7 +481,7 @@ tiles it
 
 ## Test: failed bodies cost linear time
 **Purpose:** R412 — a failed scan is remembered, so a later body that could only fail the same way does not scan
-**Input:** the shell table; `x=$((y<<2))\n` repeated 2,000 and 4,000 times, each parsed three times, the fastest kept
+**Input:** `LangShell`; `x=$((y<<2))\n` repeated 2,000 and 4,000 times, each parsed three times, the fastest kept
 **Expected:** the 4,000-line parse takes under three times the 2,000-line one (linear is about two, the quadratic scan about four)
 **Refs:** crc-BracketParser.md, seq-parse.md#4.6.1
 **Code:** sdom/parser_test.go
@@ -505,7 +505,7 @@ tiles it
 
 ## Test: a give-back inside a demoting group keeps its rewind true
 **Purpose:** R346, R349, R411 — a body given back from inside a demoting group opened after its announcement leaves that group's rewind, its queue and the demotion records right
-**Input:** the shell table with a demoting code group `[` … `]` added; source `cat <<Z [\nbody\nmore\n`
+**Input:** a copy of `LangShell` with a demoting code group `[` … `]` added; source `cat <<Z [\nbody\nmore\n`
 **Expected:** one `Text` over the whole source; `Demoted` holds `<<Z` at offset 4, then `[` at offset 8, both anchored to that run
 **Refs:** crc-BracketParser.md, seq-parse.md#4.6
 **Code:** sdom/parser_test.go
@@ -517,14 +517,14 @@ tiles it
 
 ## Test: an announcement on a last line stays one
 **Purpose:** R413 — an announcement with no newline after it opens no body
-**Input:** the shell table; source `cat <<EOF`
+**Input:** `LangShell`; source `cat <<EOF`
 **Expected:** `Text` `cat `, then the `Announcement` `<<EOF`; `Body` of it is nil; nothing is demoted
 **Refs:** crc-BracketParser.md, seq-parse.md#4.8
 **Code:** sdom/parser_test.go
 
 ## Test: NodeType reports announcements and bodies
 **Purpose:** R414 — an announcement is a marker with no kind; a body's opener carries its form's `Kind`
-**Input:** the shell table with `Kind: "heredoc"` on both forms; source `cat <<EOF\nx\nEOF\n`, `NodeType` asked at `<<` and at the first newline after the announcement is emitted
+**Input:** `LangShell`, whose forms both carry `Kind: "heredoc"`; source `cat <<EOF\nx\nEOF\n`, `NodeType` asked at `<<` and at the first newline after the announcement is emitted
 **Expected:** `("", true)` at `<<`; `("heredoc", true)` at the newline
 **Refs:** crc-BracketParser.md
 **Code:** sdom/parser_test.go
@@ -532,7 +532,7 @@ tiles it
 ## Test: heredoc forms are checked at construction
 **Purpose:** R415 — a form with an empty or uncompilable pattern, or with disagreeing named groups, is a construction error naming the form
 **Input:** tables with one form each: an empty `OpenRegex`; an empty `CloseRegex`; `OpenRegex: "<<("`; `OpenRegex: "<<(?P<d>\\w+)"` with `CloseRegex: "(?P<e>\\w+)"`
-**Expected:** `Check` returns an error naming the form for each, and `NewBracketParser` panics with it; the shell table checks clean
+**Expected:** `Check` returns an error naming the form for each, and `NewBracketParser` panics with it; `LangShell` checks clean
 **Refs:** crc-BracketLang.md
 **Code:** sdom/parser_test.go
 **Alarm:** 36

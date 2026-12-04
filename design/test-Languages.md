@@ -16,7 +16,7 @@ day it is added, is set by at least one group, and `AllowedInner` is seen in all
 **Fire alarm:** drop `LineHeadUnbound` from markdown's backtick and tilde groups, its only users. Red: `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside the fence fixture tests. Dropped from one group alone, the field is still live and this test stays green.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
 @alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, with the brief corrected first. Since #48 the tilde group also sets `LineHeadUnbound`, so dropping it from the backtick group alone left this test green (the run went red only through `TestAnOpenerNeverClosedIsText`); the brief now drops it from both groups. So injected, this test failed with `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside `TestAnOpenerNeverClosedIsText` and `TestATildeFenceHidesItsBody`'s blank-line case. Restored; `cmp` clean. *Earlier —* 2026-09-25 — rang: this test, naming `LineHeadUnbound`, and `TestAnOpenerNeverClosedIsText`.
+**Pulled:** 2026-12-04 — Red, re-pulled by hand after #50 moved this test's table list into `shippedTables`, shared with the `Heredoc` field test. Dropping `LineHeadUnbound` from the backtick and tilde groups failed it with `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside `TestAnOpenerNeverClosedIsText` and `TestATildeFenceHidesItsBody`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, with the brief corrected first. Since #48 the tilde group also sets `LineHeadUnbound`, so dropping it from the backtick group alone left this test green (the run went red only through `TestAnOpenerNeverClosedIsText`); the brief now drops it from both groups. So injected, this test failed with `LineHeadUnbound is exercised by no shipped table, so it is dead code`, beside `TestAnOpenerNeverClosedIsText` and `TestATildeFenceHidesItsBody`'s blank-line case. Restored; `cmp` clean. *Earlier —* 2026-09-25 — rang: this test, naming `LineHeadUnbound`, and `TestAnOpenerNeverClosedIsText`.
 
 ## Test: Go
 **Purpose:** R59, R62 — comments and strings as groups, not special cases
@@ -88,8 +88,58 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop `BeforeOpen` from the `#` group. Red: the four in-word sources open a comment, and `${#x}` leaves `{` unclosed.
 **Inject:** sdom/lang.go:LangShell
-**Pulled:** 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
+@alarm-hash: 533b714fd6a43cf1
+**Pulled:** 2026-12-04 — Red, re-pulled by hand after #50 added the heredoc forms to `LangShell`. Dropping `BeforeOpen` from the `#` group failed this test on `a#b`, `$#`, `${#x}` (its `}` inside the comment) and `"a"#b`. R121's field test no longer rings: `BeforeOpen` now has other users, JavaScript's regex group among them. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
 **Alarm:** 3
+
+## Test: LangShell's heredoc forms
+**Purpose:** R423, R424 — every announcement shape `LangShell` reads, and each form's closing line
+**Input:** `LangShell` over `cat <<EOF\na\nEOF\n`, `cat << 'EOF'\na\nEOF\n`, `cat <<"EOF"\na\nEOF\n`, `cat <<\EOF\na\nEOF\n`, `f() {\n\tcat <<-END\n\ta\n\tEND\n}\n`, `cat <<EOF\n\tEOF\nEOF\n` and `cat <<-EOF\n \tEOF\nEOF\n`
+**Expected:** each announces one body, `NodeType` reports `heredoc` at the newline that opens it, and a quoted delimiter is closed by the bare word; the `<<-` body in `f` closes at its tab-indented `END` and the braces pair around it; under `<<` a tab before `EOF`, and under `<<-` a space, leave that line in the body, which closes at the last line
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Fire alarm:** drop the tabs from the `<<-` form's closing line, so it closes like `<<`. Red: the `f` case gives its body back, and `\tEND` is code.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 533b714fd6a43cf1
+**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping the tabs from the `<<-` form's closing line failed `TestLangShellsHeredocForms` on the `f` case alone, and with it `TestAHeredocBodyFollowsItsLineOldestFirst` on its own `<<-'END'` source (2 unclosed, 1 demoted) and the four-function script (2 unclosed), whose `three` closes on a tab-indented `END`. Restored from a file copy; `cmp` clean.
+**Alarm:** 8
+
+## Test: a here-string announces nothing
+**Purpose:** R425 — both forms' `BeforeOpen` keeps `<<<` out
+**Input:** `LangShell` over `cat <<<"x"\nx\n` and `cat <<<x\nx\n`
+**Expected:** no announcement and no body in either; the first holds a `"` group, and the line `x` is text in both
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Fire alarm:** drop `BeforeOpen` from both of `LangShell`'s forms. Red: each source announces at its second `<`, the line `x` closes a body, and the first loses its string group; the `Heredoc` field test names `BeforeOpen` too.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 533b714fd6a43cf1
+**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping `BeforeOpen` from both forms failed `TestAHereStringAnnouncesNothing` on both sources: each announced at its second `<` and the line `x` closed a body (`T"cat <" A"<<\"x\"" O"\n" C"x" T"\n"`, the string group gone), and `TestEveryFieldOfHeredocIsLiveSomewhere` named `Heredoc.BeforeOpen is exercised by no shipped table`. Restored from a file copy; `cmp` clean.
+**Alarm:** 9
+
+## Test: a heredoc body hides what it holds from the shell schema
+**Purpose:** R426 — a body is raw, so an apostrophe or a `#` inside it changes nothing after it; carve Item 2's four-function script
+**Input:** `schema.Shell` over `LangShell` and this script, whose first body holds an apostrophe and a `$x`, whose third is a `<<-'END'` body holding `isn't # not a comment` above a tab-indented `END`, and whose last function holds a shift and a here-string:
+`one() {\n  cat <<EOF\nit's $x\nEOF\n}\n# CRC: crc-Shell.md\ntwo() {\n  echo two\n}\nthree() {\n\tcat <<-'END'\n\tisn't # not a comment\n\tEND\n}\nfour() {\n  echo $((1<<2)) <<<"y"\n}\n`
+**Expected:** `one`, `two`, `three` and `four` are declared, every brace pairs, the `# CRC:` line is the one comment group, and the round trip is exact
+**Refs:** crc-BracketLang.md, crc-ShellSchema.md
+**Code:** sdom/schema/declaration_test.go
+**Fire alarm:** drop `Heredocs` from `LangShell`. Red: the apostrophe in the first body opens a string that closes at the quote before `END`, so `two` and `three` are not declared and the `# CRC:` line is no comment; `END'` opens another that closes at `isn't`, which leaves `# not a comment` a comment.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 533b714fd6a43cf1
+**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. With both forms commented out, the four-function script declared `[one] [four]` and its one comment was ` not a comment`, as predicted; thirteen tests rang in all, #49's heredoc tests among them now that they run on `LangShell`. The first run reported ten: `TestAnAnnouncementOnALastLineStaysOne` indexed an empty announcement list and its panic ended the binary before `TestNodeTypeReportsAnnouncementsAndBodies` ran. That test now fails rather than panics, and the rerun rang it too. Restored from a file copy; `cmp` clean.
+**Alarm:** 10
+
+## Test: every field of Heredoc is live somewhere
+**Purpose:** R427 — R121's assertion for the heredoc forms, which no group's field can stand in for: four of their names are a group's names too
+**Input:** every shipped table's `Heredocs`, the same tables the `BracketGroup` field test reads
+**Expected:** every field of `Heredoc`, read by reflection, is set by at least one form; a field live in no table is dead code, named as `Heredoc.` and the field
+**Refs:** crc-BracketLang.md
+**Code:** sdom/schema/fields_test.go
+**Fire alarm:** drop `Kind` from both of `LangShell`'s forms. Red: `Heredoc.Kind is exercised by no shipped table, so it is dead code`, while the `BracketGroup` test stays green on the groups' `Kind`. Dropped from one form alone, the field is still live and this test stays green.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 533b714fd6a43cf1
+**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping `Kind` from both forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` with `Heredoc.Kind is exercised by no shipped table, so it is dead code`, and `TestNodeTypeReportsAnnouncementsAndBodies` at the body's newline (`("", true)`, want `heredoc`); the `BracketGroup` field test stayed green. Dropped from the `<<-` form alone, the field test stayed green, as the brief says. Restored from a file copy; `cmp` clean.
+**Alarm:** 11
 
 ## Test: Lua long brackets at every level
 **Purpose:** R361 — a level-n long string or block comment closes only on a closer of level n

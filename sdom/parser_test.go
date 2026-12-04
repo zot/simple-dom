@@ -789,17 +789,6 @@ func TestUnderLineHeadALongerRunMidLineIsContent(t *testing.T) {
 
 // --- heredocs ---------------------------------------------------------------
 
-// heredocShell is LangShell with carve Item 2's two forms, `<<-` before `<<`, each
-// labelled so NodeType has a kind to report.
-func heredocShell() *BracketLang {
-	l := LangShell
-	l.Heredocs = []Heredoc{
-		{OpenRegex: `<<-[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `\t*(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
-		{OpenRegex: `<<[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
-	}
-	return &l
-}
-
 // assertHeredoc parses src with lang, checks the round trip and the tiling, and the
 // whole node stream against want.
 func assertHeredoc(t *testing.T, lang *BracketLang, src, want string) (*Doc, *BracketContext) {
@@ -839,7 +828,7 @@ func TestAHeredocBodyFollowsItsLineOldestFirst(t *testing.T) {
 		{"cat <<EOF\nEOF\n", `T"cat " A"<<EOF" O"\n" C"EOF" T"\n"`},
 	}
 	for _, c := range cases {
-		d, ctx := assertHeredoc(t, heredocShell(), c.src, c.want)
+		d, ctx := assertHeredoc(t, &LangShell, c.src, c.want)
 		if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 || len(ctx.Demoted()) != 0 {
 			t.Errorf("%q: %d unclosed, %d unpaired, %d demoted, want none", c.src,
 				len(ctx.Unclosed()), len(ctx.Unpaired()), len(ctx.Demoted()))
@@ -868,11 +857,11 @@ func TestAHeredocBodyFollowsItsLineOldestFirst(t *testing.T) {
 // A newline inside a string on the announcement line opens nothing, and an announcement
 // inside a string or a comment is text.
 func TestNothingQueuesOrOpensInsideARestrictedGroup(t *testing.T) {
-	assertHeredoc(t, heredocShell(), "cat <<EOF \"a\nb\"\nbody\nEOF\n",
+	assertHeredoc(t, &LangShell, "cat <<EOF \"a\nb\"\nbody\nEOF\n",
 		`T"cat " A"<<EOF" T" " O"\"" T"a\nb" C"\"" O"\n" T"body\n" C"EOF" T"\n"`)
-	assertHeredoc(t, heredocShell(), "echo \"<<EOF\"\nx='q'\n",
+	assertHeredoc(t, &LangShell, "echo \"<<EOF\"\nx='q'\n",
 		`T"echo " O"\"" T"<<EOF" C"\"" T"\nx=" O"'" T"q" C"'" T"\n"`)
-	assertHeredoc(t, heredocShell(), "# <<EOF\nx='q'\n",
+	assertHeredoc(t, &LangShell, "# <<EOF\nx='q'\n",
 		`O"#" T" <<EOF" C"\n" T"x=" O"'" T"q" C"'" T"\n"`)
 }
 
@@ -883,10 +872,10 @@ func TestNothingQueuesOrOpensInsideARestrictedGroup(t *testing.T) {
 func TestAClosingLineAgreesAndEndsItsLine(t *testing.T) {
 	for _, body := range []string{"EOFX\n", "X EOF\n", "\tEOF\n", "EOF x\n"} {
 		src := "cat <<EOF\n" + body + "EOF\n"
-		assertHeredoc(t, heredocShell(), src,
+		assertHeredoc(t, &LangShell, src,
 			fmt.Sprintf(`T"cat " A"<<EOF" O"\n" T%q C"EOF" T"\n"`, body))
 	}
-	assertHeredoc(t, heredocShell(), "cat <<A\nB\nA\n", `T"cat " A"<<A" O"\n" T"B\n" C"A" T"\n"`)
+	assertHeredoc(t, &LangShell, "cat <<A\nB\nA\n", `T"cat " A"<<A" O"\n" T"B\n" C"A" T"\n"`)
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#4.3.2 | R410
@@ -894,7 +883,7 @@ func TestAClosingLineAgreesAndEndsItsLine(t *testing.T) {
 // it with an empty opener.
 func TestACommentOnTheAnnouncementLineOpensTheBodyEmpty(t *testing.T) {
 	src := "cat <<EOF # note\nbody don't\nEOF\nm() { :; }\n"
-	d, ctx := assertHeredoc(t, heredocShell(), src,
+	d, ctx := assertHeredoc(t, &LangShell, src,
 		`T"cat " A"<<EOF" T" " O"#" T" note" C"\n" O"" T"body don't\n" C"EOF" T"\nm" O"(" C")" T" " O"{" T" :; " C"}" T"\n"`)
 	for i, n := range d.Nodes() {
 		l := n.Location()
@@ -911,10 +900,10 @@ func TestACommentOnTheAnnouncementLineOpensTheBodyEmpty(t *testing.T) {
 // A body never closed rewinds, its announcement becomes text where it stands, and
 // nothing after the announcement is re-read: `then` stays a separator inside `if`.
 func TestABodyNeverClosedGivesItsAnnouncementBack(t *testing.T) {
-	_, ctx := assertHeredoc(t, heredocShell(), "x=$((1<<2))\ny='q'\n",
+	_, ctx := assertHeredoc(t, &LangShell, "x=$((1<<2))\ny='q'\n",
 		`T"x=$" O"(" O"(" T"1<<2" C")" C")" T"\ny=" O"'" T"q" C"'" T"\n"`)
 	checkGivenBack(t, ctx)
-	_, ctx = assertHeredoc(t, heredocShell(), "if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n",
+	_, ctx = assertHeredoc(t, &LangShell, "if [ $((1<<2)) ]; then\n  f() { :; }\nfi\nk() { :; }\n",
 		`O"if" T" [ $" O"(" O"(" T"1<<2" C")" C")" T" ]; " S"then" T"\n  f" O"(" C")" T" " O"{" T" :; " C"}" T"\n" C"fi" T"\nk" O"(" C")" T" " O"{" T" :; " C"}" T"\n"`)
 	checkGivenBack(t, ctx)
 }
@@ -942,7 +931,7 @@ func TestFailedBodiesCostLinearTime(t *testing.T) {
 		best := time.Duration(1 << 62)
 		for range 3 {
 			start := time.Now()
-			parse(src, 0, heredocShell())
+			parse(src, 0, &LangShell)
 			best = min(best, time.Since(start))
 		}
 		return best
@@ -957,9 +946,9 @@ func TestFailedBodiesCostLinearTime(t *testing.T) {
 // A group demoted around an announcement puts the queue back with its rewind, so the
 // re-read queues the announcement afresh and its body pairs with it.
 func TestADemotionReReadsItsAnnouncementsAfresh(t *testing.T) {
-	l := heredocShell()
+	l := LangShell
 	l.Brackets = append([]BracketGroup{{Open: []string{"/"}, Close: "/", DemoteUnclosed: true, LineBound: true}}, l.Brackets...)
-	d, ctx := assertHeredoc(t, l, "/ cat <<a\nbody\na\nz\n",
+	d, ctx := assertHeredoc(t, &l, "/ cat <<a\nbody\na\nz\n",
 		`T"/ cat " A"<<a" O"\n" T"body\n" C"a" T"\nz\n"`)
 	if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
 		t.Errorf("%d unclosed, %d unpaired, want none", len(ctx.Unclosed()), len(ctx.Unpaired()))
@@ -975,9 +964,9 @@ func TestADemotionReReadsItsAnnouncementsAfresh(t *testing.T) {
 // rewind to where the opener now is, not where it was, must not open the given-back body
 // again, and must keep the announcement's record, in document order.
 func TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue(t *testing.T) {
-	l := heredocShell()
+	l := LangShell
 	l.Brackets = append([]BracketGroup{{Open: []string{"["}, Close: "]", DemoteUnclosed: true}}, l.Brackets...)
-	_, ctx := assertHeredoc(t, l, "cat <<Z [\nbody\nmore\n", `T"cat <<Z [\nbody\nmore\n"`)
+	_, ctx := assertHeredoc(t, &l, "cat <<Z [\nbody\nmore\n", `T"cat <<Z [\nbody\nmore\n"`)
 	dm := ctx.Demoted()
 	if len(dm) != 2 || dm[0].Marker != "<<Z" || dm[0].Offset != 4 || dm[1].Marker != "[" || dm[1].Offset != 8 {
 		t.Fatalf("demoted %+v, want `<<Z` at 4 then `[` at 8", dm)
@@ -992,8 +981,12 @@ func TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue(t *testing.T) {
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#4.8 | R413
 // An announcement with no newline after it opens no body and stays an announcement.
 func TestAnAnnouncementOnALastLineStaysOne(t *testing.T) {
-	d, ctx := assertHeredoc(t, heredocShell(), "cat <<EOF", `T"cat " A"<<EOF"`)
-	if b := ctx.Body(announcements(d)[0]); b != nil || len(ctx.Demoted()) != 0 {
+	d, ctx := assertHeredoc(t, &LangShell, "cat <<EOF", `T"cat " A"<<EOF"`)
+	as := announcements(d)
+	if len(as) != 1 {
+		t.Fatalf("%d announcements, want 1", len(as))
+	}
+	if b := ctx.Body(as[0]); b != nil || len(ctx.Demoted()) != 0 {
 		t.Errorf("body %v, %d demoted; want neither", b, len(ctx.Demoted()))
 	}
 }
@@ -1024,7 +1017,7 @@ func TestNodeTypeReportsAnnouncementsAndBodies(t *testing.T) {
 		at   int
 		kind string
 	}{{4, ""}, {9, "heredoc"}} {
-		k := &kindAt{inner: NewBracketParser(heredocShell()), at: c.at}
+		k := &kindAt{inner: NewBracketParser(&LangShell), at: c.at}
 		Parse(src, 0, k)
 		if k.kind != c.kind || !k.ok {
 			t.Errorf("at %d: (%q, %v), want (%q, true)", c.at, k.kind, k.ok, c.kind)
@@ -1052,7 +1045,7 @@ func TestHeredocFormsAreCheckedAtConstruction(t *testing.T) {
 			t.Errorf("%+v: NewBracketParser panicked with %v, want %v", h, r, err)
 		}
 	}
-	if err := heredocShell().Check(); err != nil {
-		t.Errorf("the heredoc shell table: %v", err)
+	if err := LangShell.Check(); err != nil {
+		t.Errorf("LangShell: %v", err)
 	}
 }

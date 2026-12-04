@@ -265,9 +265,8 @@ func TestIndexAgreesWithTheIndependentDerivation(t *testing.T) {
 	langs["rejecting"] = rejectingCodeLang()
 	// Nor does any shipped table close on a pattern, so one that does rides along too.
 	langs["pattern-closing"] = patternClosingLang()
-	// Nor read heredocs: the shell table with its forms rides along, and the heredoc
-	// sources join the corpus — Go's shifts and the carves' examples announce bodies too.
-	langs["heredoc"] = heredocShell()
+	// LangShell reads heredocs, and the heredoc sources join the corpus — Go's shifts and
+	// the carves' examples announce bodies too.
 	sources := corpus(t)
 	for i, src := range heredocSources {
 		sources[fmt.Sprintf("heredoc source %d", i)] = src
@@ -937,7 +936,7 @@ var heredocSources = []string{
 // and both accessors refresh as every accessor does. Body is asked FIRST, on a freshly
 // attached context, so only its own refresh can build the index it answers from.
 func TestAnAnnouncementAndItsBodyKnowEachOther(t *testing.T) {
-	d, ctx := parse("cat <<a | (cat <<b)\none\na\ntwo\nb\n", 0, heredocShell())
+	d, ctx := parse("cat <<a | (cat <<b)\none\na\ntwo\nb\n", 0, &LangShell)
 	as := announcements(d)
 	if len(as) != 2 {
 		t.Fatalf("%d announcements, want 2", len(as))

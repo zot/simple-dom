@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415, R423-427
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -67,6 +67,17 @@ job alone.
     and restriction matters there only for a stray closer, which a raw class cannot hold
 - **`LangShell`'s `#` opens only at the start of a word** — after whitespace, one of
   `;&|()<>`, or the start of input — through `BeforeOpen`, so `$#` and `${#x}` are text
+- **`LangShell` reads heredocs** through two forms, each `Kind: "heredoc"`: `<<-` with a
+  closing line of any tabs and the delimiter, then `<<` with the delimiter alone. The
+  announcement takes optional spaces or tabs and a word delimiter, bare or quoted `'EOF'`,
+  `"EOF"` or `\EOF`, and both forms' `BeforeOpen` refuses a `<`, so `<<<"x"` announces
+  nothing and its string stays a string. Bodies are raw; `$((1<<2))` announces a body named
+  `2`, given back unless a later line is `2` alone, which closes it — a corner stated,
+  not guarded, since no byte is lost
+  - *The order of the two forms is stated, not load-bearing:* `-` is neither a word
+    character nor a quote, so `<<-EOF` cannot match the `<<` form wherever it is listed
+  - *These forms are the only heredoc table that ships*, so they are what makes every field
+    of `Heredoc` live, `Kind` included, and the field test reads them beside the groups
 - **`LangPython` is shipped, and is the first `IndentLang`.** It is also the only
   table modelling string **prefixes**, and only the `f` forms get groups: they
   interpolate, so they are restricted with `{` as the one escape hatch. `r`, `b`

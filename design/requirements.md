@@ -313,6 +313,11 @@
 - **R417:** An announcement knows the opener of its body and a body's opener knows its announcement, through `Body` and `Announcement`, nil when there is none; the link is not containment.
 - **R418:** Every bracket link is derivable from the flat array alone: a consumer walking it with its own stack, and a queue of announcements whose oldest owns any opener met while it is not empty, reaches the same closer, opener, enclosing opener, separators and announcement links the context reports. The index is a convenience over structure the array already carries, never a fact only the index holds.
 - **R419:** Under an `IndentParser` a newline at bracket depth 0 is read by the indent parser first, so a body does not open there; this is stated, not guarded.
+- **R423:** `LangShell` reads heredocs through two forms, `<<-` tried before `<<`, each with `Kind: "heredoc"`; an announcement is `<<` or `<<-`, optional spaces or tabs, and a delimiter that is a word (`\w+`), bare or quoted as `'EOF'`, `"EOF"` or `\EOF`.
+- **R424:** Under `LangShell` a body's closing line is its delimiter alone, after any number of tabs under `<<-` and none under `<<`.
+- **R425:** `LangShell`'s heredoc forms refuse a `<` before the announcement, so the here-string `<<<"x"` announces nothing.
+- **R426:** Under `LangShell` a body is raw whether or not its delimiter is quoted; an arithmetic shift such as `$((1<<2))` announces a body named `2`, given back when no later line is `2` alone and closed by the first such line when one is.
+- **R427:** Every field of `Heredoc` is set by a shipped table, `Kind` included, and the field test that checks `BracketGroup`'s fields (R121) checks the heredoc forms the same way.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md

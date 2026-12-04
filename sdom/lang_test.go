@@ -64,6 +64,39 @@ func TestShellCommentOpensOnlyAtTheStartOfAWord(t *testing.T) {
 	}
 }
 
+// CRC: crc-BracketLang.md | R423, R424
+// Every announcement shape LangShell reads, and each form's closing line: tabs before
+// the delimiter close a <<- body; a tab under <<, or a space under <<-, leaves the line
+// in the body.
+func TestLangShellsHeredocForms(t *testing.T) {
+	for src, want := range map[string]string{
+		"cat <<EOF\na\nEOF\n":                  `T"cat " A"<<EOF" O"\n" T"a\n" C"EOF" T"\n"`,
+		"cat << 'EOF'\na\nEOF\n":               `T"cat " A"<< 'EOF'" O"\n" T"a\n" C"EOF" T"\n"`,
+		"cat <<\"EOF\"\na\nEOF\n":              `T"cat " A"<<\"EOF\"" O"\n" T"a\n" C"EOF" T"\n"`,
+		"cat <<\\EOF\na\nEOF\n":                `T"cat " A"<<\\EOF" O"\n" T"a\n" C"EOF" T"\n"`,
+		"f() {\n\tcat <<-END\n\ta\n\tEND\n}\n": `T"f" O"(" C")" T" " O"{" T"\n\tcat " A"<<-END" O"\n" T"\ta\n" C"\tEND" T"\n" C"}" T"\n"`,
+		"cat <<EOF\n\tEOF\nEOF\n":              `T"cat " A"<<EOF" O"\n" T"\tEOF\n" C"EOF" T"\n"`,
+		"cat <<-EOF\n \tEOF\nEOF\n":            `T"cat " A"<<-EOF" O"\n" T" \tEOF\n" C"EOF" T"\n"`,
+	} {
+		_, ctx := assertHeredoc(t, &LangShell, src, want)
+		if len(ctx.Unclosed()) != 0 || len(ctx.Unpaired()) != 0 {
+			t.Errorf("%q: %d unclosed, %d unpaired, want none", src, len(ctx.Unclosed()), len(ctx.Unpaired()))
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R425
+// A here-string is not an announcement: both forms refuse a < before the <<, so the
+// line after one is code and its quoted word is still a string.
+func TestAHereStringAnnouncesNothing(t *testing.T) {
+	for src, want := range map[string]string{
+		"cat <<<\"x\"\nx\n": `T"cat <<<" O"\"" T"x" C"\"" T"\nx\n"`,
+		"cat <<<x\nx\n":     `T"cat <<<x\nx\n"`,
+	} {
+		assertHeredoc(t, &LangShell, src, want)
+	}
+}
+
 // CRC: crc-BracketLang.md | R59
 // The other word-bracket shape, and a language whose "{" is a comment.
 func TestLangPascal(t *testing.T) {

@@ -330,7 +330,7 @@ answer for the wrong reason and the test would prove nothing.
 
 ## Test: an announcement and its body know each other
 **Purpose:** R417 — `Body` and `Announcement` answer the link both ways, nil where there is none, and refresh like every accessor
-**Input:** the heredoc shell table of [test-BracketParser.md](test-BracketParser.md); `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `Body` asked first; then remove `<<b` in a mutation window and ask again without forcing a rebuild
+**Input:** `LangShell`; `cat <<a | (cat <<b)\none\na\ntwo\nb\n`, `Body` asked first; then remove `<<b` in a mutation window and ask again without forcing a rebuild
 **Expected:** `Body(<<a)` is the first body's opener and `Announcement` of it `<<a`, likewise for `b`; `Announcement` of the `(` opener is nil; after the removal `Announcement` of `b`'s body opener is nil, read through a fresh index
 **Refs:** crc-BracketContext.md, seq-pair.md#2.3a.2
 **Code:** sdom/context_test.go
@@ -342,7 +342,7 @@ answer for the wrong reason and the test would prove nothing.
 
 ## Test: the independent derivation keeps the queue
 **Purpose:** R418 — the context's heredoc links agree with a second derivation written outside the library, over the corpus and the heredoc sources
-**Input:** the corpus agreement check of R418 with the heredoc shell table among its languages, and the sources of [test-BracketParser.md](test-BracketParser.md)'s heredoc tests added to its inputs
+**Input:** the corpus agreement check of R418 with `LangShell`, which carries the heredoc forms, among its languages, and the sources of [test-BracketParser.md](test-BracketParser.md)'s heredoc tests added to its inputs
 **Expected:** both derivations agree on every closer, opener, enclosing opener, separator and announcement link
 **Refs:** crc-BracketContext.md, seq-pair.md#2.3a
 **Code:** sdom/context_test.go

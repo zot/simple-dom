@@ -27,10 +27,16 @@ var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets
 	{Open: []string{"["}, Close: "]"},
 }}
 
-// CRC: crc-BracketLang.md | R121, R72, R363
+// CRC: crc-BracketLang.md | R121, R72, R363, R423-427
 // LangShell exercises word brackets with separators, which nothing else does, and a
 // comment that opens only at the start of a word: a # inside one, as in $# or ${#x}, is
 // text.
+//
+// R423-427: it reads heredocs, the only table that does. A delimiter is a word, bare or
+// quoted; the closing line is that word alone, after tabs under <<-. A < before the
+// announcement is refused, so the here-string <<< announces nothing. Bodies are raw,
+// quoted or not, and $((1<<2)) announces a body named 2 that is given back. <<- is listed
+// first, though nothing rests on it: a - cannot begin a delimiter.
 var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, BeforeOpen: `[\s;&|()<>]`, Kind: "comment"},
 	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
@@ -41,6 +47,9 @@ var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Bracke
 	{Open: []string{"case"}, Separators: []string{"in"}, Close: "esac"},
 	{Open: []string{"{"}, Close: "}"},
 	{Open: []string{"("}, Close: ")"},
+}, Heredocs: []Heredoc{
+	{OpenRegex: `<<-[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `\t*(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
+	{OpenRegex: `<<[ \t]*['"\\]?(?P<d>\w+)['"]?`, CloseRegex: `(?P<d>\w+)`, BeforeOpen: `[^<]`, Kind: "heredoc"},
 }}
 
 // CRC: crc-BracketLang.md | R121

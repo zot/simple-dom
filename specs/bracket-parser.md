@@ -314,7 +314,23 @@ Tables are **Go values**, exported from the package:
 - **`LangShell`** — word brackets with separators: `if`/`then`/`else`/`fi`,
   `while`/`do`/`done`; and a `#` comment that opens only at the start of a word — after
   whitespace or an operator character — so `a#b`, `$#` and `${#x}` are not comments. It
-  is the table's use of `BeforeOpen`.
+  is the table's use of `BeforeOpen`. It reads **heredocs** through two forms, `<<-` tried
+  before `<<`, each labelled `Kind: "heredoc"`:
+  - the announcement is `<<` or `<<-`, optional spaces or tabs, and a delimiter that is a
+    word (`\w+`), bare or quoted as `'EOF'`, `"EOF"` or `\EOF`;
+  - the closing line is the delimiter alone, after any number of tabs under `<<-` and
+    none under `<<`;
+  - `BeforeOpen` refuses a `<` before the announcement, so the here-string `<<<"x"`
+    announces nothing.
+
+  Bodies are raw, quoted delimiter or not: `sdom` does not expand `$x` in an unquoted
+  body, since nothing here operates on it. An arithmetic shift such as `$((1<<2))`
+  announces a body named `2`. With no later line that is `2` alone it never closes and is
+  given back; with one, the body closes there and the lines between are read raw. That
+  corner is stated, not guarded: no byte is lost, only the structure between. *Measured
+  2026-12-04:* over 593 `.sh` files, every heredoc delimiter is a word, bare or quoted;
+  every other `<<` run is a here-string, text inside a string, or a shift, and no shift
+  outside a string announces: all 300 announcements are heredocs.
 - **`LangPascal`** — `begin`/`end`, the other word-bracket shape.
 - **`LangJavaScript`** — the only one exercising `AllowedInner` and
   `AllowedParent` together, through `` `text ${expr} more` ``. It reads a **regex
@@ -348,6 +364,9 @@ recognition count has languages that actually recognize something. It now also
 Shell, with Python following the indent parser. `LangPascal` earns its place under
 the first job alone. A consumer needing a language outside the set still constructs
 its own `BracketLang`.
+
+**Every field of `Heredoc` is live too.** `LangShell`'s forms set each of them, `Kind`
+included, so the field test reads the heredoc forms as it reads the groups.
 
 ### Python's string prefixes, and why only some are modelled
 

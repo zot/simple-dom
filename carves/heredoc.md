@@ -118,7 +118,7 @@ only at the head of a body line and ending it.
 ## Status
 
 - [x] ~~**Item 1 — heredocs in the bracket parser.**~~ **LANDED (2026-12-04 — `#49`.)**
-- [ ] **Item 2 — `LangShell` reads heredocs.** **OPEN (not queued.)**
+- [ ] **Item 2 — `LangShell` reads heredocs.** **OPEN (#50.)**
 
 ## Decisions
 
@@ -212,3 +212,21 @@ keeping `then` a separator and `fi` paired; a comment on the announcement line; 
 line inside a body not read as a comment, and one after a body with an apostrophe read as
 one; a file of thousands of shift lines parsing in linear time. Then a real shell corpus,
 round-tripped and compared against today's declaration count.
+
+**Measured against the corpus, 2026-12-04, at #50.** Every `.sh` file under `~/work` (593
+files, 2.3 MB), parsed under `LangShell` and under a copy with no heredoc forms, then through
+`schema.Shell`:
+
+- Every file round-trips under both. 300 announcements, each with its body; none given back.
+- 1.11 times the parse time in total, 2.12 times at worst for one file.
+- Declarations went from 3317 to 3341, changing in nine files. Two gained real assignments
+  that an apostrophe in a body had hidden (10 and 35 more). Six lost names that sit inside
+  bodies: Go's `init` and `main` in generated source, a udev rule's `SUBSYSTEM`, systemd's
+  `LimitMEMLOCK`, Python's `p` and `s`, PlantUML messages, a git hook's `WEBUI_CHANGES`.
+- The ninth, libtool's `ltmain.sh`, lost nine assignments that are not in bodies. Its 28
+  announcements are all read and every body closes on its own line, while the two inside
+  `eval '…'` strings correctly announce nothing. What moved is pairing that was already broken:
+  a `case` arm's bare `)` is a stray closer under `LangShell`, so the file has 430 unpaired
+  closers without the forms and 433 with them. Unclosed openers fell from 105 to 38, and with the C code in its bodies
+  no longer counted, the same errors land those assignments inside a function where they
+  had landed at top level.

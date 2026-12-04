@@ -7,6 +7,14 @@ import (
 	"github.com/zot/simple-dom/sdom"
 )
 
+// shippedTables is every table the module ships: sdom's, Python's, and the markdown base.
+func shippedTables() []*sdom.BracketLang {
+	return []*sdom.BracketLang{
+		&sdom.LangGo, &sdom.LangShell, &sdom.LangPascal, &sdom.LangJavaScript, &sdom.LangTypeScript,
+		&sdom.LangLua, &sdom.LangPython.BracketLang, &LangMarkdown.BracketLang,
+	}
+}
+
 // CRC: crc-BracketLang.md | R121
 //
 // The tables are chosen to cover the mechanism; this is the assertion that keeps
@@ -18,13 +26,8 @@ import (
 // day it is added: CloseRegex went a day with no shipped table using it, and nothing
 // said so. AllowedInner's three modes are checked by name, since nil is a mode.
 func TestEveryFieldOfBracketGroupIsLiveSomewhere(t *testing.T) {
-	tables := map[string]*sdom.BracketLang{
-		"go": &sdom.LangGo, "shell": &sdom.LangShell, "pascal": &sdom.LangPascal,
-		"js": &sdom.LangJavaScript, "typescript": &sdom.LangTypeScript, "lua": &sdom.LangLua,
-		"python": &sdom.LangPython.BracketLang, "markdown": &LangMarkdown.BracketLang,
-	}
 	seen := map[string]bool{}
-	for _, lang := range tables {
+	for _, lang := range shippedTables() {
 		for _, g := range lang.Brackets {
 			v := reflect.ValueOf(g)
 			for i := range v.NumField() {
@@ -49,6 +52,30 @@ func TestEveryFieldOfBracketGroupIsLiveSomewhere(t *testing.T) {
 	for _, field := range want {
 		if !seen[field] {
 			t.Errorf("%s is exercised by no shipped table, so it is dead code", field)
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R427
+//
+// R121's assertion for the heredoc forms. It is a test of its own rather than more
+// fields in the one above: four of Heredoc's names are BracketGroup's too, so a group's
+// Kind would hide a form's.
+func TestEveryFieldOfHeredocIsLiveSomewhere(t *testing.T) {
+	seen := map[string]bool{}
+	for _, lang := range shippedTables() {
+		for _, h := range lang.Heredocs {
+			v := reflect.ValueOf(h)
+			for i := range v.NumField() {
+				if !v.Field(i).IsZero() {
+					seen[v.Type().Field(i).Name] = true
+				}
+			}
+		}
+	}
+	for f := range reflect.TypeFor[sdom.Heredoc]().Fields() {
+		if !seen[f.Name] {
+			t.Errorf("Heredoc.%s is exercised by no shipped table, so it is dead code", f.Name)
 		}
 	}
 }

@@ -65,7 +65,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] test-roundtrip.md → `sdom/roundtrip_test.go`
 - [x] test-BracketParser.md → `sdom/parser_test.go`
 - [x] test-BracketContext.md → `sdom/context_test.go`, `sdom/schema/declaration_test.go`
-- [x] test-Languages.md → `sdom/lang_test.go`, `sdom/schema/fields_test.go`
+- [x] test-Languages.md → `sdom/lang_test.go`, `sdom/schema/fields_test.go`, `sdom/schema/declaration_test.go`
 - [x] test-Stencil.md → `sdom/stencil_test.go`
 - [x] test-Protocol.md → `sdom/protocol_test.go`
 - [ ] test-Indent.md → `sdom/indent_test.go`
@@ -387,3 +387,4 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - T23: R87 retired by R418 (2026-12-04 heredocs: deriving a body's links takes a queue beside the stack)
 - T24: R225 retired by R421 (2026-12-04 heredocs: Retext is a second way back)
 - [ ] O32: A body's form is resolved by the index from the announcement's text alone (R418): `rebuild` and the independent walk take the first heredoc form whose `OpenRegex` matches it whole, while the parse also applied each form's `BeforeOpen`. If an earlier form matches an announcement's text whole but its `BeforeOpen` refused it there, the parse read the body under a later form and the index tests the closing line under the earlier one. No table has such forms, and `LangShell`'s two cannot match the same text, so it is documented, not guarded. Repair would be to read `BeforeOpen` against the byte before the announcement in the array.
+- [ ] O33: `LangShell` reads a `case` arm's pattern closer as a stray closer: in `case x in *a*) : ;; esac` the `)` pairs with nothing and is reported by `Unpaired()` (the table's `case` group knows `case`, `in` and `esac`, and nothing of an arm). Every arm adds one, and in a file with many, the unpaired closers can move a later line into a function it is not in. Measured 2026-12-04 at #50 on libtool's `ltmain.sh`: 430 unpaired closers without heredoc forms and 433 with them, and with its bodies raw, nine assignments from line 7611 on land inside `func_win32_import_lib_p`, which closes at line 5094. The heredoc forms read all 28 of that file's bodies correctly; what moves is the pairing the arms already broke. Repair is a `case` arm group, or a separator for `)` inside `case`, and is a table change, not a parser change.
