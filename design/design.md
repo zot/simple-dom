@@ -23,12 +23,12 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] crc-Doc.md → `sdom/doc.go`
 - [x] crc-MutationWindow.md → `sdom/mutate.go`, `sdom/alloc_test.go`
 - [x] crc-BracketGroup.md → `sdom/bracket.go`
-- [x] crc-BracketLang.md → `sdom/bracket.go`, `sdom/lang.go`
+- [x] crc-BracketLang.md → `sdom/bracket.go`, `sdom/lang.go`, `sdom/declindex.go`
 - [x] crc-Marker.md → `sdom/marker.go`
 - [x] crc-ParserState.md → `sdom/parser.go`
 - [x] crc-Parser.md → `sdom/parser.go`
 - [x] crc-BracketParser.md → `sdom/bracket_parser.go`, `sdom/heredoc.go`
-- [ ] crc-IndentLang.md → `sdom/indent.go`, `sdom/lang.go`
+- [ ] crc-IndentLang.md → `sdom/indent.go`, `sdom/lang.go`, `sdom/declindex.go`
 - [ ] crc-IndentParser.md → `sdom/indent.go`
 - [ ] crc-IndentContext.md → `sdom/indent.go`
 - [x] crc-BracketContext.md → `sdom/context.go`
@@ -38,13 +38,15 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] crc-List.md → `sdom/list.go`
 - [x] crc-RequirementList.md → `sdom/list.go`
 - [x] crc-Declaration.md → `sdom/declaration.go`
-- [x] crc-DeclSchema.md → `sdom/schema/schema.go`
+- [x] crc-DeclSchema.md → `sdom/schema/schema.go`, `sdom/schema/golang.go`, `sdom/schema/lua.go`, `sdom/schema/python.go`, `sdom/schema/shell.go`, `sdom/schema/tsends.go`, `sdom/schema/html.go`
 - [x] crc-GoSchema.md → `sdom/schema/golang.go`
 - [x] crc-LuaSchema.md → `sdom/schema/lua.go`
 - [x] crc-ShellSchema.md → `sdom/schema/shell.go`
 - [ ] crc-PythonSchema.md → `sdom/schema/python.go`
-- [x] crc-TypeScriptSchema.md → `sdom/schema/typescript.go`
+- [x] crc-TypeScriptSchema.md → `sdom/schema/typescript.go`, `sdom/schema/tsends.go`
 - [x] crc-MarkdownParser.md → `sdom/schema/markdown.go`
+- [x] crc-DeclIndex.md → `sdom/declindex.go`
+- [x] crc-HTMLDecls.md → `sdom/schema/html.go`
 
 ### Sequences
 - [x] seq-mutate.md → `sdom/mutate.go`, `sdom/doc.go`
@@ -57,6 +59,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] seq-declare.md → `sdom/declaration.go`, `sdom/schema/schema.go`
 - [x] seq-markdown.md → `sdom/schema/markdown.go`
 - [x] seq-anchor.md → `sdom/list.go`
+- [x] seq-index.md → `sdom/declindex.go`, `sdom/lang.go`, `sdom/schema/golang.go`, `sdom/schema/lua.go`, `sdom/schema/tsends.go`, `sdom/schema/html.go`
 
 ### Test Designs
 - [x] test-Node.md → `sdom/node_test.go`
@@ -75,6 +78,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [x] test-DeclSchema.md → `sdom/schema/declaration_test.go`
 - [x] test-List.md → `sdom/list_test.go`
 - [x] test-Markdown.md → `sdom/schema/markdown_test.go`
+- [x] test-DeclIndex.md → `sdom/schema/declindex_test.go`
 
 ## Gaps
 

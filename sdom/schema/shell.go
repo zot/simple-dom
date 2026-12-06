@@ -146,3 +146,11 @@ func shellIsFunc(d *sdom.Doc, ctx *sdom.BracketContext, n sdom.Node) bool {
 	c, ok := d.Next(o).(*sdom.Closer)
 	return ok && ctx.Opener(c) == o
 }
+
+// CRC: crc-ShellSchema.md, crc-DeclSchema.md | Seq: seq-index.md#1.2.2 | R447, R453
+// ShellDecls is Shell's declaration reading: its table and this pass, ending at the floor.
+var ShellDecls sdom.DeclLang = shellDecls{&sdom.LangShell}
+
+type shellDecls struct{ *sdom.BracketLang }
+
+func (shellDecls) Mark(d *sdom.Doc, ctx *sdom.BracketContext) error { return Shell(d, ctx) }

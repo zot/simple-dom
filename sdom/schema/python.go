@@ -135,3 +135,11 @@ func Python(d *sdom.Doc, ctx *sdom.BracketContext) error {
 	ctx.SetDeclarations(links)
 	return nil
 }
+
+// CRC: crc-PythonSchema.md, crc-DeclSchema.md | Seq: seq-index.md#3.2 | R434, R447, R453
+// PythonDecls is Python's declaration reading: its parse and frame ends are IndentLang's.
+var PythonDecls sdom.DeclLang = pythonDecls{&sdom.LangPython}
+
+type pythonDecls struct{ *sdom.IndentLang }
+
+func (pythonDecls) Mark(d *sdom.Doc, ctx *sdom.BracketContext) error { return Python(d, ctx) }

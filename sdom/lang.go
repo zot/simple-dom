@@ -105,6 +105,35 @@ const jsRegexClass = `\[`
 // consumer asking for TypeScript should not have to know that.
 var LangTypeScript = LangJavaScript
 
+// CRC: crc-BracketLang.md | Seq: seq-index.md#2 | R454
+//
+// LangHTML reads a page, and the script and style inside it — the table a page's inline scripts
+// are found with. Outside a script nothing JavaScript is live, so the apostrophe in "don't"
+// opens no string and the `//` in a URL opens no comment. A stylesheet is restricted to its
+// comments and strings: CSS braces would share a name with JavaScript's `{`, and JavaScript's
+// `//` would then come alive in `url(//cdn/…)`.
+var LangHTML = BracketLang{Comment: CommentStyle{"<!-- ", " -->", "comment"}, Brackets: []BracketGroup{
+	{Open: []string{"<!--"}, Close: "-->", AllowedInner: []string{}, Kind: "comment"},
+	{Open: []string{"<script"}, Close: "</script>"},
+	{Open: []string{"<style"}, Close: "</style>", AllowedInner: []string{"/*", `"`, "'"}},
+	{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment", AllowedParent: htmlJS},
+	{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment", AllowedParent: htmlJSOrStyle},
+	{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
+	{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}, AllowedParent: htmlJS},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle},
+	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle},
+	{Open: []string{"{"}, Close: "}", AllowedParent: htmlJS},
+	{Open: []string{"("}, Close: ")", AllowedParent: htmlJS},
+	{Open: []string{"["}, Close: "]", AllowedParent: htmlJS},
+}}
+
+// htmlJS are the groups JavaScript is live inside, in a page; htmlJSOrStyle adds the
+// stylesheet, for the block comment and quoted strings CSS shares with it.
+var (
+	htmlJS        = []string{"<script", "{", "(", "[", "${"}
+	htmlJSOrStyle = []string{"<script", "{", "(", "[", "${", "<style"}
+)
+
 // CRC: crc-BracketLang.md | R121, R71
 //
 // LangLua is the table with no prior art — microfts2 configures eight languages

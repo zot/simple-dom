@@ -1,5 +1,5 @@
 # PythonSchema
-**Requirements:** R189, R190, R191, R370
+**Requirements:** R189, R190, R191, R370, R434
 
 How Python announces a declaration. The third worked schema, and the one that
 proves the top-level predicate was never about indentation.
@@ -15,6 +15,8 @@ proves the top-level predicate was never about indentation.
   this is Go's walk without the opener-skip step
 - splits the name out of its text node and re-types both halves
 
+- `PythonDecls`: `Mark` is this pass; parse and ends are `IndentLang`'s, so a declaration
+  ends at its frame (R434)
 ## Constraints
 - **A Python declaration is at bracket depth 0 at any indent depth.** A method sits
   inside its class body, which is an **indent frame and not a bracket group** — so
@@ -38,3 +40,4 @@ proves the top-level predicate was never about indentation.
 
 ## Sequences
 - seq-declare.md
+- seq-index.md

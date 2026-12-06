@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415, R423-427
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415, R423-427, R445, R446, R454
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -29,6 +29,10 @@ adding an entry, not writing code.
   errors belong to the caller; an `IndentLang` answers it through the embedding
 - offers its groups in order, which is the precedence the BracketParser parses by
 
+- **as a `DeclLang`, the base every language's declaration reading defaults to** (R445):
+  `Sources` gives the source whole, `Parse` parses it with this table, `Mark` marks nothing,
+  `Ends` ends every declaration at the floor and reports no owner. A table with no
+  declaration sites is the base alone, and its index is empty (R446)
 ## Constraints
 - **No comment configuration exists for *recognition*.** A line comment is a group
   closing on a newline; a block comment is a group closing on its terminator. Both
@@ -91,9 +95,14 @@ job alone.
 - **Interpolation needs no group.** `AllowedInner` names Python's own code brace,
   so the inside of `{…}` is full code mode and a dict display parses like any other
 
+- **`LangHTML`** (R454): a page's comments, `<style>` and `<script>` as groups, the table an
+  HTML page's inline scripts are found with. It moved here from mini-spec's `minispecsdom`,
+  whose traceability reader uses it from here
+
 ## Collaborators
 - BracketGroup: its entries
 - BracketContext: carries the language through the parse
 
 ## Sequences
 - seq-parse.md
+- seq-index.md

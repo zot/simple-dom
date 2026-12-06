@@ -564,6 +564,36 @@
 - **R404:** A tilde fence opens and closes only at a line head, so a run of tildes mid-line opens nothing and a fence indented in a list item is a fence; it is matched before the strike group, so a fence's first two tildes never open a strike.
 - **R405:** No line-head marker shares a first byte with any bracket opener in the table, and neither fence's pattern matches at any of them, which is what lets the wrapper check after delegating; guarded by a test over the table.
 
+## Feature: declaration index
+**Source:** specs/declaration-index.md
+- **R428:** The index gives, for one source, every declaration's name and its 1-based, inclusive line range, in source order.
+- **R429:** The index answers names and extents only: looking a name up, qualifying it as `Type.Method`, refusing a name two declarations answer to, which file extension means which language, and any exported flag are each consumer's own questions.
+- **R430:** A declaration starts at its keyword's line; a member of a grouped declaration starts at its own name's line.
+- **R431:** A declaration's end is at least the group floor: from the name, the line on which every bracket group opened within the extent has closed, the walk stopping at the first node past the extent, so the successor's doc comment is not reached.
+- **R432:** A language may extend a declaration's end past the group floor, never shorten it.
+- **R433:** Lua: a declaration whose body opens between its keyword and its name (`local function g`) ends with the group enclosing the name, when that group was opened at or after the keyword; a group opened before the keyword is the declaration's surroundings, not its body.
+- **R434:** Python: a declaration ends on the last line with code on it before the first line starting at or left of the declaration's own indentation, a tab advancing to the next multiple of eight.
+- **R435:** TypeScript and JavaScript: a `const`, `let`, `var` or `type` ends at its `;`, or at the newline ending a complete statement — code has followed the name, the last code character does not continue the statement, and the next code line does not begin with one that does.
+- **R436:** TypeScript and JavaScript: a binding in a `const a = …, b = …` list ends at its `,`, and no statement reaches the next top-level declaration.
+- **R437:** TypeScript and JavaScript: a function, class, interface, namespace, enum of any kind, and method end at their body's close, which the group floor finds.
+- **R438:** No comment is in a declaration's range: a doc comment above it, and trailing comment or blank lines below it, belong to no declaration.
+- **R439:** An HTML page is indexed as its inline `<script>` blocks, each parsed and indexed separately as TypeScript, with line numbers that are the page's.
+- **R440:** A page's blocks are indexed in page order, so a name declared in two blocks is two declarations, and an unclosed brace stays inside its own block.
+- **R441:** A `<script` inside a comment or a stylesheet is not a block.
+- **R442:** A declaration may carry an owner, the type it belongs to; in Go that is the type named by a `func`'s receiver group — `(d *Doc)` and `(Doc)` both give `Doc`, and a type parameter list is dropped.
+- **R443:** Every bundled language other than Go reports no owner.
+- **R444:** A language's declaration reading is a value of a named interface, `DeclLang`, not a struct of functions.
+- **R445:** A base gives every `DeclLang` method a default: parse with the language's bracket table, mark nothing, end at the group floor, report no owner, and read the source as one whole.
+- **R446:** A language that only defines bracket groups and has no declaration sites is the base alone, and its index is empty.
+- **R447:** A language with declarations embeds the base and overrides only what it needs.
+- **R448:** The index calls every language method through the interface, and no default method calls another method expecting the language's override, because Go embedding is not virtual.
+- **R449:** A language ends declarations through a `DeclEnds` built once per parsed source, which holds any per-source state its rule needs (TypeScript's top-level keywords).
+- **R450:** `IndexDeclarations(l DeclLang, src string) ([]Decl, error)` returns every declaration as a `Decl` carrying its name, keyword, owner, start and end.
+- **R451:** A source the parse or the language's pass refuses is an error from `IndexDeclarations`, not an empty index.
+- **R452:** `DeclLang`, `DeclEnds`, the base, `Decl`, `IndexDeclarations` and the shared end rules are in `sdom`; the bundled languages are in `sdom/schema`, beside the pass each one marks with.
+- **R453:** The bundled languages are Go, TypeScript, JavaScript, Lua, Python, Shell, and HTML read through its inline scripts.
+- **R454:** `sdom` provides a bracket table for HTML pages, the one HTML's script blocks are found with.
+
 ## Note: the minispecsdom readers moved out on 2026-09-14
 
 The nine features that owned R210–R355 (less the sdom numbers among them: R222–R225, R257, R290–R297, R299, R309–R310, R346–R350, R353) — traceability comment, part line, and the carve, pending, done, current, test-design, gaps and requirements schemas — moved to mini-spec's `tool/internal/minispecsdom` with their specs and design, renumbered there (mini-spec's `carves/minispecsdom-move.md`). The numbers are a hole here on purpose: never reuse them.

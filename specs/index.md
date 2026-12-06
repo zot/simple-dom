@@ -25,6 +25,8 @@ consume the parsing half.
   bracket depth 0, and the frame links its context owns.
 - [declarations.md](declarations.md) — the declaration machinery: the two typed
   node kinds, `Replace`, and the links a schema owns.
+- [declaration-index.md](declaration-index.md) — where each declaration is: names and
+  line ranges for one source, and a language's declaration reading as a type, table-first.
 - [stencils.md](stencils.md) — compounds that parse by regex: the builder a schema
   drives, computed glue, and bound values.
 - [lists.md](lists.md) — the comma-separated field as a one-child stencil, its

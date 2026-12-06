@@ -1,5 +1,5 @@
 # DeclSchema
-**Requirements:** R129, R130, R131, R132, R133, R134, R138, R141, R142, R143, R144, R145, R146, R147, R149, R150, R370
+**Requirements:** R129, R130, R131, R132, R133, R134, R138, R141, R142, R143, R144, R145, R146, R147, R149, R150, R370, R443, R447, R453
 
 The role, not a type. A schema knows how **one language** announces a declaration,
 and drives `sdom`'s machinery with that knowledge. Bundled: Go, TypeScript,
@@ -21,6 +21,10 @@ JavaScript, Lua and Shell, with Python following the indent parser.
   record of every split node's left remainder, resolved before each carve (`carveFrom`, R370)
 - fills in the declaration links its context holds
 
+- ships each bundled language's declaration reading as a `DeclLang` value beside its pass:
+  `GoDecls`, `TypeScriptDecls`, `JavaScriptDecls`, `LuaDecls`, `PythonDecls`, `ShellDecls`,
+  `HTMLDecls` (R453). Each embeds its table and overrides `Mark` with its pass, and `Ends`
+  only where its rule needs more than the floor (R447); only Go reports an owner (R443)
 ## Constraints
 - **There is no shared recognition rule.** Each schema recognizes its own
   language's declarations from the parse it is given. What is written here is what
@@ -58,3 +62,4 @@ JavaScript, Lua and Shell, with Python following the indent parser.
 
 ## Sequences
 - seq-declare.md
+- seq-index.md

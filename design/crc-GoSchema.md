@@ -1,5 +1,5 @@
 # GoSchema
-**Requirements:** R137, R140, R151, R367, R368, R369, R387
+**Requirements:** R137, R140, R151, R367, R368, R369, R387, R442
 
 The worked example, and the shape TypeScript and JavaScript follow. Every Go
 declaration keyword is ordinary text, which is what makes it the easy case — and
@@ -23,6 +23,10 @@ what makes a schema written only against it fail to generalize.
 - a generic `func`: the type-parameter group between the name and the paren is jumped,
   the newline rule holding from the name to its `[` and from the `]` to the `(` (R369)
 
+- `GoDecls`: `Mark` is this pass; its ends report a `func`'s owner — the type its receiver
+  group names, `(d *Doc)` and `(Doc)` both `Doc`, a type parameter list dropped. Only a
+  `func` is asked: a grouped `const` or `var` would re-render its whole group per member and
+  name its last word as a receiver (R442)
 ## Constraints
 - **The pattern consumes its separator and ends on `\b`.** Go's regexp supports
   neither lookbehind nor lookahead, so `(?<=…)` and `(?=\s)` do not compile — and
@@ -46,3 +50,4 @@ what makes a schema written only against it fail to generalize.
 
 ## Sequences
 - seq-declare.md
+- seq-index.md

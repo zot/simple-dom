@@ -311,3 +311,51 @@ func goNameAfter(d *sdom.Doc, ctx *sdom.BracketContext,
 	}
 	return n, m[0], m[1]
 }
+
+// CRC: crc-GoSchema.md, crc-DeclSchema.md | Seq: seq-index.md#3.5 | R442, R447, R453
+// GoDecls is Go's declaration reading: Go's table, this pass, and a func's owner.
+var GoDecls sdom.DeclLang = goDecls{&sdom.LangGo}
+
+type goDecls struct{ *sdom.BracketLang }
+
+func (goDecls) Mark(d *sdom.Doc, ctx *sdom.BracketContext) error { return Go(d, ctx) }
+
+func (goDecls) Ends(d *sdom.Doc, ctx *sdom.BracketContext, _ string) sdom.DeclEnds {
+	return goEnds{d: d, ctx: ctx}
+}
+
+// goEnds ends at the floor and names a func's owner.
+type goEnds struct {
+	sdom.FloorEnds
+	d   *sdom.Doc
+	ctx *sdom.BracketContext
+}
+
+// CRC: crc-GoSchema.md | Seq: seq-index.md#3.5 | R442
+//
+// Owner is the type named by the receiver group between a func's keyword and its name, or ""
+// when there is none: `(d *Doc)` and `(Doc)` both answer `Doc`, and a type parameter list is
+// dropped. Only a func is asked — a grouped const or var would re-render its whole group per
+// member and name its last word as a receiver.
+func (e goEnds) Owner(kw, name int) string {
+	nodes := e.d.Nodes()
+	if renderText(nodes[kw]) != "func" {
+		return ""
+	}
+	for _, n := range nodes[kw+1 : name] {
+		op, ok := n.(*sdom.Opener)
+		if !ok || renderText(op) != "(" {
+			continue
+		}
+		inner := e.ctx.InnerText(op)
+		if at := strings.IndexByte(inner, '['); at >= 0 {
+			inner = inner[:at]
+		}
+		fields := strings.Fields(inner)
+		if len(fields) == 0 {
+			return ""
+		}
+		return strings.TrimPrefix(fields[len(fields)-1], "*")
+	}
+	return ""
+}

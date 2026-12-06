@@ -1,5 +1,5 @@
 # TypeScriptSchema
-**Requirements:** R129, R370, R376, R377, R378, R379, R381, R382, R383, R384, R385, R386
+**Requirements:** R129, R370, R376, R377, R378, R379, R381, R382, R383, R384, R385, R386, R435, R436, R437
 
 How TypeScript and JavaScript announce a declaration. The keyword-in-text shape Go has, with
 modifiers in front of the keyword, and the first bundled schema to look inside a group: the
@@ -36,6 +36,13 @@ methods of a top-level class are at bracket depth 1.
   class, so no keyword check is made: one was written, and no output could reach it (R383)
 - runs as `JavaScript` too (R385)
 
+- `TypeScriptDecls` and `JavaScriptDecls`: `Mark` is the pass; their ends hold the source's
+  top-level keywords and their line starts, the limit no statement runs past. A `const`,
+  `let`, `var` or `type` ends at its `;`, at its `,` in a list, or at the newline ending a
+  complete statement — code has followed the name, the last code character does not
+  continue, the next code line does not begin with one that does — with trailing comment
+  lines trimmed (R435, R436). A function, class, interface, namespace, any enum, and a
+  method (an empty keyword) end at the floor (R437)
 ## Constraints
 - **The keyword alone is the `DeclarationType`.** Modifiers stay text: they are on the
   keyword's line, which is where a consumer's extent starts, and a `DeclarationType` reading
@@ -65,3 +72,4 @@ methods of a top-level class are at bracket depth 1.
 
 ## Sequences
 - seq-declare.md
+- seq-index.md

@@ -193,3 +193,39 @@ func luaHits(d *sdom.Doc, ctx *sdom.BracketContext) []*luaHit {
 	}
 	return hits
 }
+
+// CRC: crc-LuaSchema.md, crc-DeclSchema.md | Seq: seq-index.md#3.3 | R433, R447, R453
+// LuaDecls is Lua's declaration reading: Lua's table, this pass, and a body opened before the
+// name.
+var LuaDecls sdom.DeclLang = luaDecls{&sdom.LangLua}
+
+type luaDecls struct{ *sdom.BracketLang }
+
+func (luaDecls) Mark(d *sdom.Doc, ctx *sdom.BracketContext) error { return Lua(d, ctx) }
+
+func (luaDecls) Ends(d *sdom.Doc, ctx *sdom.BracketContext, _ string) sdom.DeclEnds {
+	return luaEnds{d: d, ctx: ctx}
+}
+
+// luaEnds reports no owner and ends a declaration through its body.
+type luaEnds struct {
+	sdom.FloorEnds
+	d   *sdom.Doc
+	ctx *sdom.BracketContext
+}
+
+// CRC: crc-LuaSchema.md | Seq: seq-index.md#3.3 | R433
+//
+// End extends a declaration whose body opens between its keyword and its name — `local
+// function g` — through that body: the group enclosing the name, when it was opened at or after
+// the keyword. A group opened before the keyword is the declaration's surroundings.
+func (e luaEnds) End(kw, name int, grouped bool, end int) int {
+	op := e.ctx.Enclosing(e.d.Nodes()[name])
+	if op == nil || e.d.IndexOf(op) < kw {
+		return end
+	}
+	if cl := e.ctx.Closer(op); cl != nil {
+		end = max(end, e.d.Line(cl.Location().Offset()))
+	}
+	return end
+}

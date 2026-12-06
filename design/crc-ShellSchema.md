@@ -1,5 +1,5 @@
 # ShellSchema
-**Requirements:** R136, R370, R389
+**Requirements:** R136, R370, R389, R453
 
 The case with no keyword at all, and the one whose assignment rule is stricter
 than it looks.
@@ -17,6 +17,7 @@ than it looks.
   a brace; or bash's keyword form, `function` and a name at a statement start ending a text
   node, then a brace (R389)
 
+- `ShellDecls`: `Mark` is this pass; ends are the base's floor
 ## Constraints
 - **The strict form is not a stylistic choice.** Shell assignment forbids
   whitespace around `=`; `NAME = value` is a **command invocation**. A lenient
@@ -34,3 +35,4 @@ than it looks.
 
 ## Sequences
 - seq-declare.md
+- seq-index.md
