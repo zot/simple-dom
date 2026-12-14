@@ -22,36 +22,54 @@ day it is added, is set by at least one group, and `AllowedInner` is seen in all
 **Purpose:** R59, R62 — comments and strings as groups, not special cases
 **Input:** a Go fixture with `//` and `/* */` comments, a `"..."` string with an
 escaped quote, and a backtick raw string containing a quote and a brace
-**Expected:** both comment forms parse as restricted groups; the escaped quote does
-not close the string; nothing inside the raw string is recognized
+**Expected:** the exact node stream — both comment forms are groups, the escaped
+quote does not close the string, nothing inside the raw string is recognized — with
+nothing unclosed or unpaired
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
+**Alarm:** 12
+**Fire alarm:** Make `BracketGroup.Restricted` always report false. Red: the string's
+escaped quote and the raw string's quote and `{` are read as openers — the stream
+differs, with 7 unclosed and 3 unpaired (measured 2026-12-14). The
+injection is broad and fails many tests besides; what it proves here is that this test
+is among them — under the same injection on 2026-08-30 its containment form stayed
+green (`O6`).
+**Inject:** sdom/bracket.go:BracketGroup.Restricted
+@alarm-hash: 979ce7154a7233e9
+**Pulled:** 2026-12-14 — rang, by hand after the simplification pass (which changed nothing), on the full suite: `TestLangGo` failed its exact stream with 7 unclosed and 3 unpaired, among 48 failing tests — the injection is broad, as predicted. Restored from a file copy; `cmp` and `git diff` clean.
 
 ## Test: Shell
 **Purpose:** R72 — word brackets with separators, which nothing else exercises
 **Input:** `if a; then b; else c; fi` and `while x; do y; done`
-**Expected:** `if`/`fi` and `while`/`done` pair; `then` and `else` are separators
-of the `if` group and not of the `while` group
+**Expected:** the exact node stream for each — `if`/`fi` and `while`/`done` pair;
+`then` and `else` separate the `if` group and `do` the `while` group — with nothing
+unclosed or unpaired
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
+**Alarm:** 13
+**Fire alarm:** Make `BracketGroup.Restricted` always report false — the injection
+`O6` measured this test green under. Red: the newline after `fi` and after `done` is
+read as a stray closer, one unpaired in each case, while every marker the containment
+form looked for (`O"if"`, `S"then"`, `S"else"`, `C"fi"`) is still present; the exact
+stream and the pairing check are what see it (measured 2026-12-14).
+**Inject:** sdom/bracket.go:BracketGroup.Restricted
+@alarm-hash: 979ce7154a7233e9
+**Pulled:** 2026-12-14 — rang, by hand after the simplification pass, in the same run as alarm 12: `TestLangShell` failed both cases, the newline after `fi` and after `done` read as a stray closer with 1 unpaired each, while every marker the old containment form checked was still present. Restored clean.
 
 ## Test: Pascal
 **Purpose:** R59 — the other word-bracket shape
-**Input:** nested `begin` … `end` with a `{ comment }` and a `'string'`
-**Expected:** the word brackets nest correctly, and Pascal's brace-comment does
-not act as a code bracket
+**Input:** nested `begin` … `end` with a `{ comment }`, a call holding a `'string'`,
+and a `(* comment *)`
+**Expected:** the exact node stream, with nothing unclosed or unpaired: the word
+brackets nest, the brace-comment's interior is literal, and `(*` is matched before
+the call's bare `(`
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
 **Alarm:** 1
-**Fire alarm:** Move the `(*` group after the bare `(` group in `LangPascal`. Red: `(*` never fires, because `(` matches first and wins — Pascal's block comments stop being recognized and their interiors parse as code. The round-trip stays green and no byte moves; only the recognition assertions see it. This is what the ordering comment in the table is protecting.
+**Fire alarm:** Move the `(*` group after the bare `(` group in `LangPascal`. Red: `(*` never fires, because `(` matches first and wins — Pascal's block comments stop being recognized and their interiors parse as code. The round-trip stays green and no byte moves; only the recognition assertions see it — this test's exact stream since 2026-12-14, the recognition count, and the comment-kind test. This is what the ordering comment in the table is protecting.
 **Inject:** sdom/lang.go:LangPascal
-**Pulled:** 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: this test, the recognition count and the comment-kind test, exactly as before; the table's `Close` is a string now and the ordering it protects is unchanged. Previously 2026-09-03 — re-pulled after `CommentStyle` landed on the table and rang in three tests, the new kind test among them (`pascal: opener "(" parses as kind …, want "comment"`). Previously 2026-09-01 — re-pulled after `LangPascal`'s comment groups were marked with a `Kind`, and rang again, on this test and `TestRecognitionCountPerLanguage`. **The prediction held exactly:** every failure was a recognition assertion — `(*` recognized 0 times and `(` twice — and the round-trip stayed green throughout. Marking the groups moved no property. Originally 2026-08-30 — rang, but **only on this test**, out of 56 — and that
-corrected the alarm's own prediction. `TestRecognitionCountPerLanguage` stayed
-GREEN, because the reorder swapped `(*` for a bare `(` and the *kind* counts did
-not move: five openers before, five after. The count was measuring how many
-rather than what. It has since been rewritten to tally **per marker**, and now
-reports `0 of "O(*", expected 1`; re-verified against this same injection on
-2026-08-30. Both corpus round-trips stayed green throughout.
+@alarm-hash: 896bd13468313e78
+**Pulled:** 2026-12-14 — rang, by hand after the simplification pass and the test's move to an exact stream: with `(*` reordered after the bare `(` inside `LangPascal`, `TestLangPascal`, `TestEveryCommentStyleConstructsItsOwnKind` and `TestRecognitionCountPerLanguage` failed (`pascal: recognized 0 of "O(*", expected 1`), and nothing else. Restored clean. A first attempt deleted the group instead of moving it, because the bare `(` group is not unique in the file; that run was discarded and is not this record. *Earlier —* 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: this test, the recognition count and the comment-kind test, exactly as before; the table's `Close` is a string now and the ordering it protects is unchanged. Previously 2026-09-03 — re-pulled after `CommentStyle` landed on the table and rang in three tests, the new kind test among them (`pascal: opener "(" parses as kind …, want "comment"`). Previously 2026-09-01 — re-pulled after `LangPascal`'s comment groups were marked with a `Kind`, and rang again, on this test and `TestRecognitionCountPerLanguage`. **The prediction held exactly:** every failure was a recognition assertion — `(*` recognized 0 times and `(` twice — and the round-trip stayed green throughout. Marking the groups moved no property. Originally 2026-08-30 — rang, but **only on this test**, out of 56 — and that corrected the alarm's own prediction. `TestRecognitionCountPerLanguage` stayed GREEN, because the reorder swapped `(*` for a bare `(` and the *kind* counts did not move: five openers before, five after. The count was measuring how many rather than what. It has since been rewritten to tally **per marker**, and now reports `0 of "O(*", expected 1`; re-verified against this same injection on 2026-08-30. Both corpus round-trips stayed green throughout.
 
 ## Test: JavaScript
 **Purpose:** R64, R66 — the only table exercising both mode fields together

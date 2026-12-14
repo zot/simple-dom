@@ -56,34 +56,40 @@ inputs are here.
 once after the keyword yielded nothing for the method form *and* nothing for the
 comments-across-a-line form. A single-comment fixture would have passed.
 
-## Test: a declaration spanning lines is found
-**Purpose:** R149 — skipped whitespace may contain separators
+## Test: a separator inside the name's node is crossed
+**Purpose:** R149 — skipped whitespace may contain separators: the half that lives inside
+one text node, where the name shares a node with the gap before it
 **Input:** Go's `func\nfoo(x int) {`, and Lua's `function\n\nfoo\n (x)\nreturn x\nend`
 **Expected:** both yield one declaration named `foo`
 **Refs:** crc-DeclSchema.md, seq-declare.md#1.4.3
 **Code:** sdom/schema/declaration_test.go
 **Alarm:** 4
-**Fire alarm:** Stop the forward walk at a statement separator. Red: both fail —
-which is the point of pairing them. The Go form is legal and vets clean; the Lua
-form runs and returns a value. A rule that stopped at a separator would be wrong
-for both languages at once.
-**Inject:** sdom/schema/golang.go:goNameAfter
-**Pulled:** 2026-08-31 — rang, **after the site was corrected, and the correction is
-the finding.** The recorded site was `schema.go:isSpace`, and a delegate reported that
-`isSpace` is invoked **zero times** while this test's Go case runs — so no change
-confined to it could ever have reached this property. It was right to say so rather
-than dress up a near miss.
+**Fire alarm:** Stop at a separator inside the name's node, in both languages: Go's
+in-node prologue in `goNameAfter` refuses a gap holding a newline, and `luaNameAfter`
+refuses a name with a newline before it in its node. Red: both cases fail — Go's on
+the prologue, Lua's on the tail — and nothing else in the file. Each language crosses
+its newline in its own code, so one site reaches one case: injected alone, the Go site
+fails only the Go case and the Lua site only the Lua case (measured 2026-12-14).
+**Inject:** sdom/schema/golang.go:goNameAfter, sdom/schema/lua.go:luaNameAfter
+@alarm-hash: 4851443ae16aca7f
+**Pulled:** 2026-12-14 — rang, by hand after the simplification pass, with both sites injected at once: `TestASeparatorInsideTheNameNodeIsCrossed` failed on both cases, `go across a newline` and `lua across blank lines`, and no other test failed. Each site alone reds only its own case (probed the same day). Restored clean.
 
-Go's `func` ⏎ `foo(x int)` resolves **inside a single text node**, so the newline is
-crossed by `goNameAfter`'s in-node prologue rather than by `skipForward`. Injecting
-there — reject the prologue when the gap contains a newline — turns this test red on
-its Go case, as designed.
-
-*What the `isSpace` injection did ring on is worth keeping:* it failed
-`TestCommentsAnywhereInASignature`'s second input, which is where `skipForward`
-actually steps over newline-bearing whitespace. So `R149` has two halves living in two
-places, and **this test only ever covered one of them** — weaker than it was designed
-to be, and nothing but an injection would have said so.
+## Test: a separator between nodes is crossed
+**Purpose:** R149 — the other half: a separator in a whitespace-only node between two
+nodes, which the forward walk steps over as space
+**Input:** `func /* a */\n\n/* b */ foo() {` — the comments put the newline in a node
+of its own, so nothing inside one node can be what crosses it
+**Expected:** one declaration named `foo`
+**Refs:** crc-DeclSchema.md, seq-declare.md#1.4.3
+**Code:** sdom/schema/declaration_test.go
+**Alarm:** 18
+**Fire alarm:** Make `isSpace` refuse whitespace that holds a newline. Red: this test,
+and `TestCommentsAnywhereInASignature`'s second input, which also steps over
+newline-bearing whitespace between comments; the in-node test stays green
+(measured 2026-12-14).
+**Inject:** sdom/schema/schema.go:isSpace
+@alarm-hash: f17097c30aa13c0a
+**Pulled:** 2026-12-14 — rang, by hand after the simplification pass, on the full suite: exactly `TestASeparatorBetweenNodesIsCrossed` and `TestCommentsAnywhereInASignature`, as predicted. Restored clean.
 
 ## Test: Lua announces two ways, and one is not text
 **Purpose:** R131, R135 — a keyword that is a bracket marker, and the alternation

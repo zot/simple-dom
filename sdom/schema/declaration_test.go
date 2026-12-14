@@ -105,14 +105,25 @@ func TestCommentsAnywhereInASignature(t *testing.T) {
 
 // CRC: crc-DeclSchema.md | Seq: seq-declare.md#1.4.3 | R149
 //
-// Skipped whitespace may contain a separator, so the walk crosses it. The two
-// inputs are paired deliberately: the Go form is legal and vets clean, the Lua form
-// runs and returns a value, so a rule stopping at a separator is wrong for both at
-// once.
-func TestADeclarationMaySpanLines(t *testing.T) {
+// Skipped whitespace may contain a separator, so the walk crosses it — here the
+// half that lives INSIDE one text node, where the name shares a node with the gap
+// before it. The two inputs are paired deliberately: the Go form is legal and vets
+// clean, the Lua form runs and returns a value, so a rule stopping at a separator is
+// wrong for both at once.
+func TestASeparatorInsideTheNameNodeIsCrossed(t *testing.T) {
 	check(t, "go across a newline", "func\nfoo(x int) {\n}\n", &sdom.LangGo, Go, "func[foo] ")
 	check(t, "lua across blank lines",
 		"function\n\nfoo\n (x)\nreturn x\nend\n", &sdom.LangLua, Lua, "[foo] ")
+}
+
+// CRC: crc-DeclSchema.md | Seq: seq-declare.md#1.4.3 | R149
+//
+// The other half of R149: a separator in a whitespace-only node BETWEEN nodes, which
+// the forward walk steps over as space. The comments put the newline in a node of its
+// own, so nothing inside one node can be what crosses it.
+func TestASeparatorBetweenNodesIsCrossed(t *testing.T) {
+	check(t, "go across a newline between comments",
+		"func /* a */\n\n/* b */ foo() {\n}\n", &sdom.LangGo, Go, "func[foo] ")
 }
 
 // CRC: crc-LuaSchema.md | Seq: seq-declare.md#1.3 | R131, R135

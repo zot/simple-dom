@@ -6,43 +6,37 @@ import (
 	"testing"
 )
 
-// assertContains checks that each want appears in got, a rendered node stream. A
-// language test asserts what the table recognized rather than the whole stream,
-// so that extending a table does not rewrite every assertion about it.
-func assertContains(t *testing.T, got string, wants ...string) {
+// assertWholeParse checks a language's parse of src exactly: the rendered node
+// stream is want, and every group it opens closes, with no closer left unpaired.
+// A language test compares the whole stream, so a wrong parse cannot hide behind
+// markers that still appear somewhere in it.
+func assertWholeParse(t *testing.T, lang *BracketLang, src, want string) {
 	t.Helper()
-	for _, want := range wants {
-		if !strings.Contains(got, want) {
-			t.Errorf("expected %s in\n  %s", want, got)
-		}
+	d, ctx := parse(src, 0, lang)
+	if got := stream(d); got != want {
+		t.Errorf("%q:\n  got  %s\n  want %s", src, got, want)
+	}
+	if u, p := len(ctx.Unclosed()), len(ctx.Unpaired()); u != 0 || p != 0 {
+		t.Errorf("%q: %d unclosed, %d unpaired, want none", src, u, p)
 	}
 }
 
 // CRC: crc-BracketLang.md | R59, R62
-// Comments and strings as groups, not special cases.
+// Comments and strings as groups, not special cases: the escaped quote does not
+// close the string, and nothing inside the raw string is recognized.
 func TestLangGo(t *testing.T) {
-	const src = "// c\n/* b */\ns := \"a\\\"b\"\nr := `raw \" { `\n"
-	d, _ := parse(src, 0, &LangGo)
-	assertContains(t, stream(d),
-		`O"//"`, `C"\n"`, // line comment is a group
-		`O"/*"`, `C"*/"`, // block comment likewise
-		`T"a\\\"b"`,        // the escaped quote did not close the string
-		"T\"raw \\\" { \"", // nothing inside the raw string is recognized
-	)
+	assertWholeParse(t, &LangGo, "// c\n/* b */\ns := \"a\\\"b\"\nr := `raw \" { `\n",
+		`O"//" T" c" C"\n" O"/*" T" b " C"*/" T"\ns := " O"\"" T"a\\\"b" C"\"" T"\nr := " O"`+"`"+`" T"raw \" { " C"`+"`"+`" T"\n"`)
 }
 
 // CRC: crc-BracketLang.md | R72
-// Word brackets with separators, which nothing else exercises.
+// Word brackets with separators, which nothing else exercises: then and else
+// separate if, do separates while, and neither group borrows the other's.
 func TestLangShell(t *testing.T) {
-	d, _ := parse("if a; then b; else c; fi\n", 0, &LangShell)
-	assertContains(t, stream(d), `O"if"`, `S"then"`, `S"else"`, `C"fi"`)
-
-	d2, _ := parse("while x; do y; done\n", 0, &LangShell)
-	got2 := stream(d2)
-	assertContains(t, got2, `O"while"`, `S"do"`, `C"done"`)
-	if strings.Contains(got2, `S"then"`) {
-		t.Errorf("then is a separator of if, not of while:\n  %s", got2)
-	}
+	assertWholeParse(t, &LangShell, "if a; then b; else c; fi\n",
+		`O"if" T" a; " S"then" T" b; " S"else" T" c; " C"fi" T"\n"`)
+	assertWholeParse(t, &LangShell, "while x; do y; done\n",
+		`O"while" T" x; " S"do" T" y; " C"done" T"\n"`)
 }
 
 // CRC: crc-BracketLang.md | R363
@@ -98,15 +92,11 @@ func TestAHereStringAnnouncesNothing(t *testing.T) {
 }
 
 // CRC: crc-BracketLang.md | R59
-// The other word-bracket shape, and a language whose "{" is a comment.
+// The other word-bracket shape, nested, and a language whose "{" is a comment: its
+// interior is literal, and (* is matched before the bare ( that writeln's call uses.
 func TestLangPascal(t *testing.T) {
-	d, _ := parse("begin { c } writeln('s'); (* o *) end", 0, &LangPascal)
-	got := stream(d)
-	assertContains(t, got, `O"begin"`, `C"end"`, `O"{"`, `T" c "`, `O"(*"`, `C"*)"`)
-	// The brace comment must not act as a code bracket: its interior is literal.
-	if strings.Contains(got, `O"("`) && !strings.Contains(got, `O"(*"`) {
-		t.Errorf("(* must be matched before the bare ( :\n  %s", got)
-	}
+	assertWholeParse(t, &LangPascal, "begin begin { c } writeln('s'); (* o *) end end",
+		`O"begin" T" " O"begin" T" " O"{" T" c " C"}" T" writeln" O"(" O"'" T"s" C"'" C")" T"; " O"(*" T" o " C"*)" T" " C"end" T" " C"end"`)
 }
 
 // CRC: crc-BracketLang.md | R64, R66

@@ -114,7 +114,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   O(n^2) for a window making many edits to a large document. Splicing needs the position
   regardless, so the scan is not pure overhead — but a window that edits a whole document node
   by node would feel it. Measure before optimising; no consumer exists yet.
-- [ ] O6: `TestLangShell` and `TestLangPascal` assert with `strings.Contains` over the rendered
+- [x] O6: `TestLangShell` and `TestLangPascal` assert with `strings.Contains` over the rendered
   stream rather than comparing it exactly, so they check that certain markers appear rather than
   that the parse is right. Measured 2026-08-30: under the `Restricted() == false`
   injection both stayed green while their dumps showed visibly wrong parses, because the
@@ -247,7 +247,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   `Doc.find`. **Second instance, 2026-09-01:** carve Item 5's Python schema has the identical
   shape for the identical reason, so this is a property of every declaration pass rather than of
   Go's — which is what carve Item 9's shared driver would fix once, if it fixes it at all.
-- [ ] O19: `R149` — skipped whitespace may contain statement separators, so the walk crosses
+- [x] O19: `R149` — skipped whitespace may contain statement separators, so the walk crosses
   them — has **two halves living in two places**, and the test named for it covers only one.
   Go's `func` ⏎ `foo(x int)` resolves inside a single text node, so its newline is crossed by
   `goNameAfter`'s in-node prologue; the `skipForward` half is only reached when a
