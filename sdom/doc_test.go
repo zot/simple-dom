@@ -3,6 +3,7 @@ package sdom
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -321,5 +322,144 @@ func TestInsertPlacesBeforeOrAtTheEnd(t *testing.T) {
 	}
 	if _, err := d.Render(); !errors.Is(err, ErrPoisoned) {
 		t.Errorf("after a refused insert escaped the window: %v, want ErrPoisoned", err)
+	}
+}
+
+// textDoc builds a document of faithful text nodes, one per part, tiling their
+// concatenation.
+func textDoc(parts ...string) *Doc {
+	nodes := make([]Node, len(parts))
+	at := 0
+	for i, p := range parts {
+		nodes[i] = NewText(p, Source(at, len(p)))
+		at += len(p)
+	}
+	return New(strings.Join(parts, ""), 0, nodes...)
+}
+
+// CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1.4.2 | R456
+func TestAWindowsEditsCostWhatTheyTouch(t *testing.T) {
+	const n = 2000
+	parts := make([]string, n)
+	for i := range parts {
+		parts[i] = "ab"
+	}
+	d := textDoc(parts...)
+	nodes := d.Nodes()
+	before := d.walked
+	err := d.Mutate(func() error {
+		for i := len(nodes) - 1; i >= 0; i-- { // right to left, as a declaration pass carves
+			if _, _, err := d.Split(nodes[i], 1); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := n
+	if w := d.walked - before; w > 3*n+k {
+		t.Errorf("%d edits on %d nodes walked %d nodes, want at most %d (O(n+k))", k, n, w, 3*n+k)
+	}
+	if got := len(d.Nodes()); got != 2*n {
+		t.Errorf("%d nodes after splitting %d, want %d", got, n, 2*n)
+	}
+}
+
+// CRC: crc-Doc.md | Seq: seq-mutate.md#1.4.4 | R457
+func TestNodesInsideAWindowShowsTheEdits(t *testing.T) {
+	d := textDoc("ab", "|", "cd")
+	err := d.Mutate(func() error {
+		s := d.Nodes()
+		held := slices.Clone(s)
+		left, right, err := d.Split(s[0], 1)
+		if err != nil {
+			return err
+		}
+		now := d.Nodes()
+		if len(now) != len(s)+1 || now[0] != left || now[1] != right {
+			t.Errorf("Nodes after the split does not show it: %d nodes", len(now))
+		}
+		if !slices.Equal(s, held) {
+			t.Errorf("the slice taken before the split changed under its holder")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1.4.2, seq-mutate.md#1.4.4 | R456, R457
+func TestEveryVerbInOneWindowWithReadsBetween(t *testing.T) {
+	d := textDoc("aa", "bb", "cc", "dd", "ee")
+	g0 := d.Generation()
+	err := d.Mutate(func() error {
+		s := d.Nodes()
+		a1, a2, err := d.Split(s[0], 1)
+		if err != nil {
+			return err
+		}
+		_ = d.Nodes()
+		if _, err := d.Merge(a1, a2); err != nil {
+			return err
+		}
+		if err := d.Insert(s[2], NewText("X", Synthetic(1))); err != nil {
+			return err
+		}
+		_ = d.Nodes()
+		if err := d.Replace(s[3], NewText("Y", Synthetic(1))); err != nil {
+			return err
+		}
+		return d.Remove(s[4])
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := d.Render()
+	if r != "aabbXccY" {
+		t.Errorf("render %q, want %q", r, "aabbXccY")
+	}
+	var b strings.Builder
+	for i, n := range d.Nodes() {
+		s, _ := n.Render()
+		b.WriteString(s)
+		if d.IndexOf(n) != i {
+			t.Errorf("node %d %q indexed at %d", i, s, d.IndexOf(n))
+		}
+	}
+	if b.String() != r {
+		t.Errorf("the array renders %q, the document %q", b.String(), r)
+	}
+	if g := d.Generation(); g != g0+1 {
+		t.Errorf("generation %d → %d, want one step", g0, g)
+	}
+}
+
+// Test: test-Doc.md | R456
+//
+// A removed node is gone from the editing list for good, and removing the last
+// node moves the end: an edit naming the removed node is refused, and an append
+// after it lands in the output.
+func TestARemovedNodeLeavesTheEditingList(t *testing.T) {
+	d := textDoc("aa", "bb", "cc")
+	s := d.Nodes()
+	var replaceErr error
+	err := d.Mutate(func() error {
+		if err := d.Remove(s[2]); err != nil {
+			return err
+		}
+		replaceErr = d.Replace(s[2], NewText("Z", Synthetic(1)))
+		return d.Insert(nil, NewText("X", Synthetic(1)))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaceErr == nil {
+		t.Error("Replace of a node removed in the same window must be refused")
+	}
+	if r, _ := d.Render(); r != "aabbX" {
+		t.Errorf("render %q, want %q", r, "aabbX")
 	}
 }

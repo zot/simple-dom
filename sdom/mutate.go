@@ -3,7 +3,6 @@ package sdom
 import (
 	"errors"
 	"fmt"
-	"slices"
 )
 
 // CRC: crc-MutationWindow.md | R55
@@ -36,8 +35,8 @@ func (d *Doc) guard(op string) {
 // CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1 | R47, R48, R50, R51, R52, R53, R54, R55, R56
 //
 // Mutate brackets a set of edits. Inside f, edits are direct: a content write
-// changes the node, a structural change changes the array, and nothing is queued
-// or deferred. What makes the document never observably half-edited is not
+// changes the node, a structural change changes the node sequence, and nothing is
+// queued or deferred. What makes the document never observably half-edited is not
 // deferral but the guard — every index-backed read refuses while the window is
 // open.
 //
@@ -128,11 +127,12 @@ func (d *Doc) Merge(a, b Node) (Node, error) {
 		return nil, fmt.Errorf("sdom: Merge: %d+%d is not adjacent to %d",
 			la.Offset(), la.Length(), lb.Offset())
 	}
-	i := d.find(a)
-	if i < 0 {
+	l := d.editing()
+	ea := l.at[a]
+	if ea == nil {
 		return nil, errors.New("sdom: Merge: first node is not in this document")
 	}
-	if i+1 >= len(d.dom) || d.dom[i+1] != b {
+	if ea.next == nil || ea.next.n != b {
 		return nil, errors.New("sdom: Merge: nodes are not adjacent in this document")
 	}
 	// R120: when both operands are faithful the merged text is already a
@@ -144,7 +144,8 @@ func (d *Doc) Merge(a, b Node) (Node, error) {
 		text = d.source[la.Offset() : lb.Offset()+lb.Length()]
 	}
 	merged := &Text{text: text, loc: mergeLocs(la, lb)}
-	d.dom = slices.Replace(d.dom, i, i+2, Node(merged))
+	l.unlink(ea.next)
+	l.set(ea, merged)
 	d.dirty = true
 	return merged, nil
 }
@@ -168,14 +169,16 @@ func (d *Doc) Split(n Node, at int) (Node, Node, error) {
 	if at < 0 || at > len(t.text) {
 		return nil, nil, fmt.Errorf("sdom: Split at %d is outside a node of %d bytes", at, len(t.text))
 	}
-	i := d.find(n)
-	if i < 0 {
+	l := d.editing()
+	e := l.at[n]
+	if e == nil {
 		return nil, nil, errors.New("sdom: Split: node is not in this document")
 	}
 	ll, rl := splitLoc(t.Location(), at)
 	left := &Text{text: t.text[:at], loc: ll}
 	right := &Text{text: t.text[at:], loc: rl}
-	d.dom = slices.Replace(d.dom, i, i+1, Node(left), Node(right))
+	l.set(e, left)
+	l.linkBefore(e.next, right)
 	d.dirty = true
 	return left, right, nil
 }
@@ -198,11 +201,12 @@ func (d *Doc) Replace(old, new Node) error {
 	if err := d.editable(); err != nil {
 		return err
 	}
-	i := d.find(old)
-	if i < 0 {
+	l := d.editing()
+	e := l.at[old]
+	if e == nil {
 		return errors.New("sdom: Replace: node is not in this document")
 	}
-	d.dom[i] = new
+	l.set(e, new)
 	d.dirty = true
 	return nil
 }
@@ -218,14 +222,14 @@ func (d *Doc) Insert(before, n Node) error {
 	if err := d.editable(); err != nil {
 		return err
 	}
-	at := len(d.dom)
+	l := d.editing()
+	var at *elem // nil: the end
 	if before != nil {
-		at = d.find(before)
-		if at < 0 {
+		if at = l.at[before]; at == nil {
 			return errors.New("sdom: Insert: node is not in this document")
 		}
 	}
-	d.dom = slices.Insert(d.dom, at, n)
+	l.linkBefore(at, n)
 	d.dirty = true
 	return nil
 }
@@ -240,11 +244,109 @@ func (d *Doc) Remove(n Node) error {
 	if err := d.editable(); err != nil {
 		return err
 	}
-	i := d.find(n)
-	if i < 0 {
+	l := d.editing()
+	e := l.at[n]
+	if e == nil {
 		return errors.New("sdom: Remove: node is not in this document")
 	}
-	d.dom = slices.Delete(d.dom, i, i+1)
+	l.unlink(e)
 	d.dirty = true
 	return nil
+}
+
+// CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1.4.2 | R456
+//
+// editList is the node sequence while a window is editing it: a doubly linked
+// list, with each node's element found through at. An edit finds its node in the
+// map and relinks its neighbours, so it costs the same however large the document
+// is — where a slice would scan for the node and shift everything after it.
+//
+// It is a representation, not a deferral: every edit lands in it when made. The
+// guard is what makes the representation unobservable.
+type editList struct {
+	head, tail *elem
+	at         map[Node]*elem
+	n          int
+}
+
+type elem struct {
+	n          Node
+	prev, next *elem
+}
+
+// set puts n in e's place.
+func (l *editList) set(e *elem, n Node) {
+	delete(l.at, e.n)
+	e.n = n
+	l.at[n] = e
+}
+
+// linkBefore places n before e, or at the end when e is nil.
+func (l *editList) linkBefore(e *elem, n Node) {
+	ne := &elem{n: n, next: e}
+	if e == nil {
+		ne.prev = l.tail
+		l.tail = ne
+	} else {
+		ne.prev = e.prev
+		e.prev = ne
+	}
+	if ne.prev == nil {
+		l.head = ne
+	} else {
+		ne.prev.next = ne
+	}
+	l.at[n] = ne
+	l.n++
+}
+
+// unlink drops e from the list.
+func (l *editList) unlink(e *elem) {
+	if e.prev == nil {
+		l.head = e.next
+	} else {
+		e.prev.next = e.next
+	}
+	if e.next == nil {
+		l.tail = e.prev
+	} else {
+		e.next.prev = e.prev
+	}
+	delete(l.at, e.n)
+	l.n--
+}
+
+// CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1.4.2 | R456
+//
+// editing returns the editing list, building it from the array on the first
+// structural edit since the array was last assembled: one walk per run of edits.
+func (d *Doc) editing() *editList {
+	if d.list != nil {
+		return d.list
+	}
+	l := &editList{at: make(map[Node]*elem, len(d.dom))}
+	for _, n := range d.dom {
+		l.linkBefore(nil, n)
+	}
+	d.walked += len(d.dom)
+	d.list = l
+	return l
+}
+
+// CRC: crc-MutationWindow.md | Seq: seq-mutate.md#1.4.4 | R456, R457
+//
+// assemble makes the array current again when the editing list is newer, into a
+// fresh slice: a caller holding the old one keeps what it held.
+func (d *Doc) assemble() {
+	l := d.list
+	if l == nil {
+		return
+	}
+	dom := make([]Node, 0, l.n)
+	for e := l.head; e != nil; e = e.next {
+		dom = append(dom, e.n)
+	}
+	d.walked += l.n
+	d.dom = dom
+	d.list = nil
 }

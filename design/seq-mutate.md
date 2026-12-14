@@ -14,11 +14,14 @@ Three diagrams: an ordinary mutation, a `Merge` inside one, and a failure.
    1.4. `f` runs, editing directly
         1.4.1. A content write changes the node in place, through that kind's own
                door
-        1.4.2. A structural change alters the node array in place
+        1.4.2. A structural change relinks its neighbours in the editing list, built
+               from the array by the window's first structural edit
         1.4.3. Any `Prev`, `Next`, position lookup, line lookup or generation read
                panics with the typed sentinel
+        1.4.4. A `Nodes` or `Render` call assembles the array from the editing
+               list into a fresh slice, when an edit has changed it since the last read
    1.5. `f` returns nil; `Mutate` restores the saved window state and closes
-   1.6. The two derived indices rebuild **once**, and the structural generation
+   1.6. The array is assembled if the list is newer, and the two derived indices rebuild **once**, and the structural generation
         bumps if membership changed
 
 ## 2. A `Merge` inside the window

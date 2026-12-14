@@ -2,7 +2,6 @@ package sdom
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 )
@@ -35,6 +34,11 @@ type Doc struct {
 	mutating bool
 	dirty    bool
 	poisoned bool
+
+	// list is the node sequence while a window is editing it; nil whenever dom is
+	// current. walked counts the nodes every whole-sequence walk has passed over.
+	list   *editList
+	walked int
 }
 
 // CRC: crc-Doc.md | R37, R38
@@ -101,11 +105,18 @@ func (d *Doc) Source() string { return d.source }
 // Base returns the document's own position within an outer document.
 func (d *Doc) Base() int { return d.base }
 
-// CRC: crc-Doc.md | R1
+// CRC: crc-Doc.md | Seq: seq-mutate.md#1.4.4 | R1, R457
 // Nodes returns the document-order node array. It must not be modified: the
 // document's own indices are derived from it, and Split, Merge and Remove are
 // how membership changes.
-func (d *Doc) Nodes() []Node { return d.dom }
+//
+// It stays open inside a mutation window, where it returns the sequence as edited
+// so far: a pass running inside a caller's window scans before it edits. A slice
+// taken before an edit does not show that edit.
+func (d *Doc) Nodes() []Node {
+	d.assemble()
+	return d.dom
+}
 
 // CRC: crc-Doc.md | Seq: seq-mutate.md#1.4.3 | R39, R49
 //
@@ -189,6 +200,7 @@ func (d *Doc) Render() (string, error) {
 	if d.poisoned {
 		return "", ErrPoisoned
 	}
+	d.assemble()
 	var b strings.Builder
 	b.Grow(len(d.source))
 	for _, n := range d.dom {
@@ -210,6 +222,7 @@ func (d *Doc) Render() (string, error) {
 // unobservable: the read refuses inside the window, and a layer comparing stamps
 // only cares that they differ.
 func (d *Doc) rebuild() error {
+	d.assemble()
 	d.nodeIndex = make(map[Node]int, len(d.dom))
 	for i, n := range d.dom {
 		d.nodeIndex[n] = i
@@ -231,8 +244,3 @@ func (d *Doc) rebuild() error {
 	}
 	return nil
 }
-
-// find locates n by scanning, for use inside a mutation window where the derived
-// index is stale and refuses. Splicing needs the position anyway, so the scan is
-// not an extra cost beyond the edit itself.
-func (d *Doc) find(n Node) int { return slices.Index(d.dom, n) }

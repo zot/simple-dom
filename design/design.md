@@ -109,11 +109,20 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   until Item 2's parser. It therefore proves `Equals` ignores provenance but does not prove a
   parse is stable. The re-parse form of the test belongs with Item 2 and should replace the
   reconstruction there.
-- [ ] O5: Structural edits locate their nodes with a linear scan (`Doc.find`), because the node
+- [x] O5: Structural edits locate their nodes with a linear scan (`Doc.find`), because the node
   index refuses inside the mutation window and is stale there anyway. That is O(n) per edit and
   O(n^2) for a window making many edits to a large document. Splicing needs the position
   regardless, so the scan is not pure overhead — but a window that edits a whole document node
-  by node would feel it. Measure before optimising; no consumer exists yet.
+  by node would feel it. Measure before optimising; no consumer exists yet. **Measured
+  2026-12-14 (carve [gaps-2026-1214.md Item 10](../carves/gaps-2026-1214.md#10)): it is felt.** Every
+  declaration pass carves in one window, and each pass's time grows 3.2–4.6x when its input doubles,
+  against ~2x for finding the hits. Shell's pass over a 19,806-line script takes 0.46s, 8.0s at four
+  times the size. Profiled: `Doc.find` is 32% of samples and the splice's `memmove` 11%, so the scan
+  costs three times the splice it was said to ride on, and a cheaper `find` alone leaves the splice
+  linear per edit.
+  **Repaired 2026-12-14 (#54):** edits work on a linked editing list with a node map, built once per
+  run of edits and assembled into the array when read, so a window of k edits costs O(n + k); every
+  declaration pass now grows 1.8–2.5x per doubling, and Shell's 4x input takes 0.47s.
 - [x] O6: `TestLangShell` and `TestLangPascal` assert with `strings.Contains` over the rendered
   stream rather than comparing it exactly, so they check that certain markers appear rather than
   that the parse is right. Measured 2026-08-30: under the `Restricted() == false`
@@ -235,7 +244,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   marker, no keyword at all), and TS and JS add a fourth of nothing; but a library's contract is
   not sized by what its author found interesting, which is the lesson `O13` already records in
   its other form.
-- [ ] O18: The declaration pass runs **one declaration per mutation window and re-scans the
+- [x] O18: The declaration pass runs **one declaration per mutation window and re-scans the
   whole document each time**, which is O(n^2) in declarations × nodes. The reason is structural
   rather than lazy: targets must be resolved *before* entering a window, because navigation
   refuses inside one, and carving invalidates the node references a later hit in the same node

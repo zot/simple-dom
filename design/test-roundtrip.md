@@ -98,10 +98,7 @@ source with exactly that span excised
 **Refs:** crc-Doc.md, crc-MutationWindow.md
 **Code:** sdom/roundtrip_test.go
 **Alarm:** 1
-**Fire alarm:** Make `Doc.Render` return `d.source` instead of concatenating the nodes' renders. Red: **only this test.** The byte round-trip over the entire corpus stays green, the tiling test stays green, and every faithful-span check stays green — a Render that hands back retained source satisfies all of them no matter how little was modelled. This is the alarm that decides the shape of the suite.
+**Fire alarm:** Make `Doc.Render` return `d.source` instead of concatenating the nodes' renders. Red: **this test, and only the tests that render an edited document.** The byte round-trip over the entire corpus stays green, the tiling test stays green, and every faithful-span check stays green — a Render that hands back retained source satisfies all of them no matter how little was modelled. This is the alarm that decides the shape of the suite.
 **Inject:** sdom/doc.go:Doc.Render
-**Pulled:** 2026-08-30 — rang. **Only this test failed, out of 30.**
-The byte round-trip over the whole corpus, the tiling test, every faithful-span
-check, the structural round-trip and the one-field delta all stayed green against
-a `Render` that models nothing at all. This is the measurement the carve
-predicted, and it is why this test cannot be folded into the corpus test.
+@alarm-hash: b77e521eecff1aa0
+**Pulled:** 2026-12-14 — rang, re-pulled after #54 moved Render onto the editing list: `TestARemovedNodeLeavesTheOutput` failed, and it is no longer alone. Three tests that render an edited document failed beside it (`TestInsertPlacesBeforeOrAtTheEnd`, `TestEveryVerbInOneWindowWithReadsBetween`, `TestStructuralRoundTripThroughAReparse`); the corpus byte round-trip and the tiling test stayed green, as the alarm says. Restore byte-identical. *Earlier —* 2026-08-30 — rang. **Only this test failed, out of 30.** The byte round-trip over the whole corpus, the tiling test, every faithful-span check, the structural round-trip and the one-field delta all stayed green against a `Render` that models nothing at all. This is the measurement the carve predicted, and it is why this test cannot be folded into the corpus test.

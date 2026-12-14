@@ -1,9 +1,12 @@
 # Doc
-**Requirements:** R1, R2, R3, R37, R38, R39, R40, R41, R42, R43, R44, R45, R46, R118, R119
+**Requirements:** R1-3, R37-46, R118, R119, R457
 
 A parsed source: the bytes, the flat document-order node array over them, and two
 derived indices. It holds **nothing schema-specific** and has **no knowledge of
 what exists above it**.
+
+`Nodes` stays open inside a mutation window and returns the sequence as edited so far,
+assembling the array only when an edit has changed it since the last read (R457).
 
 ## Knows
 - the source bytes

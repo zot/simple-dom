@@ -91,7 +91,11 @@ func (d *Doc) Merge(a, b Node) (Node, error)
 `Mutate` brackets a set of edits. Inside it:
 
 - **Edits are direct.** A content write changes the node; a structural change
-  changes the array. Nothing is queued and nothing is deferred.
+  changes the node sequence. Nothing is queued and nothing is deferred.
+- **Edits cost what they touch.** Each structural edit costs the same however large
+  the document is, so a window making k edits to a document of n nodes costs
+  O(n + k), not O(n·k). While a window is editing, the sequence is held in a form
+  where an edit relinks its neighbours rather than shifting everything after it.
 - **Navigation is forbidden.** `Prev`, `Next`, the position lookup, the line
   lookup and **reading the generation** all refuse, by panicking with a typed
   sentinel that `Mutate` converts to an error. A panic from anywhere else is
@@ -106,7 +110,11 @@ func (d *Doc) Merge(a, b Node) (Node, error)
 every index-backed read refuses while the window is open — there is nothing
 correct for it to return. `Doc.Render` and a node's own accessors stay open,
 because they consult no index: under direct edits, what you have written is
-simply there.
+simply there. **`Nodes` stays open too** — a pass running inside a caller's window
+scans the sequence before it edits — and returns the sequence as edited so far. It
+assembles the array when an edit has changed it since the last read, at O(n), so
+reading after every edit costs what every edit cost before. A slice taken before an
+edit does not show it.
 
 **Why refusal rather than a stale answer.** Rebuilding an index mid-window would
 not rescue the caller: if the node they hold has been removed, a position lookup

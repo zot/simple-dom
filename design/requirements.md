@@ -81,6 +81,8 @@
 - **R118:** Every node in a document that names a parse names the same one; building a document from nodes of two different parses panics. A node with no origin makes no claim and is compatible with any document.
 - **R119:** A document's nodes must describe its source. Beyond the shared-parse check this is not verified, because the guard would cost more than the failure, which is loud in every other test.
 - **R120:** When both operands are faithful, a merged node's text is a slice of the document's source rather than a separate copy of it; when either is altered its bytes are not in the source, so a new string is unavoidable. The *values* are equal either way — what differs, and what is asserted, is whether the result shares the source's storage. *(See gap O12: whether the fast path also avoids building a string it discards is a separate claim, and an unmeasured one.)*
+- **R456:** Each structural edit inside a mutation window costs the same however large the document is, so a window making k edits to a document of n nodes costs O(n + k).
+- **R457:** `Nodes` stays open inside a mutation window and returns the node sequence as edited so far; it assembles the array only when an edit has changed it since the last read, and a slice taken before an edit does not show it.
 
 ## Feature: parser protocol
 **Source:** specs/parser-protocol.md

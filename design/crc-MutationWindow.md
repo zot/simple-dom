@@ -1,5 +1,5 @@
 # MutationWindow
-**Requirements:** R31, R32, R33, R47, R48, R49, R50, R51, R52, R53, R54, R55, R56, R120, R125, R257
+**Requirements:** R31-33, R47-56, R120, R125, R257, R456
 
 The bracket around a set of edits. **Edits are direct** — the window's whole
 mechanism is that nothing can observe the document while they land.
@@ -8,6 +8,9 @@ mechanism is that nothing can observe the document while they land.
 - whether a mutation is in progress
 - the window state it saved on entry, to restore on exit
 - whether the document has been poisoned
+- **the editing list**, while a window is editing: the node sequence as a doubly
+  linked list, with each node's element found through a map. Built from the array on
+  the first structural edit, dropped when the array is next assembled
 
 ## Does
 - `Mutate(f) error`: opens the window, runs `f`, closes it
@@ -16,6 +19,12 @@ mechanism is that nothing can observe the document while they land.
 - converts the typed navigation sentinel into an error; **re-raises any other
   panic unchanged**, so real bugs keep their stack
 - rebuilds the derived indices **once**, at the exit
+- makes every structural edit find its node through the editing list's map and
+  relink its neighbours, so an edit costs the same however large the document is
+- assembles the array from the editing list when anything reads it — `Nodes`,
+  `Render`, the rebuild at the exit — into a fresh slice, never one a caller holds
+- counts the nodes each whole-sequence walk passes over (building the list,
+  assembling the array), so a test can see what a window's edits cost without timing it
 - `Split(n, at)` and `Merge(a, b)`: membership changes, which is why they are
   `Doc` methods rather than node methods
 - `Insert(before, n)`: the third membership verb beside `Replace` and `Remove`, by
@@ -41,6 +50,16 @@ mechanism is that nothing can observe the document while they land.
 - **No operation log, queued plan, transaction or undo** — and none of them is
   prevented. This window is the seam a later layer would attach one to, and
   identity-keyed edits are already the primitive such a system needs
+
+- **Edits cost what they touch.** A window making k edits to a document of n nodes
+  costs O(n + k): one walk to build the list, one to assemble the array, and constant
+  work per edit. Measured before this held (2026-12-14): every declaration pass grew
+  3.2–4.6x per doubling of its input, because each edit scanned for its node and
+  shifted the rest of the array. Alternating a read and an edit costs O(n) a round,
+  which is what every edit used to cost
+- **The list is a representation, not a deferral.** Each edit lands in the list when
+  it is made; nothing is queued. The guard is what makes the representation
+  unobservable, which is the room it was built to leave
 
 ## Collaborators
 - Doc: the document it brackets, and whose indices it rebuilds

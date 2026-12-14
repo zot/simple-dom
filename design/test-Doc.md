@@ -20,10 +20,8 @@ second
 **Alarm:** 1
 **Fire alarm:** Bump unconditionally in `Doc.rebuild`, dropping the `d.dirty` test. Red: the content-edit half of this test. Over-bumping is the invisible failure — every layer simply rebuilds more often, the answers stay correct, and only a test that asserts the *absence* of a bump can see it.
 **Inject:** sdom/doc.go:Doc.rebuild
-**Pulled:** 2026-08-30 — rang. Only this test failed. `TestStaleStampDrivesTheRebuild`
-held, because two refreshes with no mutation between them still read the same
-generation — over-bumping is invisible to everything except an assertion that a
-bump did *not* happen.
+@alarm-hash: 1cf624b9abed7b9c
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `a content edit must not bump the generation`, only that test. Restore byte-identical. *Earlier —* 2026-08-30 — rang. Only this test failed. `TestStaleStampDrivesTheRebuild` held, because two refreshes with no mutation between them still read the same generation — over-bumping is invisible to everything except an assertion that a bump did *not* happen.
 
 ## Test: a stale stamp is what a layer sees, with no registration
 **Purpose:** R45, R46 — the layer pulls; `Doc` pushes nothing
@@ -59,9 +57,8 @@ rather than arriving as an error
 **Alarm:** 3
 **Fire alarm:** In `Doc.Mutate`, convert every recovered value to an error instead of re-panicking on anything that is not the sentinel. Red: the panic never reaches the test's deferred recover. Swallowing panics reads as robustness and breaks nothing visible, which is why it needs its own alarm.
 **Inject:** sdom/mutate.go:Doc.Mutate
-**Pulled:** 2026-08-30 — rang. Only this test failed;
-`TestEscapingFailurePoisons` held, so the two `Doc.Mutate` alarms are
-independent rather than one property counted twice.
+@alarm-hash: 2d6bff68af61b986
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `a foreign panic must escape Mutate rather than arrive as an error`, only that test. Restore byte-identical. *Earlier —* 2026-08-30 — rang. Only this test failed; `TestEscapingFailurePoisons` held, so the two `Doc.Mutate` alarms are independent rather than one property counted twice.
 
 ## Test: a nested Mutate is a pass-through
 **Purpose:** R53 — save-and-restore rather than counting
@@ -91,8 +88,8 @@ inner close rebuilds and bumps, then the outer close finds `d.dirty` already
 cleared and does not bump again. The arithmetic survives while the guard silently
 lifts, which is why the property needed an assertion of its own.
 **Inject:** sdom/mutate.go:Doc.Mutate
-**Pulled:** 2026-08-30 — rang. Only this test failed, on `got <nil>` where the
-sentinel error was required; the other 30 held.
+@alarm-hash: 2d6bff68af61b986
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `the outer window must still be open; got <nil>`, only that test. Restore byte-identical. *Earlier —* 2026-08-30 — rang. Only this test failed, on `got <nil>` where the sentinel error was required; the other 30 held.
 
 ## Test: merging faithful nodes shares the source's storage
 **Purpose:** R120 — the observable half of the fast path. Two strings with equal
@@ -114,13 +111,8 @@ concatenation and then discarded it in the faithful case; this test stayed green
 through that, because the discarded string still left a correct slice behind. That
 half of the claim is gap O12, and it is not asserted here.
 **Inject:** sdom/mutate.go:Doc.Merge
-**Pulled:** 2026-08-31 — rang, and **alone out of 79**. The puller checked the
-value-comparing tests exhaustively and every one stayed green: both corpus
-round-trips, the array tiling, the stencil child tiling, every faithful-span
-check, the structural round-trip through a re-parse, split-then-merge, merge
-associativity, and the todo-list round-trip. Not one byte changes under this
-injection, so nothing that compares bytes can see it. This is the sharpest
-measurement in the project of what a round-trip does not prove.
+@alarm-hash: 48cadda8c7d4b85f
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `two faithful nodes must merge by slicing the source`, only that test. Restore byte-identical. *Earlier —* 2026-08-31 — rang, and **alone out of 79**. The puller checked the value-comparing tests exhaustively and every one stayed green: both corpus round-trips, the array tiling, the stencil child tiling, every faithful-span check, the structural round-trip through a re-parse, split-then-merge, merge associativity, and the todo-list round-trip. Not one byte changes under this injection, so nothing that compares bytes can see it. This is the sharpest measurement in the project of what a round-trip does not prove.
 
 ## Test: an escaping failure poisons the document
 **Purpose:** R54, R55 — no rollback, and no reset
@@ -133,9 +125,8 @@ and the document refuses further use rather than offering recovery
 **Alarm:** 4
 **Fire alarm:** Remove the `d.poisoned = true` assignments from `Doc.Mutate`'s deferred close. Red: the document keeps answering after a failed mutation. Nothing else in the suite touches a failed document, so the whole guard can vanish while the suite stays green.
 **Inject:** sdom/mutate.go:Doc.Mutate
-**Pulled:** 2026-08-30 — rang. Only this test failed, four times —
-both the error path and the panic path, each failing on Render and on the
-follow-up Mutate.
+@alarm-hash: 2d6bff68af61b986
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `a poisoned document must refuse; Render gave <nil>`, and `TestInsertPlacesBeforeOrAtTheEnd` failed beside it on its own poison check. Restore byte-identical. *Earlier —* 2026-08-30 — rang. Only this test failed, four times — both the error path and the panic path, each failing on Render and on the follow-up Mutate.
 
 ## Test: Line rejects offsets outside the document
 **Purpose:** R39 — the contract says 0 for an offset outside the rendered
@@ -173,4 +164,66 @@ with a freshly computed index over the same array
 **Alarm:** 8
 **Fire alarm:** make `Insert` place *after* the named node. Red: `ab|Xcd…`.
 **Inject:** sdom/mutate.go:Doc.Insert
-**Pulled:** 2026-09-03 — rang: `render "ab|XcdY"`, only that test.
+@alarm-hash: e8dcc5403eec5cc4
+**Pulled:** 2026-12-14 — rang, re-pulled after #54: `render "ab|XcdY"`, and `TestEveryVerbInOneWindowWithReadsBetween` failed beside it (`render "aabbccXY"`). Restore byte-identical. *Earlier —* 2026-09-03 — rang: `render "ab|XcdY"`, only that test.
+
+## Test: a window's edits cost what they touch
+**Purpose:** R456 — k edits to a document of n nodes walk O(n + k) nodes, not O(n·k)
+**Input:** a document of n text nodes, n = 2000; one window splitting every node once, right to left, as a declaration pass does
+**Expected:** the document's walk count for the window is at most 3n + k: one walk to build the editing list, one to assemble the array for the rebuild, and the k edits add nothing
+**Refs:** crc-MutationWindow.md, seq-mutate.md#1.4.2
+**Code:** sdom/doc_test.go
+**Alarm:** 9
+**Fire alarm:** make `Split` find its node by walking the editing list from its head, counting each step, instead of through the map — the scan `O5` measured. Red: the walk count is about n²/2, three orders of magnitude over the bound.
+**Inject:** sdom/mutate.go:Doc.Split
+@alarm-hash: 502e2d55fe1bf679
+**Pulled:** 2026-12-14 — rang: `2000 edits on 2000 nodes walked 2007000 nodes, want at most 8000 (O(n+k))`, only that test; the restore was byte-identical.
+
+## Test: Nodes inside a window shows the edits, and an earlier slice does not
+**Purpose:** R457
+**Input:** a parsed `ab|cd`; inside one window, take `s := d.Nodes()`, split the first node, then read `d.Nodes()` again
+**Expected:** the second read holds the split halves and is one node longer; `s` is exactly what it was before the split
+**Refs:** crc-Doc.md, crc-MutationWindow.md, seq-mutate.md#1.4.4
+**Code:** sdom/doc_test.go
+**Alarm:** 10
+**Fire alarm:** assemble the array into the old slice's backing storage (`d.dom[:0]`) instead of a fresh one. Red: `s` changes under its holder.
+**Inject:** sdom/mutate.go:Doc.assemble
+@alarm-hash: 4e0d68e94550269c
+**Pulled:** 2026-12-14 — rang: `the slice taken before the split changed under its holder`, only that test; the restore was byte-identical.
+
+## Test: every verb in one window, with reads between them
+**Purpose:** R456, R457 — the editing list carries all five membership verbs, and a read between edits leaves the next edit correct
+**Input:** a parsed document; in one window: split a node, read `Nodes`, merge the halves back, insert a synthetic node before a third, read `Nodes`, replace a fourth, remove a fifth
+**Expected:** the render is the source with the insert and the replacement and without the removal; the array tiles what it renders; the generation advanced once
+**Refs:** crc-MutationWindow.md, seq-mutate.md#1.4.2, seq-mutate.md#1.4.4
+**Code:** sdom/doc_test.go
+**Alarm:** 11
+**Fire alarm:** make `Merge` check adjacency against the first operand's *previous* element instead of its next. Red: the merge of the split halves is refused as not adjacent.
+**Inject:** sdom/mutate.go:Doc.Merge
+@alarm-hash: 48cadda8c7d4b85f
+**Pulled:** 2026-12-14 — rang: `sdom: Merge: nodes are not adjacent in this document`, only that test; the restore was byte-identical.
+
+
+## Test: a removed node leaves the editing list
+**Purpose:** R456 — removal from the editing list is complete: the node is gone from the map, so a later edit naming it is refused, and the end moves, so a later append lands in the output
+**Input:** a parsed document of three nodes; in one window: remove the last node, try to replace the removed node, append a synthetic node at the end
+**Expected:** the replace is refused; the render is the first two nodes followed by the appended one
+**Refs:** crc-MutationWindow.md, seq-mutate.md#1.4.2
+**Code:** sdom/doc_test.go
+**Alarm:** 12
+**Fire alarm:** make `unlink` leave the removed node in the map. Red: the replace of the removed node succeeds against an element no longer in the list, and the replacement silently vanishes.
+**Inject:** sdom/mutate.go:editList.unlink
+@alarm-hash: e80b3000f3d73e4c
+**Pulled:** 2026-12-14 — rang: `Replace of a node removed in the same window must be refused`, only `TestARemovedNodeLeavesTheEditingList`; found by the inject-past-the-list probe, which left the whole suite green before this test existed. Restore byte-identical.
+
+## Test: removing the last node moves the end
+**Purpose:** R456 — the companion to the test above, on the list's tail rather than its map
+**Input:** as above
+**Expected:** as above
+**Refs:** crc-MutationWindow.md, seq-mutate.md#1.4.2
+**Code:** sdom/doc_test.go
+**Alarm:** 13
+**Fire alarm:** make `unlink` leave the tail on the removed element when it removes the last one. Red: the append hangs off the removed element and never renders.
+**Inject:** sdom/mutate.go:editList.unlink
+@alarm-hash: e80b3000f3d73e4c
+**Pulled:** 2026-12-14 — rang: `render "aabb", want "aabbX"`, only `TestARemovedNodeLeavesTheEditingList`; found by the same probe, also silent before. Restore byte-identical.
