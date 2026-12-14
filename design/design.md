@@ -207,7 +207,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   refusing write rather than a panic — and the revisit went the other way: the unreachable
   inner guard in `mergeLocs` is gone, with R94 and R95 retired to R118. Unreachable code is
   cognitive load for a human and noise in a context for a model.
-- [ ] O16: `minispec validate trajectory` fails on this repository, and has since before this
+- [x] O16: `minispec validate trajectory` fails on this repository, and has since before this
   session: *item numbers in no readable entry: #4 #5 #6*. Two halves of one tool defect, and
   only the first was recorded. The **minter** reads `#N` anywhere in the done ledger, so
   `part #7` inside #3's completion entry counted as an item that had been handed out, and the
@@ -258,7 +258,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   `TestCommentsAnywhereInASignature` — so this is not a coverage hole; it is a naming and
   design one, and it was invisible until an injection was aimed at the site the alarm named.
   Worth repairing by splitting the test so each half is asserted where it lives.
-- [ ] O20: **The alarm census cannot see a change made on the same day as the pull that preceded
+- [x] O20: **The alarm census cannot see a change made on the same day as the pull that preceded
   it.** It compares a `**Pulled:**` date against the date git last changed the `**Inject:**`
   symbol, and says so itself — *"compared by date until re-pulled"*. So a symbol pulled in the
   morning and rewritten in the afternoon reports **verified** while its proof is void. Measured
@@ -392,3 +392,4 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - T24: R225 retired by R421 (2026-12-04 heredocs: Retext is a second way back)
 - [ ] O32: A body's form is resolved by the index from the announcement's text alone (R418): `rebuild` and the independent walk take the first heredoc form whose `OpenRegex` matches it whole, while the parse also applied each form's `BeforeOpen`. If an earlier form matches an announcement's text whole but its `BeforeOpen` refused it there, the parse read the body under a later form and the index tests the closing line under the earlier one. No table has such forms, and `LangShell`'s two cannot match the same text, so it is documented, not guarded. Repair would be to read `BeforeOpen` against the byte before the announcement in the array.
 - [ ] O33: `LangShell` reads a `case` arm's pattern closer as a stray closer: in `case x in *a*) : ;; esac` the `)` pairs with nothing and is reported by `Unpaired()` (the table's `case` group knows `case`, `in` and `esac`, and nothing of an arm). Every arm adds one, and in a file with many, the unpaired closers can move a later line into a function it is not in. Measured 2026-12-04 at #50 on libtool's `ltmain.sh`: 430 unpaired closers without heredoc forms and 433 with them, and with its bodies raw, nine assignments from line 7611 on land inside `func_win32_import_lib_p`, which closes at line 5094. The heredoc forms read all 28 of that file's bodies correctly; what moves is the pairing the arms already broke. Repair is a `case` arm group, or a separator for `)` inside `case`, and is a table change, not a parser change.
+- [ ] O34: 73 pulled alarm records carry no `@alarm-hash:` fingerprint, so the census still compares them by date and cannot see a change made the same day as their pull — the blind spot `O20` recorded, closed in the tool by fingerprints but not yet in these records. Measured 2026-12-14 by running `minispec update adopt-fingerprints` in a scratch clone: 72 adopt, their code unmoved since the pull was committed, and the census then reports one record without a fingerprint. That one is [test-roundtrip.md#2](test-roundtrip.md#2), which cannot resolve because its entry carries `**Pulled:**` twice (line 73); repair the entry, then adopt or re-pull it. The census also skips eight lines — unclosed fences at `test-BracketContext.md:315`, `test-BracketParser.md:187` and `test-Markdown.md:73`, and malformed entries at `test-Stencil.md:50` and `test-roundtrip.md:48` — so an alarm behind them is in none of these counts.
