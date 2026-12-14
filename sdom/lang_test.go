@@ -2,6 +2,7 @@
 package sdom
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -149,7 +150,7 @@ func TestEveryCommentStyleConstructsItsOwnKind(t *testing.T) {
 // cannot, and this is what keeps a consumer from ever seeing it.
 func TestEveryShippedTableConstructs(t *testing.T) {
 	langs := shippedLangs()
-	langs["typescript"], langs["lua"] = &LangTypeScript, &LangLua
+	langs["typescript"], langs["lua"], langs["tsx"] = &LangTypeScript, &LangLua, &LangTSX
 	langs["python"] = &LangPython.BracketLang
 	for name, lang := range langs {
 		if r := recovered(func() { NewBracketParser(lang) }); r != nil {
@@ -182,7 +183,7 @@ func TestLuaLongBracketsAtEveryLevel(t *testing.T) {
 	}
 }
 
-// CRC: crc-BracketLang.md | R375
+// CRC: crc-BracketLang.md | R459
 // A regex literal's brackets, quotes and slashes are content, and division still divides.
 func TestAJavaScriptRegexLiteralIsARawGroup(t *testing.T) {
 	for _, tc := range []struct{ src, want string }{
@@ -205,6 +206,97 @@ func TestAJavaScriptRegexLiteralIsARawGroup(t *testing.T) {
 		}
 		if u := ctx.Unclosed(); len(u) > 0 {
 			t.Errorf("%q: %d groups left open", tc.src, len(u))
+		}
+	}
+}
+
+// jsCase is a source, the table that reads it, its stream, its demotions as `D"m"+off`,
+// and its unclosed and unpaired counts.
+type jsCase struct {
+	lang *BracketLang
+	src  string
+	want string
+}
+
+func checkJS(t *testing.T, cases []jsCase) {
+	t.Helper()
+	for _, c := range cases {
+		d, ctx := parse(c.src, 0, c.lang)
+		var b strings.Builder
+		b.WriteString(stream(d))
+		for _, x := range ctx.Demoted() {
+			fmt.Fprintf(&b, " D%q+%d", x.Marker, x.Offset)
+		}
+		fmt.Fprintf(&b, " | unclosed %d unpaired %d", len(ctx.Unclosed()), len(ctx.Unpaired()))
+		if got := b.String(); got != c.want {
+			t.Errorf("%q:\n  got  %s\n  want %s", c.src, got, c.want)
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R459
+// A slash opens a regex after punctuation or a keyword that ends an operand's absence,
+// read as a whole token, and divides after a name, a member or a number.
+func TestAJavaScriptRegexOpensAfterAKeyword(t *testing.T) {
+	js := &LangJavaScript
+	checkJS(t, []jsCase{
+		{js, "return /don't/i", `T"return " O"/" T"don't" C"/" T"i" | unclosed 0 unpaired 0`},
+		{js, "typeof /x/", `T"typeof " O"/" T"x" C"/" | unclosed 0 unpaired 0`},
+		{js, "xreturn / 2 / 3", `T"xreturn / 2 / 3" | unclosed 0 unpaired 0`},
+		{js, "a.b / 3 / c", `T"a.b / 3 / c" | unclosed 0 unpaired 0`},
+		{js, "inner / 2 / 3", `T"inner / 2 / 3" | unclosed 0 unpaired 0`},
+	})
+}
+
+// CRC: crc-BracketLang.md | R460
+// A quote that does not close on its line gives the rest of the line back; an escaped
+// newline continues a string, and a template literal crosses lines.
+func TestAJavaScriptQuoteIsLineBound(t *testing.T) {
+	js := &LangJavaScript
+	checkJS(t, []jsCase{
+		{js, "x = it's (1)\nf(x)", `T"x = it's " O"(" T"1" C")" T"\nf" O"(" T"x" C")" D"'"+6 | unclosed 0 unpaired 0`},
+		{js, "x = it's (1)\nf('y')", `T"x = it's " O"(" T"1" C")" T"\nf" O"(" O"'" T"y" C"'" C")" D"'"+6 | unclosed 0 unpaired 0`},
+		{js, "x = \"un (1)\n(2)", `T"x = \"un " O"(" T"1" C")" T"\n" O"(" T"2" C")" D"\""+4 | unclosed 0 unpaired 0`},
+		{js, "x = 'a\\\nb' (c)", `T"x = " O"'" T"a\\\nb" C"'" T" " O"(" T"c" C")" | unclosed 0 unpaired 0`},
+		{js, "x = `a\nb`", "T\"x = \" O\"`\" T\"a\\nb\" C\"`\" | unclosed 0 unpaired 0"},
+	})
+}
+
+// CRC: crc-BracketLang.md | R468
+// JSX: an element opens where an operand starts, pairs or self-closes, reads attribute
+// values and spreads in its head and any text among its children, with braces and child
+// elements its only hatches; a `<` that starts no operand, or no tag, is text.
+func TestJavaScriptReadsJSX(t *testing.T) {
+	js := &LangJavaScript
+	checkJS(t, []jsCase{
+		{js, "x(<A/>)y", `T"x" O"(" O"<A" C"/>" C")" T"y" | unclosed 0 unpaired 0`},
+		{js, "<p>Let's go</p>", `O"<p" S">" T"Let's go" C"</p>" | unclosed 0 unpaired 0`},
+		{js, `<A b="1" c={f()} d/>`, `O"<A" T" " O"b=\"" T"1" C"\"" T" " O"c={" T"f" O"(" C")" C"}" T" d" C"/>" | unclosed 0 unpaired 0`},
+		{js, "x = <>frag</>", `T"x = " O"<" S">" T"frag" C"</>" | unclosed 0 unpaired 0`},
+		{js, "f(<a {...p} x='y'>{n && <b>don't</b>}</a>)",
+			`T"f" O"(" O"<a" T" " O"{" T"...p" C"}" T" " O"x='" T"y" C"'" S">" O"{" T"n && " O"<b" S">" T"don't" C"</b>" C"}" C"</a>" C")" | unclosed 0 unpaired 0`},
+		{js, "x = <p>/* no */</p>", `T"x = " O"<p" S">" T"/* no */" C"</p>" | unclosed 0 unpaired 0`},
+		{js, "x = <p>{a /> b}</p>", `T"x = " O"<p" S">" O"{" T"a /> b" C"}" C"</p>" | unclosed 0 unpaired 0`},
+		{js, "x = <T,>(y) => y", `T"x = <T,>" O"(" T"y" C")" T" => y" | unclosed 0 unpaired 0`},
+		{js, "a < b && c << 2", `T"a < b && c << 2" | unclosed 0 unpaired 0`},
+	})
+}
+
+// CRC: crc-BracketLang.md | R469
+// TypeScript reads no JSX, so a cast or a generic stays text; TSX reads it as JavaScript
+// does, and only the JSX tables carry the element groups.
+func TestTypeScriptHasNoJSXAndTSXDoes(t *testing.T) {
+	checkJS(t, []jsCase{
+		{&LangTypeScript, "<Foo>bar;", `T"<Foo>bar;" | unclosed 0 unpaired 0`},
+		{&LangTypeScript, "x = <p>it's</p>", `T"x = <p>it's</p>" D"'"+9 | unclosed 0 unpaired 0`},
+		{&LangTSX, "x = <p>it's</p>", `T"x = " O"<p" S">" T"it's" C"</p>" | unclosed 0 unpaired 0`},
+	})
+	for name, c := range map[string]struct {
+		lang *BracketLang
+		want bool
+	}{"javascript": {&LangJavaScript, true}, "typescript": {&LangTypeScript, false}, "tsx": {&LangTSX, true}} {
+		if got := c.lang.GroupFor("ELEMENT") != nil; got != c.want {
+			t.Errorf("%s: carries ELEMENT %v, want %v", name, got, c.want)
 		}
 	}
 }

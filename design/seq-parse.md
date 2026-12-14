@@ -1,14 +1,16 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72-75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420, R455
+**Requirements:** R57, R64, R72-75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420, R455, R458, R463, R464, R466, R467
 
-Four diagrams: a code-mode group, a scan-restricted one, the rules that keep the scan
+Four diagrams: a code-mode group, with its head when it needs a separator, a scan-restricted one, the rules that keep the scan
 from stalling or losing bytes, and a heredoc, whose body follows its line.
 
 ## 1. A code-mode group
 
 1. The parser meets an opener
-   1.1. The marker matches under the group's `BeforeOpen`, `AfterOpen` and `LineHead`, and the
-        group's `AllowedParent` permits the context currently open
+   1.1. The marker matches under the group's `BeforeOpen` — against the token before it, with
+        `BeforeOpenSkipsSpace` — `AfterOpen` and `LineHead`, and the group's `AllowedParent`
+        permits the context currently open; several groups may open on the same bytes, and
+        the first in table order is tried first (3.4.2)
    1.2. An `Opener` node is constructed and **appended to the document's array**
    1.3. The group's loop runs, receiving the group as the enclosing context — the loop
         *is* the context; the parser's stack of open (group, opened text) frames is
@@ -17,6 +19,11 @@ from stalling or losing bytes, and a heredoc, whose body follows its line.
                a child
         1.3.2. A nested opener recurses; the nesting lives on the call stack
         1.3.3. A separator of this group is appended and the loop continues
+        1.3.4. A group with a `RequiredSeparator` begins in its head: its closer is not live,
+               only its `AllowedInner` hatches open, and every other run must match
+               `AllowedContent`, else the group fails as at end of input (3.4.1). The separator
+               is appended once, and the loop reads the rest in `SeparatedInner`'s mode, where
+               the separator is content and the closer is live
    1.4. This group's closer matches — the literal `Close`, or with `CloseIsOpen` the
         very bytes that opened it, for a pattern group the pattern's match equal to them,
         or a `CloseRegex` match whose named groups equal the opened text's, under the
@@ -66,15 +73,20 @@ from stalling or losing bytes, and a heredoc, whose body follows its line.
                reaching a blank line — unless `LineHeadUnbound` and the opener stood at a
                line head — returns to `open` *unclosed*
         3.4.2. `open` rewinds the state to the node count and position before its opener,
-               takes the opener's bytes as text, and records the demotion on the context —
-               dropping any demotion recorded inside the group
+               and tries there the next group that opens on the same bytes, in table order;
+               the first to close wins, and a group that does not demote ends the search
+        3.4.2a. When no candidate closes, the opener's bytes are taken as text and the first
+               candidate's demotion is recorded on the context — dropping any demotion
+               recorded inside the group
         3.4.3. `open` returns to the enclosing loop, which re-reads the bytes in its own
                mode: markers the group had enclosed are recognized, and a later opener of
                the same group opens afresh
-        3.4.4. A parse-restricted group that returned at its own bound, with no heredoc
-               body waiting at its opener, is remembered by group, position and bound; a
-               re-read meeting that opener with the same bound, no body waiting, goes
-               straight to step 3.4.2, without emitting the opener or reading its body
+        3.4.4. A candidate whose body is restricted throughout — a parse-restricted group,
+               and with a `RequiredSeparator` a restricted `SeparatedInner` too — that failed
+               at its own bound, with no heredoc body waiting at its opener, is remembered by
+               group, position and bound; a re-read meeting that opener with the same bound,
+               no body waiting, passes over that candidate as at step 3.4.2, without emitting
+               the opener or reading its body
    3.5. The array tiles the source: every byte belongs to exactly one node
 
 ## 4. A heredoc

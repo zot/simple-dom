@@ -65,7 +65,7 @@ type Heredoc struct {
 	Kind       string
 }
 
-// CRC: crc-BracketGroup.md | R61, R63, R64, R66, R67, R290, R291, R292, R309, R362
+// CRC: crc-BracketGroup.md | R61, R63, R64, R66, R67, R290, R291, R292, R309, R362, R461-R464
 //
 // BracketGroup is one set of matching markers: a code bracket, a string, or a
 // comment. Separators are mid-group markers, such as "else" between "if" and
@@ -77,8 +77,8 @@ type Heredoc struct {
 // closer the text that opened this instance: for a pattern group that is the pattern's
 // match here EQUAL to the opened text, so a greedy run match settles both edges of a run
 // by itself. BeforeOpen, AfterOpen and BeforeClose are patterns with one role each — the
-// first against the rune before an opener, the second after an opener, the third against
-// the rune before a closer, each satisfied at the edge of the input — which is how
+// first against the rune before an opener (the token before it, with BeforeOpenSkipsSpace),
+// the second after an opener, the third against the rune before a closer, each satisfied at the edge of the input — which is how
 // flanking becomes a table entry rather than a parser rule. RejectLongerCloses makes a
 // pattern match longer than the opened text, inside a close-is-open group, an unbalanced
 // closer that ends the group instead of content; shorter matches are content either way.
@@ -111,9 +111,11 @@ type BracketGroup struct {
 	// matched — how an Emacs Lisp `?` opens only at the start of a token.
 	BeforeOpen string
 
-	// R372: BeforeOpen reads the last non-whitespace rune before the opener, newlines
-	// included, rather than the rune just before it — how a JavaScript regex literal's
-	// slash is told from division, by the token before it with a space between.
+	// R458: BeforeOpen is tested against the last token before the opener, past any
+	// whitespace, newlines included — a run of letters, digits, _ and $, or else one
+	// rune — and must match it whole: how a JavaScript regex literal's slash is told from
+	// division, and a JSX element's < from less-than, by the token before it, so return
+	// counts and xreturn does not.
 	BeforeOpenSkipsSpace bool
 
 	AfterOpen   string
@@ -153,6 +155,27 @@ type BracketGroup struct {
 
 	AllowedInner  []string
 	AllowedParent []string
+
+	// R461: a name the three lists and GroupFor can use beside the group's openers and
+	// its pattern. Several groups may share one, and it names them all, in table order —
+	// two element groups on one opener, or a group whose pattern is too long to repeat.
+	Name string
+
+	// R462: the pattern the group's content is read in, one anchored match at a time;
+	// content is every byte the body takes as text. Where no closer, escape, separator,
+	// inner opener or match stands, the group fails there. Before a required separator
+	// only, when the group has one. Needs DemoteUnclosed (R465).
+	AllowedContent string
+
+	// R463: a marker the group must meet once, before its closer — a markup element's >,
+	// between its head and its children. Before it the closer is not recognized, after
+	// it the separator is not; it emits a separator node. A group that reaches its bound
+	// or the end of input without meeting it fails. Needs DemoteUnclosed (R465).
+	RequiredSeparator string
+
+	// R464: AllowedInner after the required separator, with the same meaning: nil is
+	// code mode, non-nil is parse-restricted with the groups it names as hatches.
+	SeparatedInner []string
 
 	// R168: an uninterpreted label for a layer above; NEVER read here. Indent scope
 	// needs to know which groups are transparent to the level, and no property of a
@@ -220,9 +243,31 @@ func (l *BracketLang) indexFor(name string) int {
 }
 
 // CRC: crc-BracketGroup.md | R295
-// named reports whether name is one of this group's literal openers or its pattern.
+// CRC: crc-BracketGroup.md | R295, R461
+// named reports whether name is one of this group's literal openers, its pattern, or
+// its Name.
 func (g *BracketGroup) named(name string) bool {
-	return slices.Contains(g.Open, name) || (g.OpenRegex != "" && g.OpenRegex == name)
+	return slices.Contains(g.Open, name) || (g.OpenRegex != "" && g.OpenRegex == name) ||
+		(g.Name != "" && g.Name == name)
+}
+
+// CRC: crc-BracketLang.md | R461
+// resolve turns a list of names into the groups they name, in the list's order and,
+// for a name several groups share, in table order: the candidates a restricted body
+// tries. ok is false when a name names no group.
+func (l *BracketLang) resolve(names []string) (idx []int, ok bool) {
+	ok = true
+	for _, name := range names {
+		found := false
+		for i := range l.Brackets {
+			if l.Brackets[i].named(name) {
+				idx = append(idx, i)
+				found = true
+			}
+		}
+		ok = ok && found
+	}
+	return idx, ok
 }
 
 // label names a group in a construction error: its first opener, its pattern, or
@@ -230,6 +275,8 @@ func (g *BracketGroup) named(name string) bool {
 func (l *BracketLang) label(i int) string {
 	g := &l.Brackets[i]
 	switch {
+	case g.Name != "":
+		return fmt.Sprintf("group %d (%s)", i, g.Name)
 	case len(g.Open) > 0:
 		return fmt.Sprintf("group %d (%q)", i, g.Open[0])
 	case g.OpenRegex != "":
@@ -246,6 +293,11 @@ func (l *BracketLang) label(i int) string {
 type patterns struct {
 	open, beforeOpen, after, before, close []*regexp.Regexp
 	prefix, closePrefix                    []string
+
+	// R461, R462, R464: each group's hatches before and after its separator, resolved
+	// from the names once, and its AllowedContent, anchored.
+	inner, sepInner [][]int
+	content         []*regexp.Regexp
 
 	// R406: one slot per heredoc form. hdLine is the closing line's pattern, anchored
 	// at the line's head and leftmost-longest, since a body's closer is a whole line.
@@ -311,7 +363,7 @@ func (l *BracketLang) Check() error {
 	return err
 }
 
-// CRC: crc-BracketLang.md | R296, R362, R374, R415
+// CRC: crc-BracketLang.md | R296, R362, R374, R415, R465
 //
 // check compiles the table's patterns and reports the construction errors: a pattern
 // that does not compile, an OpenRegex beside a non-empty Open, CloseIsOpen beside a
@@ -328,6 +380,9 @@ func (l *BracketLang) check() (*patterns, error) {
 		close:       make([]*regexp.Regexp, n),
 		prefix:      make([]string, n),
 		closePrefix: make([]string, n),
+		inner:       make([][]int, n),
+		sepInner:    make([][]int, n),
+		content:     make([]*regexp.Regexp, n),
 	}
 	for i := range l.Brackets {
 		g := &l.Brackets[i]
@@ -348,6 +403,29 @@ func (l *BracketLang) check() (*patterns, error) {
 		}
 		if g.BeforeOpenSkipsSpace && g.BeforeOpen == "" { // R374
 			return nil, fmt.Errorf("sdom: %s: BeforeOpenSkipsSpace needs BeforeOpen", l.label(i))
+		}
+		if g.AllowedContent != "" && !g.DemoteUnclosed { // R465
+			return nil, fmt.Errorf("sdom: %s: AllowedContent needs DemoteUnclosed", l.label(i))
+		}
+		if g.RequiredSeparator != "" && !g.DemoteUnclosed { // R465
+			return nil, fmt.Errorf("sdom: %s: RequiredSeparator needs DemoteUnclosed", l.label(i))
+		}
+		if g.SeparatedInner != nil && g.RequiredSeparator == "" { // R465
+			return nil, fmt.Errorf("sdom: %s: SeparatedInner needs RequiredSeparator", l.label(i))
+		}
+		// R295: an unknown name in AllowedInner is passed over, as it always was; in
+		// SeparatedInner it is an error (R465).
+		p.inner[i], _ = l.resolve(g.AllowedInner)
+		var ok bool
+		if p.sepInner[i], ok = l.resolve(g.SeparatedInner); !ok {
+			return nil, fmt.Errorf("sdom: %s: SeparatedInner %q names a group no group carries", l.label(i), g.SeparatedInner)
+		}
+		if g.AllowedContent != "" {
+			re, err := l.anchored(i, "AllowedContent", g.AllowedContent)
+			if err != nil {
+				return nil, err
+			}
+			p.content[i] = re
 		}
 		if g.OpenRegex != "" {
 			re, err := l.anchored(i, "OpenRegex", g.OpenRegex)
@@ -376,7 +454,11 @@ func (l *BracketLang) check() (*patterns, error) {
 			p.closePrefix[i], _ = bare.LiteralPrefix()
 		}
 		if g.BeforeOpen != "" { // R362
-			re, err := l.anchoredEnd(i, "BeforeOpen", g.BeforeOpen)
+			pat := g.BeforeOpen
+			if g.BeforeOpenSkipsSpace {
+				pat = `^(?:` + pat + `)`
+			}
+			re, err := l.anchoredEnd(i, "BeforeOpen", pat)
 			if err != nil {
 				return nil, err
 			}

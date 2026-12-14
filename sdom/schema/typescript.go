@@ -31,7 +31,8 @@ var tsMemberPrefixRe = regexp.MustCompile(`^[ \t\r]*(?:(?:public|private|protect
 // tsIdentRe is a JavaScript identifier: `$` is a name character.
 var tsIdentRe = regexp.MustCompile(`^[\pL_$][\pL\pN_$]*`)
 
-// TypeScriptLang is the TypeScript schema, over `LangTypeScript`, which is `LangJavaScript`.
+// TypeScriptLang is the TypeScript schema, over `LangTypeScript`, which is `LangJavaScript`
+// without JSX.
 var TypeScriptLang = Lang{Bracket: &sdom.LangTypeScript}
 
 // tsSeps separate statements in text; tsStmtSeps also count a `}` closer before one, since

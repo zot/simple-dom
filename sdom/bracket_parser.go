@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md, seq-collaborate.md | R57, R72, R73, R74, R75, R76, R77, R165, R166, R416, R422
@@ -65,6 +66,25 @@ type frame struct {
 	opened string
 	count  int
 	pos    int
+
+	// R463: the group's required separator has been met, so its closer is live and its
+	// hatches are SeparatedInner's.
+	sep bool
+}
+
+// CRC: crc-BracketParser.md | R463
+// closerLive reports whether the frame's closer can end it here: always, unless its
+// group requires a separator not yet met.
+func (f frame) closerLive() bool { return f.g.RequiredSeparator == "" || f.sep }
+
+// CRC: crc-BracketParser.md | R356, R464
+// restricted reports whether the frame's body is parse-restricted in its present
+// phase: AllowedInner's mode before a separator, SeparatedInner's after it.
+func (f frame) restricted() bool {
+	if f.sep {
+		return f.g.SeparatedInner != nil
+	}
+	return f.g.Restricted()
 }
 
 // CRC: crc-BracketParser.md | R296
@@ -94,8 +114,9 @@ func (bp *BracketParser) Parse(st *ParserState) {
 	if bp.heredoc(st) {
 		return
 	}
-	if g, m := bp.matchOpen(st, nil); g != nil {
-		bp.open(st, g, m)
+	at := site{code: true}
+	if k, g, m := bp.candidate(st, at, -1); g != nil {
+		bp.open(st, at, k, g, m)
 		bp.bodyAfterCloser(st)
 		return
 	}
@@ -116,7 +137,7 @@ func (bp *BracketParser) NodeType(st *ParserState) (string, bool) {
 	if _, m := bp.matchAnnouncement(st.Src(), st.Pos()); m != "" {
 		return "", true
 	}
-	if g, _ := bp.matchOpen(st, nil); g != nil {
+	if _, g, _ := bp.candidate(st, site{code: true}, -1); g != nil {
 		return g.Kind, true
 	}
 	if m := bp.matchAnyClose(st); m != "" {
@@ -139,16 +160,83 @@ func (bp *BracketParser) Done(d *Doc) {
 // unexported walk it replaced always did.
 func (bp *BracketParser) bind(st *ParserState) { bp.ctx.origin = st.origin }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1 | R64, R294, R346
-// parseBody parses until enclosing's closer is found, or to end of input. opened is
-// the text that opened enclosing, carried down so a CloseIsOpen group closes on
-// exactly those bytes. It reports whether the group ENDED — by its closer or a
-// rejected run — rather than running out of input or meeting its bound.
-func (bp *BracketParser) parseBody(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind) bool {
-	if enclosing != nil && enclosing.Restricted() {
-		return bp.parseRestricted(st, enclosing, opened, bound)
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1, seq-parse.md#1.3.4 | R64, R294, R346, R462, R463, R464
+// parseBody parses until g's closer is found, or to end of input. opened is the text
+// that opened g, carried down so a CloseIsOpen group closes on exactly those bytes. It
+// reports whether the group ENDED — by its closer or a rejected run — rather than
+// running out of input, meeting its bound, or failing.
+//
+// A group with a required separator is read in two phases: its head, where the closer
+// is not live and the separator ends the phase, then its children, in SeparatedInner's
+// mode with the closer live. AllowedContent governs the head, or the whole body of a
+// group without a separator.
+func (bp *BracketParser) parseBody(st *ParserState, g *BracketGroup, opened string, bound boundKind) bool {
+	i := bp.index(g)
+	if g.RequiredSeparator == "" {
+		ph := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], ""}
+		return bp.parsePhase(st, g, opened, bound, ph) == ended
 	}
-	return bp.parseCode(st, enclosing, opened, bound)
+	head := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], g.RequiredSeparator}
+	if bp.parsePhase(st, g, opened, bound, head) != separated {
+		return false
+	}
+	bp.stack[len(bp.stack)-1].sep = true
+	children := phase{bp.pats.sepInner[i], g.SeparatedInner != nil, nil, ""}
+	return bp.parsePhase(st, g, opened, bound, children) == ended
+}
+
+// phase is how a stretch of a body is read: the hatches and whether they restrict it,
+// the pattern its content must match (nil for any), and the separator that ends it
+// (empty for a stretch that ends on the closer).
+type phase struct {
+	inner      []int
+	restricted bool
+	content    *regexp.Regexp
+	sep        string
+}
+
+// outcome is how a phase of a body stopped.
+type outcome uint8
+
+const (
+	unended   outcome = iota // end of input, its bound, an enclosing closer, or refused content
+	ended                    // its closer, or a rejected run
+	separated                // its required separator
+)
+
+// parsePhase reads one phase in its mode.
+func (bp *BracketParser) parsePhase(st *ParserState, g *BracketGroup, opened string, bound boundKind, ph phase) outcome {
+	if ph.restricted {
+		return bp.parseRestricted(st, g, opened, bound, ph)
+	}
+	return bp.parseCode(st, g, opened, bound, ph)
+}
+
+// CRC: crc-BracketParser.md | R462, R463
+// separate emits the required separator when it stands here, and reports whether it did.
+func separate(st *ParserState, sep string) bool {
+	if !matchAt(st.Src(), st.Pos(), sep) {
+		return false
+	}
+	st.Emit(NewSeparator(sep, st.At(st.Pos(), len(sep))))
+	return true
+}
+
+// CRC: crc-BracketParser.md | R462
+// content takes the bytes at pos as text: one byte when content is free, else one
+// non-empty match of the pattern. It reports false, taking nothing, when the pattern
+// refuses them — and the group fails there.
+func content(st *ParserState, re *regexp.Regexp) bool {
+	if re == nil {
+		st.Advance(1)
+		return true
+	}
+	loc := re.FindStringIndex(st.Src()[st.Pos():])
+	if loc == nil || loc[1] == 0 {
+		return false
+	}
+	st.Advance(loc[1])
+	return true
 }
 
 // boundKind is where an instance of a group ends unclosed, short of end of input.
@@ -218,18 +306,19 @@ func blankLineAt(src string, pos int) bool {
 //
 // parseCode parses in code mode: openers of any group allowed here, then the open
 // group's closers, then its separators, then the any-close fallback, then text.
-func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind) bool {
+func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind, ph phase) outcome {
+	at := site{enclosing: enclosing, code: true}
 	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
 		// R291: a group closed by its own text checks its closer before any opener,
 		// or the marker would reopen rather than close; and a run of its pattern
 		// that is not the opener's text is content, whole, or a rejected closer (R309).
-		if enclosing != nil && enclosing.CloseIsOpen {
+		if enclosing != nil && enclosing.CloseIsOpen && ph.sep == "" {
 			if bp.closeGroup(st, enclosing, opened) {
-				return true
+				return ended
 			}
 			handled, closed := bp.otherRun(st, enclosing, opened)
 			if closed {
-				return true
+				return ended
 			}
 			if handled {
 				continue
@@ -239,14 +328,18 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 		if bp.heredoc(st) {
 			continue
 		}
-		if g, m := bp.matchOpen(st, enclosing); g != nil {
-			bp.open(st, g, m)
+		if k, g, m := bp.candidate(st, at, -1); g != nil {
+			bp.open(st, at, k, g, m)
 			bp.bodyAfterCloser(st)
 			continue
 		}
 		if enclosing != nil {
-			if bp.closeGroup(st, enclosing, opened) {
-				return true
+			if ph.sep != "" {
+				if separate(st, ph.sep) {
+					return separated
+				}
+			} else if bp.closeGroup(st, enclosing, opened) {
+				return ended
 			}
 			if m := matchAny(st.Src(), st.Pos(), enclosing.Separators); m != "" {
 				st.Emit(NewSeparator(m, st.At(st.Pos(), len(m))))
@@ -255,7 +348,7 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 			// R356: an enclosing group's closer ends this one, unclosed, without
 			// consuming — the frame it belongs to meets the same position next.
 			if bp.enclosingCloses(st) {
-				return false
+				return unended
 			}
 		}
 		// The any-close fallback: a stray closer lands as a bracket rather than
@@ -265,13 +358,15 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 			bp.bodyAfterCloser(st)
 			continue
 		}
-		// Nothing matched here, so this byte is text. Advancing unconditionally is
-		// what guarantees the parse always consumes at least one byte.
-		st.Advance(1)
+		// Nothing matched here, so this byte is text. Advancing is what guarantees the
+		// parse always consumes at least one byte — or the group fails here (R462).
+		if !content(st, ph.content) {
+			return unended
+		}
 	}
 	// A group left open at end of input closes there (R75) unless it demotes, which
 	// is open's decision; the live run already holds every byte, so nothing drops.
-	return false
+	return unended
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#2 | R294
@@ -280,10 +375,15 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 // Escape, and the openers of the groups AllowedInner names are recognized. Every
 // other byte is literal — comments inside strings are not comments, and brackets
 // inside comments are not brackets.
-func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opened string, bound boundKind) bool {
+func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opened string, bound boundKind, ph phase) outcome {
+	at := site{inner: ph.inner}
 	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
-		if bp.closeGroup(st, g, opened) {
-			return true
+		if ph.sep != "" {
+			if separate(st, ph.sep) {
+				return separated
+			}
+		} else if bp.closeGroup(st, g, opened) {
+			return ended
 		}
 		if g.Escape != "" && strings.HasPrefix(st.Src()[st.Pos():], g.Escape) {
 			st.Advance(len(g.Escape))
@@ -294,80 +394,110 @@ func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opene
 		}
 		// The hatches before the run rule, so an inner run of another length can open
 		// a nested group — emphasis inside emphasis — rather than be taken as content.
-		if inner, m := bp.matchInner(st, g); inner != nil {
-			bp.open(st, inner, m)
+		if k, inner, m := bp.candidate(st, at, -1); inner != nil {
+			bp.open(st, at, k, inner, m)
 			continue
 		}
-		handled, closed := bp.otherRun(st, g, opened)
-		if closed {
-			return true
+		if ph.sep == "" {
+			handled, closed := bp.otherRun(st, g, opened)
+			if closed {
+				return ended
+			}
+			if handled {
+				continue
+			}
 		}
-		if handled {
-			continue
+		if !content(st, ph.content) {
+			return unended
 		}
-		st.Advance(1)
 	}
-	return false
+	return unended
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2, seq-parse.md#3.4.4, seq-parse.md#4.7 | R81, R346, R349, R407, R455
+// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2, seq-parse.md#3.4.2a, seq-parse.md#3.4.4, seq-parse.md#4.7 | R81, R346, R349, R407, R455, R466
 //
-// open emits an opener for g and parses its body. When the body ends without the
-// group ending and the group demotes, the opener was text: the state rewinds to
-// before the opener, the marker's bytes are taken as text, the demotion is recorded
-// — after dropping any recorded inside the group, which the outer re-parse records
-// again — and the enclosing loop re-reads everything the group had enclosed in its
-// own mode. The indent parser and the markdown wrapper were never offered a position
-// inside the group, so nothing above this parser has state to rewind. The heredoc queue
-// is put back as it was — its tail, so an announcement the re-read meets queues afresh,
-// and its head, so a body the group opened is waiting again.
-//
-// R455: the re-read meets the openers demoted inside the span again, and reading each
-// body again doubles the cost per nesting. A restricted body is decided by the source
-// alone — only its closer or a rejected run ends it, and a closer search from a group
-// inside it stops at it, so no frame below it is consulted — and with no heredoc body
-// waiting nothing else steers it. So such a demotion is remembered, and met again it
-// skips the body and goes straight to the same rewind, which then drops nothing. A
-// code-mode group is not remembered: a frame below it can cut a child short (R356) and
-// change what its body reads.
-func (bp *BracketParser) open(st *ParserState, g *BracketGroup, marker string) {
+// open tries the candidates at an opener in turn (R466), starting with g, which matched
+// as the k-th candidate at this site, and stops at the first that ends or does not
+// demote. When every candidate fails the opener was text: the marker the FIRST candidate
+// matched is taken as text where it stands, its demotion recorded, and the enclosing loop
+// re-reads everything the groups had enclosed in its own mode — so a table whose
+// candidates all fail parses as though only the first had been tried. The indent parser
+// and the markdown wrapper were never offered a position inside a group, so nothing
+// above this parser has state to rewind.
+func (bp *BracketParser) open(st *ParserState, at site, k int, g *BracketGroup, marker string) {
 	pos, recorded := st.Pos(), len(bp.ctx.demoted)
 	head, tail := bp.qhead, len(bp.queue)
-	bound := bounded(st.Src(), pos, g)
-	count := st.NodeCount()
-	key := unclosedKey{g, pos, bound}
-	recall := !bp.forget && g.Restricted() && head == tail
-	if !recall || !bp.unclosed[key] {
-		bp.stack = append(bp.stack, frame{g, marker, count, pos})
-		st.Emit(NewOpener(marker, st.At(pos, len(marker))))
-		ended := bp.parseBody(st, g, marker, bound)
-		count = bp.stack[len(bp.stack)-1].count
-		bp.stack = bp.stack[:len(bp.stack)-1]
-		if ended || !g.DemoteUnclosed {
+	first := marker
+	for g != nil {
+		if bp.try(st, g, marker, recorded, head, tail) {
 			return
 		}
-		// A restricted body that did not end ran to its own bound: nothing else returns it.
-		if recall {
-			if bp.unclosed == nil {
-				bp.unclosed = map[unclosedKey]bool{}
-			}
-			bp.unclosed[key] = true
+		k, g, marker = bp.candidate(st, at, k)
+	}
+	st.Advance(len(first))
+	run := st.Last().(*Text)
+	demotion := DemotedOpener{Marker: first, Run: run, Offset: pos - run.Location().Offset()}
+	bp.ctx.demoted = append(bp.ctx.demoted, demotion)
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.2, seq-parse.md#3.4.4 | R346, R407, R455, R467
+//
+// try emits an opener for g and parses its body, and reports whether that settled the
+// opener: the group ended, or failed without demoting and so closes at end of input.
+// When it failed and demotes, the state is put back as it stood before the opener — the
+// nodes, the position, the heredoc queue's tail, so an announcement the re-read meets
+// queues afresh, and its head, so a body the group opened is waiting again — and the
+// demotions recorded inside the group are dropped, since a re-read records them again;
+// all but an announcement before the opener, given back from inside it, which nothing
+// re-reads.
+//
+// R455, R467: a candidate's failure is remembered, a choice point, when the source alone
+// decided it: a restricted body is ended only by its closer or a rejected run, refused
+// only by its own content pattern, and a closer search from a group inside it stops at
+// it, so no frame below it is consulted — and with no heredoc body waiting nothing else
+// steers it. Met again, the candidate is skipped without emitting its opener or reading
+// its body, so the re-reads cost the span once per demotion rather than once per
+// nesting. A code-mode body is not remembered: a frame below it can cut a child short
+// (R356) and change what its body reads.
+func (bp *BracketParser) try(st *ParserState, g *BracketGroup, marker string, recorded, head, tail int) bool {
+	pos := st.Pos()
+	bound := bounded(st.Src(), pos, g)
+	key := unclosedKey{g, pos, bound}
+	recall := !bp.forget && remembered(g) && head == tail
+	if recall && bp.unclosed[key] {
+		return false
+	}
+	bp.stack = append(bp.stack, frame{g: g, opened: marker, count: st.NodeCount(), pos: pos})
+	st.Emit(NewOpener(marker, st.At(pos, len(marker))))
+	ended := bp.parseBody(st, g, marker, bound)
+	count := bp.stack[len(bp.stack)-1].count
+	bp.stack = bp.stack[:len(bp.stack)-1]
+	if ended || !g.DemoteUnclosed {
+		return true
+	}
+	if recall {
+		if bp.unclosed == nil {
+			bp.unclosed = map[unclosedKey]bool{}
 		}
+		bp.unclosed[key] = true
 	}
 	st.Rewind(count, pos)
 	bp.queue, bp.qhead = bp.queue[:tail], head
-	st.Advance(len(marker))
-	run := st.Last().(*Text)
-	// A demotion recorded inside the group is recorded again by the re-read — except an
-	// announcement before the opener, given back from inside it, which nothing re-reads.
 	kept := bp.ctx.demoted[:recorded]
 	for _, d := range bp.ctx.demoted[recorded:] {
 		if d.Run.loc.Offset()+d.Offset < pos {
 			kept = append(kept, d)
 		}
 	}
-	demotion := DemotedOpener{Marker: marker, Run: run, Offset: pos - run.Location().Offset()}
-	bp.ctx.demoted = append(kept, demotion)
+	bp.ctx.demoted = kept
+	return false
+}
+
+// CRC: crc-BracketParser.md | R455, R467
+// remembered reports whether a failure of g is the source's alone: its body is
+// restricted in every phase it reads.
+func remembered(g *BracketGroup) bool {
+	return g.Restricted() && (g.RequiredSeparator == "" || g.SeparatedInner != nil)
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#1.4 | R82, R83, R291
@@ -395,30 +525,20 @@ func (bp *BracketParser) index(g *BracketGroup) int {
 	return -1
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R372, R391, R401
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.1, seq-parse.md#2.2.3 | R292, R309, R362, R391, R401, R458
 //
 // matchGroupOpen reports the opener of group i at pos, or "": a pattern match or a
 // literal opener, honouring the group's BeforeOpen and AfterOpen. Code mode and a
-// restricted group's AllowedInner both find openers here, so both honour them. With
-// BeforeOpenSkipsSpace, BeforeOpen reads the rune before the whitespace run that ends at
-// pos, which is still one rune: the backward step is bounded by that run.
+// restricted group's hatches both find openers here, so both honour them. With
+// BeforeOpenSkipsSpace, BeforeOpen reads the last token before the whitespace run that
+// ends at pos: the backward step is bounded by that run and the word.
 func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
 	// R391: an owned group's opener is another parser's to emit. Code mode, a restricted
 	// group's hatches and NodeType all find openers here, so this one check covers them.
 	if bp.lang.Brackets[i].Owner != "" {
 		return ""
 	}
-	// R401: a LineHead group opens only at a line head.
-	if bp.lang.Brackets[i].LineHead && !atLineHead(src, pos) {
-		return ""
-	}
-	before := pos
-	if bp.lang.Brackets[i].BeforeOpenSkipsSpace {
-		before = len(strings.TrimRightFunc(src[:pos], unicode.IsSpace))
-	}
-	if !beforeOK(src, before, bp.pats.beforeOpen[i]) {
-		return ""
-	}
+	// The opener first: it is the cheap test, and the one that fails at nearly every byte.
 	var m string
 	if bp.pats.open[i] != nil {
 		m = bp.matchPattern(src, pos, i)
@@ -426,6 +546,17 @@ func (bp *BracketParser) matchGroupOpen(src string, pos, i int) string {
 		m = matchAny(src, pos, bp.lang.Brackets[i].Open)
 	}
 	if m == "" || !afterOK(src, pos+len(m), bp.pats.after[i]) {
+		return ""
+	}
+	// R401: a LineHead group opens only at a line head.
+	if bp.lang.Brackets[i].LineHead && !atLineHead(src, pos) {
+		return ""
+	}
+	if bp.lang.Brackets[i].BeforeOpenSkipsSpace {
+		if !tokenBeforeOK(src, pos, bp.pats.beforeOpen[i]) {
+			return ""
+		}
+	} else if !beforeOK(src, pos, bp.pats.beforeOpen[i]) {
 		return ""
 	}
 	return m
@@ -524,53 +655,58 @@ func (bp *BracketParser) matchCloser(src string, pos, i int, opened string) stri
 	return want
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.6 | R356
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#1.6 | R356, R463
 // enclosingCloses reports whether a group open below the current one closes here, the
 // nearest first. The search stops at a parse-restricted group: its own closer can end
-// it, but it reads any other closer as text, so nothing below it can be reached.
+// it, but it reads any other closer as text, so nothing below it can be reached. A
+// frame whose required separator is still to come has no live closer, and is read in
+// its head's mode.
 func (bp *BracketParser) enclosingCloses(st *ParserState) bool {
 	for j := len(bp.stack) - 2; j >= 0; j-- {
 		f := bp.stack[j]
-		if bp.matchCloser(st.Src(), st.Pos(), bp.index(f.g), f.opened) != "" {
+		if f.closerLive() && bp.matchCloser(st.Src(), st.Pos(), bp.index(f.g), f.opened) != "" {
 			return true
 		}
-		if f.g.Restricted() {
+		if f.restricted() {
 			return false
 		}
 	}
 	return false
 }
 
-// CRC: crc-BracketParser.md | R66
-// matchOpen finds the first group whose opener matches here and whose AllowedParent
-// permits the enclosing group.
-func (bp *BracketParser) matchOpen(st *ParserState, enclosing *BracketGroup) (*BracketGroup, string) {
-	for i := range bp.lang.Brackets {
-		g := &bp.lang.Brackets[i]
-		if !g.parentAllowed(enclosing) {
-			continue
-		}
-		if m := bp.matchGroupOpen(st.Src(), st.Pos(), i); m != "" {
-			return g, m
-		}
-	}
-	return nil, ""
+// site is where an opener can be met, and so what its candidates are: in code mode
+// every group in table order whose AllowedParent permits enclosing, nil at top level;
+// in a restricted body the hatches, in order.
+type site struct {
+	enclosing *BracketGroup
+	inner     []int
+	code      bool
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#2.2.3 | R294, R295
-// matchInner finds an opener of a group named in g.AllowedInner — by a literal opener
-// or by its pattern — and matches that group's own opener rather than the name.
-func (bp *BracketParser) matchInner(st *ParserState, g *BracketGroup) (*BracketGroup, string) {
-	for _, name := range g.AllowedInner {
-		i := bp.lang.indexFor(name)
-		if i < 0 {
-			continue
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#2.2.3 | R66, R294, R295, R461, R466
+// candidate finds the first candidate after the k-th at this site whose opener matches
+// here — k is -1 for the first — and reports its ordinal, its group and the marker it
+// matched, or a nil group.
+func (bp *BracketParser) candidate(st *ParserState, at site, k int) (int, *BracketGroup, string) {
+	src, pos := st.Src(), st.Pos()
+	if at.code {
+		for i := k + 1; i < len(bp.lang.Brackets); i++ {
+			g := &bp.lang.Brackets[i]
+			if !g.parentAllowed(at.enclosing) {
+				continue
+			}
+			if m := bp.matchGroupOpen(src, pos, i); m != "" {
+				return i, g, m
+			}
 		}
-		if m := bp.matchGroupOpen(st.Src(), st.Pos(), i); m != "" {
-			return &bp.lang.Brackets[i], m
+		return -1, nil, ""
+	}
+	for j := k + 1; j < len(at.inner); j++ {
+		if m := bp.matchGroupOpen(src, pos, at.inner[j]); m != "" {
+			return j, &bp.lang.Brackets[at.inner[j]], m
 		}
 	}
-	return nil, ""
+	return -1, nil, ""
 }
 
 // CRC: crc-BracketParser.md | Seq: seq-parse.md#3.1 | R73, R297, R391
@@ -590,4 +726,26 @@ func (bp *BracketParser) matchAnyClose(st *ParserState) string {
 		}
 	}
 	return ""
+}
+
+// tokenBeforeOK reports whether the last token before pos, past whitespace, matches
+// before whole: a run of word runes, or else one rune. Satisfied at the start of input.
+func tokenBeforeOK(src string, pos int, before *regexp.Regexp) bool {
+	end := len(strings.TrimRightFunc(src[:pos], unicode.IsSpace))
+	if end == 0 {
+		return true
+	}
+	start := end
+	for start > 0 {
+		r, w := utf8.DecodeLastRuneInString(src[:start])
+		if !(r == '_' || r == '$' || unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			break
+		}
+		start -= w
+	}
+	if start == end {
+		_, w := utf8.DecodeLastRuneInString(src[:end])
+		start = end - w
+	}
+	return before.MatchString(src[start:end])
 }

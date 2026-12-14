@@ -47,7 +47,7 @@ func tsTopLevel(t *testing.T, src string) (map[string]int, *sdom.Doc, *sdom.Brac
 	return counts, d, ctx
 }
 
-// CRC: crc-TypeScriptSchema.md | R375, R376
+// CRC: crc-TypeScriptSchema.md | R459, R376
 //
 // The request this pass exists for: mini-spec resolves each of ark's TypeScript inject sites
 // to the one declaration of that name. appearance.ts is the one that needs the table's regex
@@ -229,7 +229,7 @@ func TestJavaScriptRunsTheSamePass(t *testing.T) {
 		"function[f] class[C] [m] ")
 }
 
-// CRC: crc-TypeScriptSchema.md | R124, R375, R376
+// CRC: crc-TypeScriptSchema.md | R124, R459, R376
 //
 // A census over ark's hand-written TypeScript rather than a sample: no group left open, no
 // byte changed, and the top-level count checked against an independent derivation — ark's

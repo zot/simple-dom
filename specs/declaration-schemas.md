@@ -223,7 +223,8 @@ func JavaScript(d *sdom.Doc, ctx *sdom.BracketContext) error
 func ClassOf(d *sdom.Doc, ctx *sdom.BracketContext, name *sdom.DeclarationName) *sdom.DeclarationName
 ```
 
-**One pass serves both languages**, the way `LangTypeScript` is `LangJavaScript`. JavaScript's
+**One pass serves both languages, and TSX**, as the tables differ only in JSX: `LangTypeScript`
+is `LangJavaScript` without it, and `LangTSX` is `LangJavaScript`. JavaScript's
 declarations are TypeScript's without the types, and the words TypeScript adds are no
 declaration in JavaScript: `type = 3` and `interface` followed by nothing are not. So
 `JavaScript` runs the TypeScript pass, and a consumer choosing by file extension need not know

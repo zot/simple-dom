@@ -64,46 +64,121 @@ var LangPascal = BracketLang{Comment: CommentStyle{"(* ", " *)", "comment"}, Bra
 	{Open: []string{"["}, Close: "]"},
 }}
 
-// CRC: crc-BracketLang.md | R64, R66, R121, R375
+// CRC: crc-BracketLang.md | R64, R66, R121, R459, R460, R468
 // LangJavaScript is the only table exercising AllowedInner and AllowedParent
 // together: a template literal is parse-restricted with one escape hatch, and the
 // interpolation that hatch opens is recognized nowhere else.
 //
-// R375: it reads a regex literal as a raw group, so `/^rgba?\(/` opens no paren and
-// `/https:\/\//` no comment. Whether `/` opens one is the token before it: an operand
-// cannot end in jsRegexAfter, so a slash after one of those opens a regex, and after an
-// identifier, a number, `)`, `]` or `}` it divides. The group comes after both comment
-// groups, which win on `//` and `/*` by coming first, and it is line bound: a slash
-// misread as a regex demotes at its line's end. A character class inside it is a raw
-// group of its own, named by its pattern since `[` already names the code bracket.
-var LangJavaScript = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: []BracketGroup{
-	{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
-	{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment"},
-	{Open: []string{"/"}, Close: "/", Escape: `\`, AllowedInner: []string{jsRegexClass},
-		BeforeOpen: jsRegexAfter, BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
-	{OpenRegex: jsRegexClass, Close: "]", Escape: `\`, AllowedInner: []string{}, AllowedParent: []string{"/"}},
-	{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
-	{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"{"}, Close: "}"},
-	{Open: []string{"("}, Close: ")"},
-	{Open: []string{"["}, Close: "]"},
-}}
+// R459: it reads a regex literal as a raw group, so `/^rgba?\(/` opens no paren and
+// `/https:\/\//` no comment. Whether `/` opens one is the token before it, read past
+// whitespace: a slash where an operand starts — after jsOperandStart's punctuation or
+// keywords — opens a regex, and after an identifier, a number, `)`, `]` or `}` it
+// divides. The group comes after both comment groups, which win on `//` and `/*` by
+// coming first, and it is line bound: a slash misread as a regex demotes at its line's
+// end. A character class inside it is a raw group of its own, named by its pattern
+// since `[` already names the code bracket.
+//
+// R460: its quoted strings are line bound and demote, so a stray apostrophe gives back
+// the rest of its line, not the rest of the file.
+//
+// R468: it reads JSX, through the groups jsx builds.
+var LangJavaScript = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: jsGroups(true)}
 
-// R375: the runes that end no operand, after which a JavaScript slash opens a regex
-// literal — `>` for an arrow's `=>`. A keyword such as `return` is not here: the rune
-// before its slash is a letter, as an identifier's is, and one rune cannot tell them
-// apart, so `return /x/` is read as division.
-const jsRegexAfter = `[(,=:\[!&|?{;>]`
+// CRC: crc-BracketLang.md | R469
+// LangTypeScript is JavaScript's table without JSX: in a .ts file `<T>x` is a cast,
+// which an element's head would misread.
+var LangTypeScript = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: jsGroups(false)}
+
+// CRC: crc-BracketLang.md | R469
+// LangTSX is the table for .tsx files, which is LangJavaScript's: types add no brackets,
+// and .tsx forbids the cast. A table of its own rather than a copy, so its groups are
+// its own.
+var LangTSX = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: jsGroups(true)}
+
+// jsGroups is JavaScript's table, with JSX elements or without.
+func jsGroups(withJSX bool) []BracketGroup {
+	gs := []BracketGroup{
+		{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
+		{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment"},
+		{Open: []string{"/"}, Close: "/", Escape: `\`, AllowedInner: []string{jsRegexClass},
+			BeforeOpen: jsOperandStart, BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
+		{OpenRegex: jsRegexClass, Close: "]", Escape: `\`, AllowedInner: []string{}, AllowedParent: []string{"/"}},
+		{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
+		{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}},
+		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true},
+		{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true},
+		{Open: []string{"{"}, Close: "}"},
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"["}, Close: "]"},
+	}
+	if withJSX {
+		gs = append(gs, jsx()...)
+	}
+	return gs
+}
+
+// CRC: crc-BracketLang.md | R468
+//
+// jsx is the JSX groups, built from three patterns: a tag opener, its </tag> closer
+// agreeing on the captured tag, and />. An element is two candidates on one opener, the
+// paired form first: it refuses `/` in its head and needs the > separator, so a
+// self-closing element fails it at its / and falls to the closed form, which refuses >.
+// Both are named ELEMENT and open only where an operand starts. The child forms are the
+// same without that rule, named CHILD-ELEMENT, and open only among an element's children,
+// where SeparatedInner names them; a { there is the code bracket. Attribute values are
+// ATTRIBUTE, recognized only in a head — name="…" and name='…' raw, name={…} code — and a
+// spread {…props} is the code bracket.
+func jsx() []BracketGroup {
+	element := func(name string, top bool) []BracketGroup {
+		paired := BracketGroup{Name: name, OpenRegex: jsxTag, AfterOpen: jsxAfterTag,
+			CloseRegex: jsxEnd, RequiredSeparator: ">", AllowedInner: jsxHead,
+			AllowedContent: jsxHeadContent, SeparatedInner: jsxChildren, DemoteUnclosed: true, Kind: "jsx"}
+		closed := BracketGroup{Name: name, OpenRegex: jsxTag, AfterOpen: jsxAfterTag,
+			Close: "/>", AllowedInner: jsxHead, AllowedContent: jsxHeadContent, DemoteUnclosed: true, Kind: "jsx"}
+		for _, g := range []*BracketGroup{&paired, &closed} {
+			if top {
+				g.BeforeOpen, g.BeforeOpenSkipsSpace = jsOperandStart, true
+			} else {
+				g.AllowedParent = jsxElements
+			}
+		}
+		return []BracketGroup{paired, closed}
+	}
+	gs := append(element("ELEMENT", true), element("CHILD-ELEMENT", false)...)
+	return append(gs,
+		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `"`, Close: `"`, AllowedInner: []string{}, AllowedParent: jsxElements},
+		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `'`, Close: `'`, AllowedInner: []string{}, AllowedParent: jsxElements},
+		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `\{`, Close: "}", AllowedParent: jsxElements})
+}
+
+const (
+	// jsxTag opens an element: a tag, captured for its closer to agree with, or none
+	// for a fragment's <>. jsxAfterTag holds after it, so `<` before anything else is
+	// no element.
+	jsxTag      = `<(?P<tag>[A-Za-z_$][\w$.:-]*)?`
+	jsxAfterTag = `[\s/>]`
+	jsxEnd      = `</(?P<tag>[\w$.:-]*)\s*>`
+
+	// jsxHeadContent is what an element's head holds between its attribute values:
+	// whitespace and bare attribute names. It refuses / and >, which end the two forms.
+	jsxHeadContent = `\s+|[-\w:.]+`
+
+	// jsxAttr is an attribute's name and its =, before the value's opening quote or brace.
+	jsxAttr = `[-\w:.]+\s*=\s*`
+)
+
+var (
+	jsxElements = []string{"ELEMENT", "CHILD-ELEMENT"}
+	jsxHead     = []string{"ATTRIBUTE", "{"}
+	jsxChildren = []string{"{", "CHILD-ELEMENT"}
+)
+
+// The tokens after which an operand starts: a slash there opens a regex literal and a
+// `<` a JSX element. Matched against the whole last token, a word or one rune (R458).
+const jsOperandStart = `[(,=:\[!&|?{;>]|return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await`
 
 // jsRegexClass names a regex literal's character class, inside which `/` is content.
 const jsRegexClass = `\[`
-
-// CRC: crc-BracketLang.md | R121
-// LangTypeScript is JavaScript's table: types add no brackets of their own, and a
-// consumer asking for TypeScript should not have to know that.
-var LangTypeScript = LangJavaScript
 
 // CRC: crc-BracketLang.md | Seq: seq-index.md#2 | R454
 //

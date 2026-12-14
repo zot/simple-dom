@@ -1,5 +1,5 @@
 # BracketContext
-**Requirements:** R80-86, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392, R411, R417, R418
+**Requirements:** R80-86, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392, R411, R417, R418, R463, R464, R471
 
 The schema's parse context: a concrete type, not an interface. It carries the
 language through the parse and **outlives** it to own the pairing links.
@@ -37,6 +37,13 @@ language through the parse and **outlives** it to own the pairing links.
 - answers `Body` and `Announcement`, nil where there is no link
 - answers `Opener` and `Closer` as the typed marker kinds, and `Doc`, the document it is
   bound to
+- **pairs over shared openers** (R471): an opener's bytes resolve to every group that can
+  have read them, in table order, up to the first that does not demote — the end of the
+  parser's search — and a closer is the opener's when it closes any of them; a group with a
+  `RequiredSeparator` is read in its head's mode until its separator and in `SeparatedInner`'s
+  after it (R464), so a stray closer in a restricted body is text here as it was in the parse
+  — and its closer is not its closer until that separator is among its separators (R463), at
+  the top of the walk's stack or below it, so the head's stray closer pairs with nothing here either
 - **resolves every group whatever its `Owner`**: the pairing walk finds a marker's group from
   its bytes through the whole table, so an opener and closer another parser emitted pair as
   any others do

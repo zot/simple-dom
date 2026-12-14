@@ -518,7 +518,7 @@ func TestCheckReturnsWhatConstructionPanicsWith(t *testing.T) {
 		}
 	}
 	langs := shippedLangs()
-	langs["typescript"], langs["lua"] = &LangTypeScript, &LangLua
+	langs["typescript"], langs["lua"], langs["tsx"] = &LangTypeScript, &LangLua, &LangTSX
 	for name, lang := range langs {
 		if err := lang.Check(); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -622,7 +622,7 @@ func slashLang() *BracketLang {
 	}}
 }
 
-// CRC: crc-BracketGroup.md | Seq: seq-parse.md#1.1 | R372
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#1.1 | R458
 // BeforeOpenSkipsSpace reads the last non-whitespace rune, across a newline, and the start
 // of input satisfies it; after an operand the slash divides.
 func TestBeforeOpenSkipsSpaceReadsPastWhitespace(t *testing.T) {
@@ -1173,5 +1173,285 @@ func TestAnOpenerMetWhileABodyWaitsIsNotRemembered(t *testing.T) {
 	src := "*x<<a**xa\na\n(a\n"
 	if with, without := demotionParse(t, &l, src, false), demotionParse(t, &l, src, true); with != without {
 		t.Errorf("%q:\n  with the memory    %s\n  without the memory %s", src, with, without)
+	}
+}
+
+// tagLang is JSX in miniature: two groups named TAG on one opener — one needing the `>`
+// separator and closing on `</>`, one closing on `/>` — whose heads read words, spaces
+// and `"` values, and whose children are TAG and `(` only; `[` is code-mode elsewhere.
+func tagLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Name: "TAG", Open: []string{"<"}, Close: "</>", RequiredSeparator: ">", AllowedInner: []string{"VAL"},
+			AllowedContent: `\s+|[\w=]+`, SeparatedInner: []string{"TAG", "("}, DemoteUnclosed: true},
+		{Name: "TAG", Open: []string{"<"}, Close: "/>", AllowedInner: []string{"VAL"}, AllowedContent: `\s+|[\w=]+`,
+			DemoteUnclosed: true},
+		{Name: "VAL", Open: []string{`"`}, Close: `"`, AllowedInner: []string{}, AllowedParent: []string{"TAG"}},
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"["}, Close: "]"},
+	}}
+}
+
+// sepLang is a `[` group that needs a `|` before its `]`, code mode on both sides of it,
+// and a `{` that demotes when it does not close — the inner group whose early end shows.
+func sepLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"["}, Close: "]", RequiredSeparator: "|", DemoteUnclosed: true},
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"{"}, Close: "}", DemoteUnclosed: true},
+	}}
+}
+
+// firstLang has two candidates at a `<<`: a `<<` group whose content is only `x`, and
+// a raw `<` group.
+func firstLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"<<"}, Close: ">>", AllowedInner: []string{}, AllowedContent: `x+`, DemoteUnclosed: true},
+		{Open: []string{"<"}, Close: ">", AllowedInner: []string{}, DemoteUnclosed: true},
+	}}
+}
+
+type parseCase struct {
+	lang *BracketLang
+	src  string
+	want string
+}
+
+// checkParses parses each case and compares its stream, its demotions as `D"m"+off` in
+// order, and its unclosed and unpaired counts against want.
+func checkParses(t *testing.T, cases []parseCase) {
+	t.Helper()
+	for _, c := range cases {
+		d, ctx := parse(c.src, 0, c.lang)
+		var b strings.Builder
+		b.WriteString(stream(d))
+		for _, x := range ctx.Demoted() {
+			fmt.Fprintf(&b, " D%q+%d", x.Marker, x.Offset)
+		}
+		fmt.Fprintf(&b, " | unclosed %d unpaired %d", len(ctx.Unclosed()), len(ctx.Unpaired()))
+		if got := b.String(); got != c.want {
+			t.Errorf("%q:\n  got  %s\n  want %s", c.src, got, c.want)
+		}
+	}
+}
+
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#1.1 | R458
+// With BeforeOpenSkipsSpace, BeforeOpen matches the last token whole: a word is read as
+// a word, not as its last rune, and a word that only contains the pattern does not match.
+func TestBeforeOpenSkipsSpaceReadsTheLastToken(t *testing.T) {
+	lang := &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"/"}, Close: "/", AllowedInner: []string{}, BeforeOpen: `[=(]|return`,
+			BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
+	}}
+	for src, want := range map[string]bool{
+		"return /a/":      true,
+		"return\n\n  /a/": true,
+		"x.return /a/":    true,
+		"xreturn /a/":     false,
+		"returnx /a/":     false,
+		"return$ /a/":     false,
+		"n /a/":           false,
+	} {
+		d, _ := parse(src, 0, lang)
+		if got := strings.Contains(stream(d), `O"/" T"a" C"/"`); got != want {
+			t.Errorf("%q: slash group %v, want %v — %s", src, got, want, stream(d))
+		}
+	}
+}
+
+// CRC: crc-BracketGroup.md | R461
+// A name several groups carry admits them all, in table order, wherever a list names it,
+// and GroupFor answers the first that carries it.
+func TestANameIsSharedAndGroupForAnswersTheFirst(t *testing.T) {
+	l := tagLang()
+	if g := l.GroupFor("TAG"); g != &l.Brackets[0] {
+		t.Errorf("GroupFor(TAG) = %v, want the first TAG group", g)
+	}
+	if g := l.GroupFor("VAL"); g != &l.Brackets[2] {
+		t.Errorf("GroupFor(VAL) = %v, want the value group", g)
+	}
+	checkParses(t, []parseCase{
+		{l, `<a><b/>z</>`, `O"<" T"a" S">" O"<" T"b" C"/>" T"z" C"</>" | unclosed 0 unpaired 0`},
+		{l, `<a><b>c</>z</>`, `O"<" T"a" S">" O"<" T"b" S">" T"c" C"</>" T"z" C"</>" | unclosed 0 unpaired 0`},
+	})
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R462
+// A run the content pattern refuses fails the group there; after a required separator the
+// pattern no longer applies.
+func TestAllowedContentRefusesARun(t *testing.T) {
+	checkParses(t, []parseCase{
+		{firstLang(), `<<xx>>`, `O"<<" T"xx" C">>" | unclosed 0 unpaired 0`},
+		{firstLang(), `<<y`, `T"<<y" D"<<"+0 | unclosed 0 unpaired 0`},
+		{tagLang(), `<a b="1">x/y!</>`, `O"<" T"a b=" O"\"" T"1" C"\"" S">" T"x/y!" C"</>" | unclosed 0 unpaired 0`},
+	})
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R463
+// Before the separator the group's closer is not its closer, after it the separator is not
+// a separator, and a group that never meets it fails.
+func TestARequiredSeparatorComesOnceBeforeTheCloser(t *testing.T) {
+	checkParses(t, []parseCase{
+		{sepLang(), `[a|b|c]`, `O"[" T"a" S"|" T"b|c" C"]" | unclosed 0 unpaired 0`},
+		{sepLang(), `[a]b|c]`, `O"[" T"a" C"]" T"b" S"|" T"c" C"]" | unclosed 0 unpaired 1`},
+		{sepLang(), `[a] (b)`, `T"[a" C"]" T" " O"(" T"b" C")" D"["+0 | unclosed 0 unpaired 1`},
+		{sepLang(), `[a|(b)]`, `O"[" T"a" S"|" O"(" T"b" C")" C"]" | unclosed 0 unpaired 0`},
+		{sepLang(), `[a{b]c}|d]`, `O"[" T"a" O"{" T"b" C"]" T"c" C"}" S"|" T"d" C"]" | unclosed 0 unpaired 1`},
+		{sepLang(), `[a(b]c)|d]`, `O"[" T"a" O"(" T"b" C"]" T"c" C")" S"|" T"d" C"]" | unclosed 0 unpaired 1`},
+	})
+	// The counts cannot tell which `]` closed the group, so ask the context: the head's
+	// stray closer pairs with nothing, and the group ends on the last.
+	d, ctx := parse(`[a]b|c]`, 0, sepLang())
+	ns := d.Nodes()
+	if got := ctx.Closer(ns[0]); got != ns[len(ns)-1] {
+		t.Errorf("[a]b|c]: the group pairs with %v, want the last closer", got)
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.2 | R356, R357, R464
+// After its separator a group is read in SeparatedInner's mode, and the closer search
+// from a group inside it reads it in that mode too: headLang's `[` has a raw head and
+// code children, so a `{` among the children sees the `(` below it. The parser cuts the
+// `{` and then the `[` short at the `(`'s closer, and the `[` demotes. No parse leaves
+// such a frame on the stack, so the context's half shows only on an edited tree.
+func TestASeparatedFrameIsSearchedInItsChildrensMode(t *testing.T) {
+	checkParses(t, []parseCase{
+		{headLang(), `(x[a|b{c)d}e])`, `O"(" T"x[a|b" O"{" T"c" C")" T"d" C"}" T"e]" C")" D"["+1 | unclosed 1 unpaired 2`},
+	})
+	d, ctx := parse(`(x[a|b{c}d])`, 0, headLang())
+	ns := d.Nodes()
+	var brace *Closer
+	for _, n := range ns {
+		if c, ok := n.(*Closer); ok && c.text == "}" {
+			brace = c
+		}
+	}
+	paren := NewCloser(")", brace.Location())
+	if err := d.Mutate(func() error { return d.Replace(brace, paren) }); err != nil {
+		t.Fatalf("Mutate: %v", err)
+	}
+	if got := ctx.Closer(ns[0]); got != paren {
+		t.Errorf("(x[a|b{c)d]): the outer group pairs with %v, want the edited closer", got)
+	}
+}
+
+// headLang has a `[` group that needs `|` before its `]`, raw before the separator and
+// code mode after it, and a `(` and a `{` that do not demote.
+func headLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"["}, Close: "]", RequiredSeparator: "|", AllowedInner: []string{}, DemoteUnclosed: true},
+		{Open: []string{"("}, Close: ")"},
+		{Open: []string{"{"}, Close: "}"},
+	}}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R464
+// After the separator the children are read in SeparatedInner's mode: its hatches open,
+// nothing else does, and an enclosing closer does not end a restricted body.
+func TestSeparatedInnerGovernsTheChildren(t *testing.T) {
+	checkParses(t, []parseCase{
+		{tagLang(), `<a>[x](y)</> [z]`, `O"<" T"a" S">" T"[x]" O"(" T"y" C")" C"</>" T" " O"[" T"z" C"]" | unclosed 0 unpaired 0`},
+		{tagLang(), `(<a>x)y</>)`, `O"(" O"<" T"a" S">" T"x)y" C"</>" C")" | unclosed 0 unpaired 0`},
+	})
+}
+
+// CRC: crc-BracketLang.md | R465
+// AllowedContent or RequiredSeparator without DemoteUnclosed, and SeparatedInner without a
+// separator or naming a group no group carries, are construction errors naming the field.
+func TestTheHeadAndSeparatorFieldsAreCheckedAtConstruction(t *testing.T) {
+	cases := map[string]BracketGroup{
+		"AllowedContent":    {Open: []string{"<"}, Close: ">", AllowedContent: `\w+`},
+		"RequiredSeparator": {Open: []string{"<"}, Close: ">", RequiredSeparator: "|"},
+		"SeparatedInner":    {Open: []string{"<"}, Close: ">", SeparatedInner: []string{"<"}, DemoteUnclosed: true},
+		"NOSUCH":            {Open: []string{"<"}, Close: ">", RequiredSeparator: "|", SeparatedInner: []string{"NOSUCH"}, DemoteUnclosed: true},
+	}
+	for want, g := range cases {
+		lang := &BracketLang{Brackets: []BracketGroup{g}}
+		err := lang.Check()
+		r := recovered(func() { NewBracketParser(lang) })
+		if err == nil || !strings.Contains(err.Error(), want) || fmt.Sprint(r) != err.Error() {
+			t.Errorf("%s: Check %v, panic %v, want the same error naming %s", want, err, r, want)
+		}
+	}
+	if err := tagLang().Check(); err != nil {
+		t.Errorf("tagLang: %v", err)
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#2.2.3 | R466
+// A failed candidate gives its opener to the next one that matches there; when all fail
+// the opener is text and the first candidate's demotion is the one recorded; a group that
+// does not demote does not fail, and ends the search.
+func TestAFailedGroupGivesItsOpenerToTheNext(t *testing.T) {
+	stops := &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"<"}, Close: ">"},
+		{Open: []string{"<"}, Close: "]"},
+	}}
+	checkParses(t, []parseCase{
+		{tagLang(), `<a b/>`, `O"<" T"a b" C"/>" | unclosed 0 unpaired 0`},
+		{firstLang(), `<<y>`, `O"<" T"<y" C">" | unclosed 0 unpaired 0`},
+		{firstLang(), `<<y`, `T"<<y" D"<<"+0 | unclosed 0 unpaired 0`},
+		{tagLang(), `<a <`, `T"<a <" D"<"+0 D"<"+3 | unclosed 0 unpaired 0`},
+		{stops, `<a]`, `O"<" T"a" C"]" | unclosed 1 unpaired 1`},
+	})
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R467
+// The memory is a choice point per candidate: with it a parse is the parse reading every
+// body gives, and nested failing candidates are read once each, not once per enclosing
+// failure — without it, twenty unclosed elements cost about a million re-reads.
+func TestTheMemoryIsAChoicePointPerCandidate(t *testing.T) {
+	r := rand.New(rand.NewPCG(467, 1))
+	for _, c := range []struct {
+		lang     *BracketLang
+		alphabet string
+	}{
+		{tagLang(), `<<>>//a  "(][`},
+		{sepLang(), `[[]]||a ()`},
+		{firstLang(), `<<<>>xxy`},
+	} {
+		for range 3000 {
+			b := make([]byte, r.IntN(25))
+			for i := range b {
+				b[i] = c.alphabet[r.IntN(len(c.alphabet))]
+			}
+			src := string(b)
+			if with, without := demotionParse(t, c.lang, src, false), demotionParse(t, c.lang, src, true); with != without {
+				t.Fatalf("%q:\n  with the memory    %s\n  without the memory %s", src, with, without)
+			}
+		}
+	}
+	start := time.Now()
+	parse("x "+strings.Repeat("<a>", 20), 0, tagLang())
+	if el := time.Since(start); el > 500*time.Millisecond {
+		t.Errorf("twenty nested unclosed elements took %v, want each candidate read once", el)
+	}
+}
+
+// CRC: crc-BracketContext.md | R471
+// The pairing derived from the array takes a closer as its opener's when a group on the
+// opener's bytes that could have read it would close on it — up to the first that does not
+// demote — and reads a body after its separator in the mode SeparatedInner gives, so the
+// form that ended pairs, an enclosing closer inside restricted children stays text, and a
+// stray closer of a candidate never tried is not credited to the opener.
+func TestTheContextPairsOverSharedOpeners(t *testing.T) {
+	stops := &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"<"}, Close: ">"},
+		{Open: []string{"<"}, Close: "]"},
+	}}
+	for _, c := range []struct {
+		lang               *BracketLang
+		src                string
+		unclosed, unpaired int
+	}{
+		{tagLang(), `<a b/>`, 0, 0},
+		{tagLang(), `<a><b/>z</>`, 0, 0},
+		{tagLang(), `(<a>x)y</>)`, 0, 0},
+		{tagLang(), `<a>(<b/>)</>`, 0, 0},
+		{stops, `<a]`, 1, 1},
+	} {
+		_, ctx := parse(c.src, 0, c.lang)
+		if len(ctx.Unclosed()) != c.unclosed || len(ctx.Unpaired()) != c.unpaired {
+			t.Errorf("%q: %d unclosed, %d unpaired, want %d and %d", c.src, len(ctx.Unclosed()), len(ctx.Unpaired()), c.unclosed, c.unpaired)
+		}
 	}
 }

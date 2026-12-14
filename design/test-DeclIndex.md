@@ -136,3 +136,15 @@ here against the code's new home; the lookup alarms there stay with the lookup.
 **Inject:** sdom/declindex.go:IndexDeclarations
 @alarm-hash: 47d275dae2e2fda6
 **Pulled:** 2026-12-06 — rang, by hand for mini-spec `#171 (micro-spec.md item 17)`, before and after simplification on uncommitted code: with only the first source indexed, `page: again answered 0 times, want 1`, `broken` and `after` likewise, in both page tests; restore byte-clean both times
+
+## Test: TSXDecls reads a component's children as text
+**Purpose:** R470 — `TSXDecls` runs the TypeScript pass over `LangTSX`, so a `/*` among a component's JSX children opens nothing and the declarations after it are found
+**Input:** a component `Card` over lines 1–5 whose children hold `Don't miss /* the note`, then `export const n = 1` on line 6
+**Expected:** `TSXDecls` answers `Card` 1–5 and `n` 6–6; `TypeScriptDecls` does not find `n`, so the source still tells the tables apart
+**Refs:** crc-TypeScriptSchema.md
+**Code:** sdom/schema/declindex_test.go
+**Alarm:** 54
+**Fire alarm:** bind `TSXDecls` to `LangTypeScript`. Red: `n` is not answered and `Card` ends at line 1.
+**Inject:** sdom/schema/tsends.go:TSXDecls
+@alarm-hash: 8b9d3753cc68d99a
+**Pulled:** 2026-12-14 — rang: TestTSXDeclsReadsAComponentsChildrenAsText -- "tsx: Card is 1-1", "tsx: n answered 0 times, want 1".

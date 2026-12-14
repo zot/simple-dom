@@ -127,10 +127,11 @@
 **Refs:** crc-MarkdownParser.md, crc-BracketParser.md, seq-parse.md#3.4.4
 **Code:** sdom/schema/markdown_test.go
 **Alarm:** 15
-**Fire alarm:** remove the memory lookup from `open`, so every opener reads its body. Red: the parse has not finished at 250 ms and the test fails on the deadline.
-**Inject:** sdom/bracket_parser.go:BracketParser.open
-@alarm-hash: 5406d22dcaee34cf
-**Pulled:** 2026-12-14 — Red. Turning the lookup in `open` into `if true`, so every opener reads its body, failed `TestLoneAsterisksInAListAreDecidedOnce` on its deadline: `40 lone asterisks in a list not parsed within 250 ms` (0.25 s). Injected in place, restored from a file copy, `cmp` clean.
+**Fire alarm:** remove the memory lookup from `try`, so every opener reads its body. Red: the parse has not finished at 250 ms and the test fails on the deadline.
+**Inject:** sdom/bracket_parser.go:BracketParser.try
+@alarm-hash: f6f62d6ecf5bee45
+**Pulled:** 2026-12-14 — rang, the lookup now in `try` after #55 moved it there. TestLoneAsterisksInAListAreDecidedOnce: 40 lone asterisks not parsed within 250 ms; also TestTheMemoryIsAChoicePointPerCandidate at 1.9s.
+*Pulled at `sdom/bracket_parser.go:BracketParser.open` — 2026-12-14 — Red. Turning the lookup in `open` into `if true`, so every opener reads its body, failed `TestLoneAsterisksInAListAreDecidedOnce` on its deadline: `40 lone asterisks in a list not parsed within 250 ms` (0.25 s). Injected in place, restored from a file copy, `cmp` clean. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: a heading inside a demoted span reads at its depth
 **Purpose:** R346 — the indent parser and the wrapper need no rewind, since neither was offered a position inside the group

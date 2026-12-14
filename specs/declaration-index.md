@@ -105,15 +105,15 @@ func IndexDeclarations(l DeclLang, src string) ([]Decl, error)
 
 ## Bundled languages
 
-Go, TypeScript, JavaScript, Lua, Python, Shell, and HTML (inline scripts, as TypeScript). HTML
+Go, TypeScript, TSX, JavaScript, Lua, Python, Shell, and HTML (inline scripts, as TypeScript). HTML
 needs a bracket table for pages, which `sdom` does not have today: mini-spec's
 `minispecsdom.LangHTML` moves into `sdom`, and mini-spec's traceability reader uses it from there.
 
 ## Decided at design (2026-12-06)
 
 - **Names.** `DeclLang`, `DeclEnds`, `Decl`, `IndexDeclarations` and `LangHTML` in `sdom`; the
-  bundled values `GoDecls`, `TypeScriptDecls`, `JavaScriptDecls`, `LuaDecls`, `PythonDecls`,
-  `ShellDecls` and `HTMLDecls` in `schema`, beside the passes named `Go`, `TypeScript` and so on.
+  bundled values `GoDecls`, `TypeScriptDecls`, `TSXDecls`, `JavaScriptDecls`, `LuaDecls`,
+  `PythonDecls`, `ShellDecls` and `HTMLDecls` in `schema`, beside the passes named `Go`, `TypeScript` and so on.
 - **No `Name()` method.** A language's name is wanted only for a consumer's message, and the
   consumer that maps extensions to languages can keep it there; a `BracketLang` has no name field.
 - **The base is `BracketLang`**, and `IndentLang` overrides by embedding, as above.

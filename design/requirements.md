@@ -183,7 +183,7 @@
   matched against `OpenRegex`, so an edit cannot pair an opener with a closer of another
   instance.
 - **R121:** The package exports the language tables `LangGo`, `LangShell`, `LangPascal`,
-  `LangJavaScript`, `LangTypeScript` and `LangLua`, chosen both so that every field of
+  `LangJavaScript`, `LangTypeScript`, `LangTSX` and `LangLua`, chosen both so that every field of
   `BracketGroup` is exercised by at least one of them or by the markdown base's table that
   `sdom/schema` ships, and so that the languages mini-spec reads are covered.
 - **R361:** `LangLua` reads long strings and block comments at every level, `[==[ … ]==]` and
@@ -301,10 +301,10 @@
   queue that reading it gives. A code-mode group is never remembered, since a group open below it
   can end a group inside its body (R356) and change what the body reads. The memory is dropped
   when the parse is done.
-- **R372:** With `BeforeOpenSkipsSpace`, `BeforeOpen` is tested against the last non-whitespace rune before an opener, newlines included, and is satisfied when only whitespace precedes the opener.
+- **~~R372:~~** (Retired T25 — see R458) With `BeforeOpenSkipsSpace`, `BeforeOpen` is tested against the last non-whitespace rune before an opener, newlines included, and is satisfied when only whitespace precedes the opener.
 - **R373:** With `LineBound`, the group also ends unclosed, and is demoted, at a newline.
 - **R374:** `LineBound` without `DemoteUnclosed`, or `BeforeOpenSkipsSpace` without `BeforeOpen`, is a construction error, reported as R296's are.
-- **R375:** `LangJavaScript` reads a regex literal as a raw, line-bound group: a `/` opens one at the start of input or when the last non-whitespace rune before it is one of `( , = : [ ! & | ? { ; >`, its body escapes with a backslash, and a character class inside it is a raw group closing on `]`.
+- **~~R375:~~** (Retired T26 — see R459) `LangJavaScript` reads a regex literal as a raw, line-bound group: a `/` opens one at the start of input or when the last non-whitespace rune before it is one of `( , = : [ ! & | ? { ; >`, its body escapes with a backslash, and a character class inside it is a raw group closing on `]`.
 - **R390:** `BracketGroup` carries `Owner`, naming the parser that emits the group's nodes: empty is the bracket parser, `"indent"` the indent parser, any other value an extension parser wrapping the indent parser; every layer below the owner ignores the group.
 - **R391:** The bracket parser never matches a group whose `Owner` is not empty, as an opener, a closer, a separator or a stray, and never reports one from `NodeType`; it reads only whether `Owner` is empty.
 - **R392:** The context resolves every group whatever its `Owner`: an opener another parser emitted pairs with its closer by the table, and the context answers for that group as for any other.
@@ -328,6 +328,19 @@
 - **R425:** `LangShell`'s heredoc forms refuse a `<` before the announcement, so the here-string `<<<"x"` announces nothing.
 - **R426:** Under `LangShell` a body is raw whether or not its delimiter is quoted; an arithmetic shift such as `$((1<<2))` announces a body named `2`, given back when no later line is `2` alone and closed by the first such line when one is.
 - **R427:** Every field of `Heredoc` is set by a shipped table, `Kind` included, and the field test that checks `BracketGroup`'s fields (R121) checks the heredoc forms the same way.
+- **R458:** With `BeforeOpenSkipsSpace`, `BeforeOpen` is tested against the last token before an opener, past any whitespace, newlines included — a run of letters, digits, `_` and `$` when the rune before is one of them, or else that one rune — and must match it whole; it is satisfied when only whitespace precedes the opener.
+- **R459:** `LangJavaScript` reads a regex literal as a raw, line-bound group: a `/` opens one at the start of input or when the token before it, read as R458 reads it, is one of `( , = : [ ! & | ? { ; >` or the keywords `return typeof instanceof in of new delete void throw case do else yield await`; its body escapes with a backslash, and a character class inside it is a raw group closing on `]`.
+- **R460:** `LangJavaScript` reads its `'` and `"` strings as line bound and demoting, so a quote that does not close on its line gives back the rest of the line; an escaped newline continues a string, and a template literal is not bound.
+- **R461:** `Name` names a group for `AllowedInner`, `AllowedParent`, `SeparatedInner` and `GroupFor`, beside its openers and its pattern; several groups may share a name, which then admits them all in table order, and `GroupFor` answers the first.
+- **R462:** `AllowedContent` is a pattern a group's content is read in, a match at a time, each anchored where the parse stands; where no closer, escape, separator, inner opener or match of the pattern stands, the group fails there. With `RequiredSeparator` it governs only the content before the separator.
+- **R463:** `RequiredSeparator` is a marker a group must meet once, before its closer: before it the closer is not recognized, after it the separator is not; it emits a separator node; a group that reaches its bound or the end of input without meeting it fails.
+- **R464:** `SeparatedInner` replaces `AllowedInner` after a group's required separator, with the same meaning: nil is code mode, non-nil is parse-restricted with the groups it names as hatches.
+- **R465:** `AllowedContent` or `RequiredSeparator` without `DemoteUnclosed`, and `SeparatedInner` without `RequiredSeparator` or naming a group no group carries, are construction errors, reported as R296's are.
+- **R466:** Where several groups can open at a position — in code mode every group allowed there, inside a restricted group the ones its list names — they are candidates in table order: the first whose opener matches is tried, and when it fails, by reaching its bound or the end of input unclosed, by refused content, or by a missing required separator, the parse rewinds to the opener and tries the next candidate whose opener matches there. When none remains the opener is text and the first candidate's demotion is recorded; a group without `DemoteUnclosed` does not fail and ends the search.
+- **R467:** The memory of R455 is kept per candidate, a choice point: a re-read skips every candidate already known to fail at a position and tries the next, a refused content run or a missing separator is remembered as a body run to its bound is, and a group whose body after its separator is code mode is not remembered.
+- **R468:** `LangJavaScript` reads JSX: an element opens on `<` and a tag, or `<>` for a fragment, where an operand starts by R459's token rule, and is two candidates on that opener — one requiring the `>` separator and closing on `</tag>` agreeing with its opener's tag, one closing on `/>`; before the separator its content is whitespace and bare attribute names, its inner groups the attribute values `name="…"`, `name='…'` and `name={…}` and a spread `{…}`; after it its children are any text, with `{…}` and child elements as the only hatches. Child elements are the same two groups without the token rule, recognized only among an element's children.
+- **R469:** `LangTypeScript` is `LangJavaScript` without JSX, and the package exports `LangTSX`, which is `LangJavaScript`, for `.tsx` files.
+- **R471:** Where several groups open on an opener's bytes, the pairing derived from the finished array takes a closer as the opener's when it is the closer of any of them up to the first that does not demote, which ends the search, and reads the opener's body as restricted by its group's mode in the phase the walk stands in — `SeparatedInner`'s once its required separator is among its separators.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md
@@ -601,8 +614,9 @@
 - **R450:** `IndexDeclarations(l DeclLang, src string) ([]Decl, error)` returns every declaration as a `Decl` carrying its name, keyword, owner, start and end.
 - **R451:** A source the parse or the language's pass refuses is an error from `IndexDeclarations`, not an empty index.
 - **R452:** `DeclLang`, `DeclEnds`, the base, `Decl`, `IndexDeclarations` and the shared end rules are in `sdom`; the bundled languages are in `sdom/schema`, beside the pass each one marks with.
-- **R453:** The bundled languages are Go, TypeScript, JavaScript, Lua, Python, Shell, and HTML read through its inline scripts.
+- **R453:** The bundled languages are Go, TypeScript, TSX, JavaScript, Lua, Python, Shell, and HTML read through its inline scripts.
 - **R454:** `sdom` provides a bracket table for HTML pages, the one HTML's script blocks are found with.
+- **R470:** `schema` bundles `TSXDecls`: the TypeScript pass over `LangTSX`.
 
 ## Note: the minispecsdom readers moved out on 2026-09-14
 

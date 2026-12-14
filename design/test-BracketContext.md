@@ -28,7 +28,8 @@ level report none
 backtick-run group rejects longer closes (no shipped code table does; the corpus yields six
 rejected runs in three files under it); every link the context
 reports through its **public accessors**, against the same links derived by a stack
-walk written in the test rather than in the library
+walk written in the test rather than in the library — which resolves an opener to every
+group that can have read its bytes, up to the first that does not demote (R471)
 **Expected:** the two agree for every node of every file. **This is the test that
 would catch a wrong index**; nothing else in the suite derives the links twice
 **Note:** the second derivation lives outside the library on purpose. An index
@@ -58,8 +59,8 @@ is a consumer.
 **Alarm:** 10
 **Fire alarm:** drop the rejected-run branch from the test's own walk, leaving the library's in place. Red: the agreement check alone, on a file under the rejecting table.
 **Inject:** sdom/context_test.go:independentLinks
-@alarm-hash: 7319472ef26ac400
-**Pulled:** 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the rejected-run branch from the test's own walk failed the agreement check alone: `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check alone, `context_test.go under rejecting: the two derivations disagree on a closer`. Previously 2026-09-25 — rang: the agreement check alone, `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`.
+@alarm-hash: 767686c4167e9268
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the oracle (R463, R471). Dropping the rejected-run branch from the walk failed only the agreement check: `context_test.go under rejecting: the two derivations disagree on a closer`. *Earlier —* 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the rejected-run branch from the test's own walk failed the agreement check alone: `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check alone, `context_test.go under rejecting: the two derivations disagree on a closer`. Previously 2026-09-25 — rang: the agreement check alone, `../design/test-Markdown.md under rejecting: the two derivations disagree on an enclosing opener`.
 
 ## Test: an enclosing closer ends the groups between
 **Purpose:** R356, R357 — a closer of an enclosing group closes it from inside a child, and the derivation pairs it the same way
@@ -70,7 +71,8 @@ is a consumer.
 **Alarm:** 11
 **Fire alarm:** make the parser's `enclosingCloses` always false, so a child never returns for an enclosing closer. ~~Red: this test on every case but the stray.~~ Corrected by pulling it: red **only on the demoting case**. For code brackets the array is the same either way — the child keeps the closer as a stray, and the derivation pairs it with the enclosing group just the same — so the parser's half of R356 shows only where ending early changes how later bytes are read.
 **Inject:** sdom/bracket_parser.go:BracketParser.enclosingCloses
-**Pulled:** 2026-09-25 — rang: `a demoting group between is demoted: "( < ) >" pairs as "() <- | > |"`, only that case.
+@alarm-hash: 5ce18f2dca51906d
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the site. The parser's enclosingCloses always false failed TestAnEnclosingCloserEndsTheGroupsBetween on the demoting case (`( < ) >` pairs as `() <- | > |`) and TestAPatternCloserAgreesWithItsOpener on the template enclosing block. *Earlier —* 2026-09-25 — rang: `a demoting group between is demoted: "( < ) >" pairs as "() <- | > |"`, only that case.
 
 ## Test: an enclosing closer ends the groups between — the parser stops at a restricted group
 **Purpose:** R356 — the parser's search never passes below a parse-restricted group
@@ -81,7 +83,8 @@ is a consumer.
 **Alarm:** 12
 **Fire alarm:** drop the parse-restricted stop from the parser's search. Red: the restricted case, the brace ending at the parenthesis's closer and the string reading it as text.
 **Inject:** sdom/bracket_parser.go:BracketParser.enclosingCloses
-**Pulled:** 2026-09-25 — rang: the restricted case, the brace left unclosed and the parenthesis's closer read as string text.
+@alarm-hash: 5ce18f2dca51906d
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the site. Without the parse-restricted stop, `( "{ ) } " )` pairs as `() "" {- | |`, want `() "" {} | ) |`. *Earlier —* 2026-09-25 — rang: the restricted case, the brace left unclosed and the parenthesis's closer read as string text.
 
 ## Test: an enclosing closer ends the groups between — the derivation pairs it
 **Purpose:** R357 — `rebuild` pairs an enclosing closer as the parse did
@@ -104,7 +107,8 @@ is a consumer.
 **Alarm:** 14
 **Fire alarm:** drop the parse-restricted stop from the derivation's search. Red: the restricted case, the stray parenthesis paired with the outer one through the string.
 **Inject:** sdom/context.go:BracketContext.enclosingCloses
-**Pulled:** 2026-09-25 — rang: the restricted case, the stray parenthesis paired through the string, leaving the string and the brace unclosed.
+@alarm-hash: 080fb8c3e34f66cb
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the site. Without the derivation's restricted stop, `( "{ ) } " )` pairs as `() "- {- | } " ) |`, and the agreement check disagrees on parser_test.go under js. *Earlier —* 2026-09-25 — rang: the restricted case, the stray parenthesis paired through the string, leaving the string and the brace unclosed.
 
 ## Test: an enclosing closer ends the groups between — a closed group encloses nothing
 **Purpose:** R356 — the parser's stack holds only the groups open around the position; a closed group's frame is gone
@@ -113,10 +117,11 @@ is a consumer.
 **Refs:** crc-BracketParser.md, seq-parse.md
 **Code:** sdom/context_test.go
 **Alarm:** 15
-**Fire alarm:** drop the pop after `parseBody` in `open`, so a closed group's frame leaks. Red: the closed-group case, the angle group ended and demoted by the closed brace's closer. Found past the list: before that case existed the leak was silent, since for code brackets the array is the same either way.
-**Inject:** sdom/bracket_parser.go:BracketParser.open
-@alarm-hash: 5406d22dcaee34cf
-**Pulled:** 2026-12-14 — Red, re-pulled after R455 restructured `open`. Dropping the pop after `parseBody` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`; it also failed the demotion tests, the R412 timing test, and panicked the equivalence test and the markdown package on a slice bound. Injected in place, restored from a file copy, `cmp` clean. *Earlier —* 2026-12-04 — Red. Dropping the pop after `parseBody` in `open` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. *Earlier —* 2026-12-04 — Red. Dropping the pop after `parseBody` in `open` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case.
+**Fire alarm:** drop the pop after `parseBody` in `try`, so a closed group's frame leaks. Red: the closed-group case, the angle group ended and demoted by the closed brace's closer. Found past the list: before that case existed the leak was silent, since for code brackets the array is the same either way.
+**Inject:** sdom/bracket_parser.go:BracketParser.try
+@alarm-hash: f6f62d6ecf5bee45
+**Pulled:** 2026-12-14 — rang, the pop now in `try` after #55 moved it there. The full suite panicked first (slice bounds out of range in TestIndexAgreesWithTheIndependentDerivation and in schema), aborting the package; run alone, TestAnEnclosingCloserEndsTheGroupsBetween failed on its own case: `{ } < } >` pairs as `{} | } > | <`, want `{} <> | } |`.
+*Pulled at `sdom/bracket_parser.go:BracketParser.open` — 2026-12-14 — Red, re-pulled after R455 restructured `open`. Dropping the pop after `parseBody` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`; it also failed the demotion tests, the R412 timing test, and panicked the equivalence test and the markdown package on a slice bound. Injected in place, restored from a file copy, `cmp` clean. *Earlier —* 2026-12-04 — Red. Dropping the pop after `parseBody` in `open` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. *Earlier —* 2026-12-04 — Red. Dropping the pop after `parseBody` in `open` failed `TestAnEnclosingCloserEndsTheGroupsBetween`: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. Re-pulled by hand after #49 edited the site; injected in place, restored from a file copy, `diff` clean. *Earlier —* 2026-09-25 — rang: `a closed group no longer encloses: "{ } < } >" pairs as "{} | } > | <"`, only that case. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: the independent walk pairs an enclosing closer too
 **Purpose:** R357, R418 — the corpus agreement check reaches the enclosing-closer rule
@@ -127,8 +132,8 @@ is a consumer.
 **Alarm:** 16
 **Fire alarm:** drop the enclosing-closer search from the test's own walk. Red: the agreement check alone.
 **Inject:** sdom/context_test.go:independentLinks
-@alarm-hash: 7319472ef26ac400
-**Pulled:** 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the enclosing-closer search from the test's own walk failed the agreement check (`lang_test.go under shell: the two derivations disagree on a closer`) and the pattern-closer case table's walk check (`template, an enclosing block's closer ends the inner one`). Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check (`lang_test.go under rejecting`) and the pattern-closer case table's walk check. Previously 2026-09-25 — rang: the agreement check alone, `doc_test.go under shell: the two derivations disagree on a closer`.
+@alarm-hash: 767686c4167e9268
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the oracle. Without the walk's enclosing-closer search the agreement check disagrees (specs/declarations.md under pattern-closing) and the template case pairs differently. *Earlier —* 2026-12-04 — Red, re-pulled after #49 added the heredoc queue to `independentLinks`. Dropping the enclosing-closer search from the test's own walk failed the agreement check (`lang_test.go under shell: the two derivations disagree on a closer`) and the pattern-closer case table's walk check (`template, an enclosing block's closer ends the inner one`). Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R360 changed `independentLinks`; rang: the agreement check (`lang_test.go under rejecting`) and the pattern-closer case table's walk check. Previously 2026-09-25 — rang: the agreement check alone, `doc_test.go under shell: the two derivations disagree on a closer`.
 
 ## Test: a pattern closer agrees with its opener
 **Purpose:** R358, R360 — a closer of another delimiter, level or hash count is content; a disagreeing closer can still close an enclosing group
@@ -151,8 +156,8 @@ is a consumer.
 **Alarm:** 18
 **Fire alarm:** in `parseRestricted`, when the group's `CloseRegex` matches but does not close, advance past the whole match. Red: the overlapping case, the level-2 string running past its closer.
 **Inject:** sdom/bracket_parser.go:BracketParser.parseRestricted
-@alarm-hash: d1304981196740b9
-**Pulled:** 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
+@alarm-hash: 1d2ac6c85d8ef992
+**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the site. Advancing past a non-closing CloseRegex match in parseRestricted: `[==[ a ]=]==] b` pairs as `[==[- | |`, want `[==[]==] | |` -- TestAPatternCloserAgreesWithItsOpener alone. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
 
 ## Test: a pattern closer agrees with its opener — the independent walk compares groups
 **Purpose:** R360, R418 — the second derivation compares the named groups itself
@@ -172,9 +177,11 @@ is a consumer.
 **Refs:** crc-BracketContext.md, seq-pair.md
 **Code:** sdom/context_test.go
 **Alarm:** 20
-**Fire alarm:** drop the `agree` call from the `CloseRegex` branch of `closes`. ~~Red: this test alone; every parsed document pairs the same.~~ Corrected by pulling it: red here and on the template enclosing-block case, where the parent rule has `rebuild` test the inner block against the outer block's closer.
-**Inject:** sdom/context.go:BracketContext.closes
-**Pulled:** 2026-09-25 — rang: this test (`paired true, want false`) and, against the prediction, the template enclosing-block case: under the parent rule `rebuild` asks `closes` of the inner block with the outer one's closer, and without the comparison it pairs them.
+**Fire alarm:** drop the `agree` call from the `CloseRegex` branch of `closesAs`, which `closes` asks of each candidate. ~~Red: this test alone; every parsed document pairs the same.~~ Corrected by pulling it: red here and on the template enclosing-block case, where the parent rule has `rebuild` test the inner block against the outer block's closer.
+**Inject:** sdom/context.go:BracketContext.closesAs
+@alarm-hash: dfc5c61e1894adf7
+**Pulled:** 2026-12-14 — rang, the agree call now in `closesAs` after #55 split it from `closes`. TestAPatternCloserAgreesWithItsOpener (the template enclosing block) and TestAnEditedPatternCloserPairsOnlyIfItAgrees (`after replacing the closer with )y": paired true, want false`).
+*Pulled at `sdom/context.go:BracketContext.closes` — 2026-09-25 — rang: this test (`paired true, want false`) and, against the prediction, the template enclosing-block case: under the parent rule `rebuild` asks `closes` of the inner block with the outer one's closer, and without the comparison it pairs them. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: a rescan per node agrees, on a fixture
 **Purpose:** R418 — the same guarantee by a genuinely different algorithm
@@ -351,3 +358,39 @@ answer for the wrong reason and the test would prove nothing.
 **Inject:** sdom/context.go:BracketContext.rebuild
 @alarm-hash: a85539ce5e695b86
 **Pulled:** 2026-12-04 — Red, after the heredoc carve moved to `carves/done/`, which the round-trip corpus does not read. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation` on heredoc source 1 under shell: the two derivations disagree on a body. `TestAnAnnouncementAndItsBodyKnowEachOther` and `TestAHeredocBodyFollowsItsLineOldestFirst` failed with it. Restored; `cmp` clean. *Earlier —* 2026-12-04 — Red, after the simplification pass. Having `rebuild` take the newest queued announcement failed `TestIndexAgreesWithTheIndependentDerivation`: `../carves/heredoc.md under heredoc: the two derivations disagree on a body`. Restored; `diff` clean.
+
+## Test: the context pairs over shared openers
+**Purpose:** R471 — the pairing derived from the array takes a closer as the opener's when a group that could have read the opener closes on it — up to the first that does not demote — and reads a body after its separator in `SeparatedInner`'s mode
+**Input:** `tagLang` over `<a b/>`, `<a><b/>z</>`, `(<a>x)y</>)`, `<a>(<b/>)</>`; a non-demoting `<…>` before a `<…]` over `<a]`
+**Expected:** the four `tagLang` sources have nothing unclosed or unpaired; `<a]` has one unclosed and one unpaired
+**Refs:** crc-BracketContext.md
+**Code:** sdom/parser_test.go
+**Alarm:** 49
+**Fire alarm:** let `groupsOf` run past a group that does not demote. Red: `<a]` reads as paired, none unclosed and none unpaired.
+**Inject:** sdom/context.go:BracketContext.groupsOf
+@alarm-hash: cbec94990921d45f
+**Pulled:** 2026-12-14 — rang: TestTheContextPairsOverSharedOpeners ("<a]": 0 unclosed, 0 unpaired, want 1 and 1) and TestAFailedGroupGivesItsOpenerToTheNext.
+
+## Test: a group in its head pairs no closer
+**Purpose:** R463 — the pairing derived from the array takes no closer as the opener's while its group's required separator has not been met, at the top of the stack or below it, so it agrees with the parse that read that closer as a stray
+**Input:** `sepLang` over `[a(b]c)|d]` and `[a]b|c]`
+**Expected:** `[a(b]c)|d]` has nothing unclosed and one unpaired; the context pairs `[a]b|c]`'s group with its last `]`
+**Refs:** crc-BracketContext.md
+**Code:** sdom/parser_test.go
+**Alarm:** 55
+**Fire alarm:** drop the separator condition from `closes`. Red: `[a(b]c)|d]` reports one unclosed and two unpaired, and `[a]b|c]`'s group pairs with the head's `]`.
+**Inject:** sdom/context.go:BracketContext.closes
+@alarm-hash: 3de4af71ddd37742
+**Pulled:** 2026-12-14 — rang: TestARequiredSeparatorComesOnceBeforeTheCloser -- "[a(b]c)|d]" counted 1 unclosed and 2 unpaired, and "[a]b|c]: the group pairs with" the head's `]`, "want the last closer".
+
+## Test: the context searches a separated frame in its children's mode
+**Purpose:** R357, R464 — the pairing derived from the array reads a separated group in `SeparatedInner`'s mode when it searches below it. No parse leaves a cut-short separated frame on the stack, since it demotes, so this shows only on an edited tree
+**Input:** `headLang` over `(x[a|b{c}d])`, then the `}` replaced by a `)`
+**Expected:** the context pairs the outer `(` with the edited `)`
+**Refs:** crc-BracketContext.md, seq-pair.md#2.3.2
+**Code:** sdom/parser_test.go
+**Alarm:** 57
+**Fire alarm:** have the context's `restricted` ignore the separator and answer from `AllowedInner` alone. Red: the search stops at the `[`, and the `(` pairs with the last `)`. Found past the list: no alarm named the site.
+**Inject:** sdom/context.go:BracketContext.restricted
+@alarm-hash: 5da4ce0792705ecb
+**Pulled:** 2026-12-14 — rang: TestASeparatedFrameIsSearchedInItsChildrensMode -- `(x[a|b{c)d]): the outer group pairs with` the last `)`, `want the edited closer`. No other test objected; the whole suite was green under this injection before the test existed.

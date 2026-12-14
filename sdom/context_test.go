@@ -101,20 +101,55 @@ func independentLinks(d *Doc, lang *BracketLang) (closerOf map[Node]*Closer, ope
 	// recorded. Without it a stray closer — which the any-close fallback emits
 	// unpaired — would be paired here and the two answers would differ on every
 	// unbalanced file.
+	// groups are every group that can have read the opener's bytes, in table order, up to
+	// the first that does not demote — the parser tried them in that order and a group
+	// that does not demote ends the search (R466, R471). Compiled here, from the table.
+	pats := map[string]*regexp.Regexp{}
+	groups := func(ot string) []*BracketGroup {
+		var gs []*BracketGroup
+		for i := range lang.Brackets {
+			g := &lang.Brackets[i]
+			opens := slices.Contains(g.Open, ot)
+			if !opens && g.OpenRegex != "" {
+				re, ok := pats[g.OpenRegex]
+				if !ok {
+					re = regexp.MustCompile(`^(?:` + g.OpenRegex + `)$`)
+					pats[g.OpenRegex] = re
+				}
+				opens = re.MatchString(ot)
+			}
+			if opens {
+				gs = append(gs, g)
+				if !g.DemoteUnclosed {
+					break
+				}
+			}
+		}
+		return gs
+	}
 	closes := func(opener, closer Node) bool {
 		ot, err := opener.Render()
 		if err != nil {
 			return false
 		}
-		g := lang.GroupFor(ot)
-		if g == nil {
+		ct, err := closer.Render()
+		if err != nil {
 			return false
 		}
-		ct, err := closer.Render()
-		if err == nil && g.CloseRegex != "" {
-			return agreeing(g, ot, ct)
+		for _, g := range groups(ot) {
+			// R463: a group still in its head, its required separator not yet met, has
+			// no live closer.
+			if g.RequiredSeparator != "" && !slices.ContainsFunc(seps[opener], func(s Node) bool {
+				t, err := s.Render()
+				return err == nil && t == g.RequiredSeparator
+			}) {
+				continue
+			}
+			if g.CloseRegex != "" && agreeing(g, ot, ct) || g.CloseRegex == "" && (ct == g.Close || g.CloseIsOpen && ct == ot) {
+				return true
+			}
 		}
-		return err == nil && (ct == g.Close || g.CloseIsOpen && ct == ot)
+		return false
 	}
 	// rejected is R355's case: a longer run the opener's group rejected ended that group
 	// in the parse, so it leaves the stack here too, pairing with nothing. Compiled here,
@@ -750,6 +785,7 @@ func TestAnEnclosingCloserEndsTheGroupsBetween(t *testing.T) {
 	}
 	langs := shippedLangs()
 	langs["typescript"], langs["lua"], langs["python"] = &LangTypeScript, &LangLua, &LangPython.BracketLang
+	langs["tsx"] = &LangTSX
 	for name, lang := range langs {
 		p, b := lang.GroupFor("("), lang.GroupFor("{")
 		if p == nil || b == nil || p.Restricted() || b.Restricted() {

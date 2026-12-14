@@ -1,12 +1,12 @@
 # TypeScriptSchema
-**Requirements:** R129, R370, R376, R377, R378, R379, R381, R382, R383, R384, R385, R386, R435, R436, R437
+**Requirements:** R129, R370, R376, R377, R378, R379, R381, R382, R383, R384, R385, R386, R435, R436, R437, R470
 
 How TypeScript and JavaScript announce a declaration. The keyword-in-text shape Go has, with
 modifiers in front of the keyword, and the first bundled schema to look inside a group: the
 methods of a top-level class are at bracket depth 1.
 
 ## Knows
-- `LangTypeScript`, which is `LangJavaScript`, and reads regex literals (R375)
+- `LangTypeScript`, which is `LangJavaScript` without JSX, and reads regex literals (R459); `TSXDecls` runs the same pass over `LangTSX` (R470)
 - its keywords: `function`, `class`, `interface`, `type`, `enum`, `const enum`, `namespace`,
   `const`, `let`, `var`; its top-level modifiers `export`, `default`, `async`, `declare`,
   `abstract`

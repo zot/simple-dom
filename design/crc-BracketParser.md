@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401, R407-414, R419, R422, R455
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R373, R391, R401, R407-414, R419, R422, R455, R458, R462-464, R466, R467
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -31,8 +31,9 @@ The source and the position belong to `ParserState`, which it is handed.
   closes on exactly the bytes that opened it — checked before any opener in either
   mode — and every opener is matched under its group's `BeforeOpen` and `AfterOpen`, in
   code mode and among a restricted group's `AllowedInner` alike, every closer under its
-  `BeforeClose`; with `BeforeOpenSkipsSpace` the rune `BeforeOpen` reads is the last
-  non-whitespace one, a backward step bounded by the whitespace run; with `LineHead` an
+  `BeforeClose`; with `BeforeOpenSkipsSpace` `BeforeOpen` reads the last token past the
+  whitespace, a word or one rune, matched whole — a backward step bounded by the whitespace
+  run and the word; with `LineHead` an
   opener and a closer match only at a line head, the same test `LineHeadUnbound` makes
   of an opener
 - **ends a `LineBound` group unclosed at a newline**, and it is demoted there as at end of
@@ -116,6 +117,22 @@ The source and the position belong to `ParserState`, which it is handed.
   group inside it stops at it — so its outcome is the source's. A code-mode group is not
   remembered: a frame below it can cut a child short (R356) and change what its body reads.
   The re-reads then cost the span once per demotion rather than once per nesting
+- **tries the candidates at a position in turn** (R466): every group that may open here, in
+  table order; when the one tried **fails** — its body ran to its bound unclosed, its content
+  was refused, or it never met its required separator — it rewinds as a demotion does,
+  records nothing, and the next whose opener matches here is tried. Only when none remains is
+  the opener text, and the demotion recorded is the first candidate's, so a table whose
+  candidates all fail parses as if only the first had been tried. A group that does not
+  demote closes at end of input and ends the search
+- **keeps the memory per candidate, a choice point** (R467): a re-read meeting a position
+  skips every candidate remembered to fail there and goes on to the next. A refused content
+  run and a missing separator are remembered as a bound is, the source alone deciding them; a
+  group whose children are code mode is not
+- **reads a group's head, then its children** (R462-464): before a `RequiredSeparator` the
+  closer is not recognized, the inner groups are `AllowedInner`'s, and every other byte is
+  content, read in matches of `AllowedContent` — a byte where no match stands fails the group
+  there; the separator emits a separator node and switches the inner groups to
+  `SeparatedInner`, after which content is free and the closer is live
 - **records each demotion on the context** at the rewind — marker, the run it folded into,
   its offset there — and drops the records made inside a group it then demotes itself
 - **Whitespace is not a node of its own.** A text run is everything between two recognized

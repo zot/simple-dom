@@ -2,16 +2,17 @@
 **Source:** crc-TypeScriptSchema.md
 
 ## Test: ark's four inject sites are each found exactly once
-**Purpose:** R376, R375 — the request this pass exists for: mini-spec resolves an `Inject:` site to the one declaration of that name
+**Purpose:** R376, R459 — the request this pass exists for: mini-spec resolves an `Inject:` site to the one declaration of that name
 **Input:** copies of ark's `mode-menu.ts`, `link-batch.ts`, `filter-polarity.ts` and `appearance.ts` in `sdom/schema/testdata/ark/`, each parsed with `LangTypeScript`
 **Expected:** `rememberBefore`, `createLinkBatcher`, `setGroupPolarity` and `appearanceForColor` each declared exactly once in its file, each by a `function` keyword at bracket depth 0; the pass changes no bytes
 **Refs:** crc-TypeScriptSchema.md, crc-BracketLang.md
 **Code:** sdom/schema/typescript_test.go
 **Alarm:** 1
-**Fire alarm:** remove the regex-literal group from `LangJavaScript`. This is the real defect the work began with: `/^rgba?\(` on `appearance.ts` line 11 leaves a paren open to the end of the file. Red: `appearanceForColor` found 0 times, and the other three still once each.
-**Inject:** sdom/lang.go:LangJavaScript
-@alarm-hash: e07ceadc650931ba
-**Pulled:** 2026-12-01 — rang: `appearance.ts: appearanceForColor declared 0 times at top level, want 1`, the other three found once each, as predicted; the ark census also reported `appearance.ts` with a group left open at line 11.
+**Fire alarm:** remove the regex-literal group from `jsGroups`. This is the real defect the work began with: `/^rgba?\(` on `appearance.ts` line 11 leaves a paren open to the end of the file. Red: `appearanceForColor` found 0 times, and the other three still once each.
+**Inject:** sdom/lang.go:jsGroups
+@alarm-hash: 7c9f4f08e82d5e2c
+**Pulled:** 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. Without the regex-literal group TestArkInjectSitesAreEachFoundOnce failed, alongside the JavaScript regex tests.
+*Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: `appearance.ts: appearanceForColor declared 0 times at top level, want 1`, the other three found once each, as predicted; the ark census also reported `appearance.ts` with a group left open at line 11. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: top-level shapes
 **Purpose:** R376, R379, R386 — every keyword, behind every modifier, and the forms that declare nothing
@@ -87,7 +88,7 @@
 **Code:** sdom/schema/typescript_test.go
 
 ## Test: the pass over ark's TypeScript, against an independent count
-**Purpose:** R376, R375, R124 — a census rather than a sample: no unclosed group in any hand-written file, no byte changed, and a top-level count equal to the column-0 keyword count
+**Purpose:** R376, R459, R124 — a census rather than a sample: no unclosed group in any hand-written file, no byte changed, and a top-level count equal to the column-0 keyword count
 **Input:** every `.ts` file under `~/work/ark` outside `node_modules`, `dist`, worktrees and the bundled `html` caches; skipped when the checkout is absent
 **Expected:** for each file the parse leaves no group unclosed, the pass is additive, and the declarations at bracket depth 0 equal the lines matching `^(export |default |async |declare |abstract )*(function|class|…)\b` with a name after them
 **Refs:** crc-TypeScriptSchema.md

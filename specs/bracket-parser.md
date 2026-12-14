@@ -25,7 +25,7 @@ type BracketGroup struct {
     CloseIsOpen bool     // the closer is the text that opened this instance of the group
     CloseRegex  string   // a pattern closer, anchored where the parse stands; exclusive with Close and CloseIsOpen
     BeforeOpen  string   // a pattern the rune before an opener must satisfy; "" for none
-    BeforeOpenSkipsSpace bool // BeforeOpen reads the last non-whitespace rune before the opener; needs BeforeOpen
+    BeforeOpenSkipsSpace bool // BeforeOpen reads the last token before the opener, past whitespace; needs BeforeOpen
     AfterOpen   string   // a pattern the bytes after an opener must satisfy; "" for none
     BeforeClose string   // a pattern the rune before a closer must satisfy; "" for none
     LineHead    bool     // an opener or closer matches only with spaces or tabs alone before it on its line
@@ -38,6 +38,11 @@ type BracketGroup struct {
 
     AllowedInner  []string // nil = code mode; non-nil (even empty) = parse-restricted
     AllowedParent []string // nil = anywhere; non-nil = only inside these openers
+
+    Name              string   // a name AllowedInner, AllowedParent and SeparatedInner can use; "" for none
+    AllowedContent    string   // a pattern every byte of content must be read in; "" for any; needs DemoteUnclosed
+    RequiredSeparator string   // a marker the group must meet once, before its closer; needs DemoteUnclosed
+    SeparatedInner    []string // AllowedInner after the required separator; needs RequiredSeparator
 
     Kind  string // an uninterpreted label for a layer above; never read here
     Owner string // the parser that emits this group's nodes; "" for this one
@@ -132,6 +137,43 @@ raw string `R"delim( … )delim"`, a Lua long bracket `[==[ … ]==]`, a Rust ra
 
 `GroupFor` stays opener-only: a consumer holding a closer has its opener through the context.
 
+### A group with a head: content it may hold, and a separator it must meet
+
+A markup element is a group whose inside has two parts, read by different rules: a head of
+attributes, and after a separator a body of anything at all. `<maluba x="1">…</maluba>` and
+`<maluba x="1"/>` are the shapes. Four fields say it, and none of them names markup:
+
+- **`Name`** names the group for `AllowedInner`, `AllowedParent` and `SeparatedInner`, beside
+  its openers and its pattern. Several groups may share a name, and the name then admits them
+  all, in table order — as one group's several openers do. It is how a table refers to a group
+  whose pattern is long, or to two groups whose openers are the same.
+- **`AllowedContent`** is a pattern the group's content must be read in. Content is every byte
+  the body takes as text: not the closer, an escape, the separator, or an inner group. It is
+  read a match at a time, each anchored where the parse stands, and where none of those things
+  and no match of the pattern stands, **the group fails**. So `\s+|[-\w]+` admits the
+  whitespace and the bare attribute names between an element's attribute groups, and a `,` or
+  a `/` fails the element at that byte. A failure is found where it happens, not at the end of
+  input. With a required separator the pattern governs only the head, before the separator.
+- **`RequiredSeparator`** is a marker the group must meet once, before its closer. Before it,
+  the closer is not recognized; after it, the separator is not. It emits a separator node, so a
+  reader can see where the head ended. A group that reaches its bound, or the end of input,
+  without meeting it **fails**.
+- **`SeparatedInner`** replaces `AllowedInner` after the separator, with the same meaning:
+  nil is code mode, non-nil is parse-restricted with these hatches. An element's children are
+  any text, its `{…}` expressions and its child elements: `SeparatedInner` lists the two.
+
+Every field is checked at construction: `AllowedContent` or `RequiredSeparator` without
+`DemoteUnclosed`, since a group that can fail must say what its opener was, and
+`SeparatedInner` without `RequiredSeparator`. A name in `SeparatedInner` that no group
+carries is a construction error too — unlike `AllowedInner` and `AllowedParent`, which pass
+over such a name today, a rule this change leaves alone.
+
+Element names agree as a long bracket's level does (*Closers that must agree with their
+opener*): the opener's pattern captures the tag, and the closer's must capture the same text.
+A self-closing element is a second group on the same opener, closing on `/>`, whose content
+refuses `>`; the paired one refuses `/`. Which of the two it was is decided by trying them, as
+*A failed group gives its opener to the next* says, below.
+
 ### An opener never closed was text
 
 A code bracket left open at the end of a Go file is an error a reader should keep seeing.
@@ -169,6 +211,35 @@ says:
   line instead of swallowing the brackets below it. The flag without `DemoteUnclosed` is a
   construction error.
 
+**A failed group gives its opener to the next.** Where more than one group can open at a
+position, they are candidates in table order: in code mode every group allowed here, inside a
+restricted group the ones its list names. The first whose opener matches is tried. When it
+**fails** — it ran to its bound or the end of input unclosed, its content was refused, or it
+never met its required separator — the parse rewinds to its opener as a demotion does, and the
+next candidate whose opener matches there is tried. Only when none remains is the opener text,
+and the demotion recorded is the **first** candidate's: a table whose candidates all fail parses
+as it did when only the first was ever tried. A group without `DemoteUnclosed` does not fail —
+it closes at end of input — so it ends the search. The pairing derived from the finished array
+resolves a group from its opener's bytes, so where several groups open on the same bytes, a
+closer ends the opener when it is the closer of **any** of them that could have been tried —
+those up to the first that does not demote, which ends the search. A candidate that failed
+left nothing in the array, so the closer is the one that ended's own, or a stray closer in a
+code-mode body. A stray that is the closer of an earlier candidate which failed is credited
+to the opener; so is a candidate that its `AllowedParent` kept out of the search there. No
+shipped table has either shape. Measured 2026-12-14 over 2,721 files of this repository, ark, respec and
+mini-spec: Go, Shell, Pascal, Lua, HTML, Python and markdown parse every file exactly as they
+did before the rule, so it changes no table but the JavaScript family it was written for.
+
+**Cost grows with nesting depth, and that is accepted.** A group that fails is known to fail
+only where its body stops, and each failure re-reads what followed its opener. Groups nested
+`d` deep that all fail within one bound cost about `d²`: measured 2026-12-14, `*a ` repeated
+on one markdown line took 28 ms at 200 and 450 ms at 800, as it did before this rule. Unclosed
+JSX elements whose children are braces, `<a>{` repeated, cost about `d³`, since a brace never
+fails and so is read again under every element around it, and each byte it reads checks the
+closers of every brace still open: 0.1 s at 200, 3 s at 800, 31 s at 2,000. Neither shape
+occurs in a file anyone writes, and a parse that stays correct on it is preferred to machinery
+that would make it fast.
+
 **A demotion is decided once.** Each re-read meets the openers of the groups demoted inside
 the span again, and reading each one's body again made the cost double with every opener: in a
 markdown list nothing bounds an emphasis group before the list ends, so each lone `*` nests
@@ -177,7 +248,7 @@ inside the one before, fails, and is re-read by every group around it. Measured 
 20, and one twenty-item design file 18.6 s. So the parser remembers an opener of a
 **parse-restricted** group whose body ran to its own bound — end of input, or the blank line
 or newline its group stops at — without the group ending: the group, the opener's position,
-and the bound. Meeting the same opener with the same bound again, it demotes it at once
+and the bound. Meeting the same opener with the same bound again, it fails it at once
 without reading the body, and the result is exactly what reading it gives: the same text, the
 same recorded demotion, the same heredoc queue. What decides a restricted body is the source
 alone: nothing ends it but its own closer or a rejected run, and a search for an enclosing
@@ -192,6 +263,13 @@ cases are not remembered, because there the context can change the outcome:
   that demotes.
 - **An opener met while heredoc bodies wait**, since a group inside it could open one at a
   newline.
+
+**The memory is a choice point.** It is kept per candidate, so a position whose candidates
+fail one after another remembers each: a re-read skips every candidate already known to fail
+there and goes on to the next, as backtracking does, and only the last of them reads its body
+again. A refused content run or a missing separator is remembered as a body run to its bound
+is, since the source alone decides both. A group whose body is code mode after its separator is
+not remembered, for the reason a code-mode group is not.
 
 The memory belongs to one parse and is dropped when the parse is done. With it, the lone
 openers cost one re-read of the span each rather than one per nesting, which is quadratic: 40
@@ -209,8 +287,9 @@ Markers stay byte comparisons; only the patterns are compiled, once, when the pa
 constructed. A pattern that does not compile, an `OpenRegex` beside a non-empty `Open`,
 `CloseIsOpen` beside a non-empty `Close`, a `CloseRegex` beside a non-empty `Close` or
 `CloseIsOpen`, a `CloseRegex` naming a different set of groups from the opener's,
-`BlankLineBound` or `LineBound` without `DemoteUnclosed`, `LineHeadUnbound` without
-`BlankLineBound`, `BeforeOpenSkipsSpace` without `BeforeOpen`, or a heredoc form with an empty
+`BlankLineBound`, `LineBound`, `AllowedContent` or `RequiredSeparator` without
+`DemoteUnclosed`, `LineHeadUnbound` without `BlankLineBound`, `BeforeOpenSkipsSpace` without
+`BeforeOpen`, `SeparatedInner` without `RequiredSeparator` or naming no group, or a heredoc form with an empty
 `OpenRegex` or `CloseRegex`, or a `CloseRegex` naming a different set of groups from its
 `OpenRegex`'s, is a construction error: `NewBracketParser` panics naming the group or form, and every shipped table is checked by a test so the panic is never seen by
 a consumer.
@@ -226,9 +305,9 @@ The any-close fallback recognizes literal closers only — a close-is-open marke
 outside its group is an opener, and has matched as one before the fallback is reached, and
 a pattern closer is never a stray, since there is no opener for its groups to agree with.
 
-**A group is named by any of its openers, or by its pattern.** `AllowedInner`,
-`AllowedParent` and `GroupFor` resolve a string to the group whose `Open` lists it or
-whose `OpenRegex` it is, and then match *that group's* opener — pattern or list — rather
+**A group is named by any of its openers, by its pattern, or by its `Name`.** `AllowedInner`,
+`AllowedParent`, `SeparatedInner` and `GroupFor` resolve a string to the groups whose `Open`
+lists it, whose `OpenRegex` it is, or whose `Name` it is, and then match *that group's* opener — pattern or list — rather
 than the naming string as a prefix. Inside a restricted group the hatches are tried before
 the run rule, so an inner run of another length can open a nested group: emphasis names
 itself and nests. A group with several openers, named by one, admits them all.
@@ -360,21 +439,45 @@ Tables are **Go values**, exported from the package:
   every other `<<` run is a here-string, text inside a string, or a shift, and no shift
   outside a string announces: all 300 announcements are heredocs.
 - **`LangPascal`** — `begin`/`end`, the other word-bracket shape.
-- **`LangJavaScript`** — the only one exercising `AllowedInner` and
-  `AllowedParent` together, through `` `text ${expr} more` ``. It reads a **regex
-  literal** as a raw group, so `/^rgba?\(/` opens no paren and `/https:\/\//` opens no
-  comment. A `/` opens one only after a token that cannot end an operand: the start of
-  input, or one of `( , = : [ ! & | ? { ; >` as the last non-whitespace rune before it —
-  `BeforeOpenSkipsSpace`. After an identifier, a number, `)`, `]` or `}` it is division.
-  The body is raw with `\` as its escape, and a character class inside it is a raw group
-  of its own closing on `]`, so `/[/]/` closes at its second slash. The group is
-  `LineBound`: a slash misread as a regex demotes at the end of its line.
-  **What it misreads, measured rather than guessed:** a regex after a keyword —
-  `return /x/` — is read as division, as it was before; a `/` after `}` is division even
-  where the `}` ended a block; and JSX is not modelled. *Measured 2026-12-01:* 2 of ark's
-  45 hand-written TS and JS files left a paren open to end of input before this rule, both
-  through `/^rgba?\(`.
-- **`LangTypeScript`** — the same brackets as JavaScript; types add none.
+- **`LangJavaScript`** — the only one exercising `AllowedInner` and `AllowedParent`
+  together, through `` `text ${expr} more` ``. It reads a **regex literal** as a raw group,
+  so `/^rgba?\(/` opens no paren and `/https:\/\//` opens no comment. A `/` opens one only
+  where an operand starts: at the start of input, or after a token that cannot end one.
+  `BeforeOpenSkipsSpace` reads that token past any whitespace, newlines included — a run of
+  letters, digits, `_` and `$` if the rune before is one of them, or else that one rune — and
+  `BeforeOpen` must match it whole. The tokens are `( , = : [ ! & | ? { ; >` and the keywords
+  after which an expression starts: `return typeof instanceof in of new delete void throw
+  case do else yield await`. After an identifier, a number, `)`, `]` or `}` it is division,
+  and `xreturn / 2` divides, since the token is the whole word. The body is raw with `\` as
+  its escape, and a character class inside it is a raw group of its own closing on `]`, so
+  `/[/]/` closes at its second slash. The group is `LineBound`: a slash misread as a regex
+  demotes at the end of its line. **Strings are line bound too**: a `'` or `"` that does not
+  close on its line was not a string — JavaScript's quoted strings cannot cross a line except
+  by an escaped newline, which the escape consumes — so a stray quote gives back the rest of
+  its line instead of the rest of the file. A template literal crosses lines and is not
+  bound.
+
+  **It reads JSX.** An element is two groups on one opener — `<` and a tag where an operand
+  starts, by the same token rule, both named `ELEMENT`: one needs the `>` separator and
+  closes on `</tag>` agreeing with its opener, the other closes on `/>`; a fragment `<>…</>`
+  is the paired form with an empty tag. Before the separator the content is
+  `\s+|[-\w:.]+` — whitespace and bare attribute names — and the inner groups are the
+  attribute values, `name="…"`, `name='…'` and `name={…}`, raw, raw and code respectively,
+  and the spread `{…props}`; the attribute groups open only inside an element. After it, the children are any text: an apostrophe or a `//` in
+  them is text, and only `{…}` and child elements open. Child elements are the same two
+  groups without the token rule, recognized only inside an element's children, since the
+  text before a child tag is anything at all; they are named `CHILD-ELEMENT`. A `<` that is not an element — a generic
+  arrow's `<T,>` in a `.tsx` file — fails at the first byte a head cannot hold and is text.
+  **What it still misreads, measured rather than guessed:** a `/` after `}` is division even
+  where the `}` ended a block; and a `/` after a property named like a keyword —
+  `a.return / 2` — opens a regex. *Measured 2026-12-01:* 2 of ark's 45 hand-written TS and
+  JS files left a paren open to end of input before the regex rule, both through `/^rgba?\(`.
+  *Reported 2026-12-14 by respec:* `return /don't/i` and an apostrophe in JSX text each hid
+  every bracket below them.
+- **`LangTypeScript`** — JavaScript without JSX: in a `.ts` file `<T>x` is a cast, and a
+  head there would be one. Types add no brackets.
+- **`LangTSX`** — JavaScript's table, JSX included: types add no brackets, and a `.tsx` file
+  has no casts by angle bracket.
 - **`LangLua`** — `function`/`do`/`if` … `end`, `repeat`/`until`, and long strings and
   block comments at every level, `[==[ … ]==]` and `--[==[ … ]==]`, each closing only on
   the same number of `=` — the table's use of `CloseRegex`.

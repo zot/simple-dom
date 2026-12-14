@@ -183,13 +183,62 @@ is not an interpolation opener
 
 
 ## Test: a JavaScript regex literal is a raw group
-**Purpose:** R375 — a regex's brackets, quotes and slashes are content, and division is still division
+**Purpose:** R459 — a regex's brackets, quotes and slashes are content, and division is still division
 **Input:** `LangJavaScript` over `const RGB = /^rgba?\(\s*(\d+)/i;` ⏎ `function f(x) { return x; }`, `const u = /https:\/\//;` ⏎ `let y = (1);`, `const c = /[/]/;`, `ok = s.filter(x => /'/.test(x));`, `a = (b + c) / 255 / 2;`, and `if (a) { x = b ? /c : d }` ⏎ `y()`
 **Expected:** the first has no unclosed group and `f`'s parens and braces pair at depth 0; the second has no comment group; the third's regex closes at its last slash; the fourth's `'` opens no string; the fifth has no regex group; the sixth demotes the `/` at the line's end and its braces pair
 **Refs:** crc-BracketLang.md
 **Code:** sdom/lang_test.go
 **Alarm:** 7
-**Fire alarm:** drop the regex-literal group from `LangJavaScript`. Red: the first source leaves `(` unclosed and `f` at depth 1, the second opens a line comment at `//`, the fourth opens a string at `'`.
-**Inject:** sdom/lang.go:LangJavaScript
-@alarm-hash: e07ceadc650931ba
-**Pulled:** 2026-12-01 — rang: this test on four of its six sources (`/^rgba?\(` left `(` unclosed, `https:\/\/` opened a line comment, `[/]` read as a code bracket, `/'/` opened a string), R121's field test (`BeforeOpenSkipsSpace` and `LineBound` live in no shipped table), and both TypeScript tests reading `appearance.ts`.
+**Fire alarm:** drop the regex-literal group from `jsGroups`. Red: the first source leaves `(` unclosed and `f` at depth 1, the second opens a line comment at `//`, the fourth opens a string at `'`.
+**Inject:** sdom/lang.go:jsGroups
+@alarm-hash: 7c9f4f08e82d5e2c
+**Pulled:** 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. The first regex source leaves a group open, and the keyword, URL and class cases fail; the ark TypeScript tests fail too.
+*Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: this test on four of its six sources (`/^rgba?\(` left `(` unclosed, `https:\/\/` opened a line comment, `[/]` read as a code bracket, `/'/` opened a string), R121's field test (`BeforeOpenSkipsSpace` and `LineBound` live in no shipped table), and both TypeScript tests reading `appearance.ts`. — and the site has since moved, so this is history rather than a record.*
+
+## Test: a JavaScript regex opens after a keyword
+**Purpose:** R459 — a slash opens a regex after punctuation or a keyword, read as a whole token, and divides after a name, a member or a number
+**Input:** `LangJavaScript` over `return /don't/i`, `typeof /x/`, `xreturn / 2 / 3`, `a.b / 3 / c`, `inner / 2 / 3`
+**Expected:** the first two open a regex — the apostrophe inside is content; the last three are one run of text
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Alarm:** 50
+**Fire alarm:** drop the keywords from `jsOperandStart`. Red: `return /don't/i` divides and opens a string at the apostrophe.
+**Inject:** sdom/lang.go:jsOperandStart
+@alarm-hash: 2a97d15fb190db91
+**Pulled:** 2026-12-14 — rang: TestAJavaScriptRegexOpensAfterAKeyword ("return /don't/i", "typeof /x/") and TestTSXDeclsReadsAComponentsChildrenAsText (Card 1-1, n not found).
+
+## Test: a JavaScript quote is line bound
+**Purpose:** R460 — a quote that does not close on its line gives the rest of the line back; an escaped newline continues a string, and a template literal crosses lines
+**Input:** `LangJavaScript` over `x = it's (1)` ⏎ `f(x)`, `x = it's (1)` ⏎ `f('y')`, `x = "un (1)` ⏎ `(2)`, `x = 'a\` ⏎ `b' (c)`, and a template spanning two lines
+**Expected:** the first three demote the quote and pair every paren, and the quote on the next line is a string of its own; the escaped newline stays inside its string; the template is one group
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Alarm:** 51
+**Fire alarm:** clear `LineBound` on the quote groups in `jsGroups`. Red: the apostrophe pairs with the quote on the next line. Only that case shows it: a quote left open to the end of input demotes either way.
+**Inject:** sdom/lang.go:jsGroups
+@alarm-hash: 7c9f4f08e82d5e2c
+**Pulled:** 2026-12-14 — rang: TestAJavaScriptQuoteIsLineBound at `x = it's (1)\nf('y')` -- the apostrophe paired with the quote on the next line. The cases ending at end of input could not ring: an unclosed quote demotes there either way.
+
+## Test: JavaScript reads JSX
+**Purpose:** R468 — an element opens where an operand starts, pairs or self-closes, reads attribute values and spreads in its head and any text among its children, with braces and child elements its only hatches; a `<` that starts no operand, or no tag, is text
+**Input:** `LangJavaScript` over a self-closing element in a call, `<p>Let's go</p>`, an element with string, brace and bare attributes, a fragment, a nested element with a spread and an apostrophe, `/* no */` and a stray `/>` among children, `<T,>(y) => y`, and `a < b && c << 2`
+**Expected:** each stream as the test pins it, nothing unclosed, unpaired or demoted
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Alarm:** 52
+**Fire alarm:** return no groups from `jsx`. Red: every element case is text, the apostrophes demote, and `/* no */` opens a comment.
+**Inject:** sdom/lang.go:jsx
+@alarm-hash: 902a19211c01c0ec
+**Pulled:** 2026-12-14 — rang: TestJavaScriptReadsJSX, TestTypeScriptHasNoJSXAndTSXDoes, TestTSXDeclsReadsAComponentsChildrenAsText and TestEveryFieldOfBracketGroupIsLiveSomewhere.
+
+## Test: TypeScript has no JSX and TSX does
+**Purpose:** R469 — `LangTypeScript` reads no JSX, so a cast or generic stays text; `LangTSX` reads it as JavaScript does, and only the JSX tables carry the element groups
+**Input:** `LangTypeScript` over `<Foo>bar;` and `x = <p>it's</p>`; `LangTSX` over the latter; `GroupFor("ELEMENT")` on all three tables
+**Expected:** TypeScript leaves both as text and demotes the apostrophe; TSX reads the element; JavaScript and TSX carry `ELEMENT`, TypeScript does not
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Alarm:** 53
+**Fire alarm:** build `LangTypeScript` with JSX. Red: `<Foo>bar;` and `<p>it's</p>` read as elements under TypeScript.
+**Inject:** sdom/lang.go:LangTypeScript
+@alarm-hash: e942ac94d13437fe
+**Pulled:** 2026-12-14 — rang: TestTypeScriptHasNoJSXAndTSXDoes ("<Foo>bar;", "typescript: carries ELEMENT true, want false") and TestTSXDeclsReadsAComponentsChildrenAsText ("typescript found n").

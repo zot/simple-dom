@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R375, R406, R415, R423-427, R445, R446, R454
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R406, R415, R423-427, R445, R446, R454, R459-461, R465, R468, R469
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -54,7 +54,7 @@ adding an entry, not writing code.
   validates each table with `Check`
 
 ## Ships
-`LangGo`, `LangShell`, `LangPascal`, `LangJavaScript`, `LangTypeScript`,
+`LangGo`, `LangShell`, `LangPascal`, `LangJavaScript`, `LangTypeScript`, `LangTSX`,
 `LangLua` — chosen for **two jobs**. They still cover the mechanism, so that no
 field of `BracketGroup` is dead code and the recognition count has languages that
 recognize something; and they now serve **the languages mini-spec reads**, with
@@ -62,10 +62,25 @@ Python following the indent parser. `LangPascal` earns its place under the first
 job alone.
 
 - **`LangJavaScript` reads a regex literal** as a raw, line-bound group whose `/` opens only
-  after `( , = : [ ! & | ? { ; >` or the start of input, read past whitespace with
-  `BeforeOpenSkipsSpace`; a character class inside it is a raw group named by its pattern
-  `\[`, so a slash in `[/]` is content. It is listed after both comment groups, which win
-  on `//` and `/*` by coming first. `LangTypeScript` is the same table, so it reads them too
+  where an operand starts — the start of input, or a token, read past whitespace with
+  `BeforeOpenSkipsSpace`, that is one of `( , = : [ ! & | ? { ; >` or an expression keyword
+  such as `return`, `typeof` or `case`; a character class inside it is a raw group named by
+  its pattern `\[`, so a slash in `[/]` is content. It is listed after both comment groups,
+  which win on `//` and `/*` by coming first (R459)
+- **Its `'` and `"` strings are line bound and demote** (R460): a stray quote gives back the
+  rest of its line, not the rest of the file
+- **It reads JSX** (R468) with four groups built by one function from three patterns — a tag
+  opener, its `</tag>` closer agreeing on the captured tag, and `/>`. The paired and the
+  self-closing form share a name: the two top-level ones are `ELEMENT` and take the operand
+  token rule, the two child ones are `CHILD-ELEMENT`, without it and with `AllowedParent`
+  naming both, so they open only among an element's children, where `SeparatedInner` names
+  them. The paired form comes first: it refuses `/` in a head and needs the `>` separator, so
+  a self-closing element fails it at its `/` and falls to the closed form, which refuses `>`.
+  Attribute values are `ATTRIBUTE` — `name="…"` and `name='…'` raw, `name={…}` code — with
+  `AllowedParent` naming both element names, so `x = "a"` in code opens no attribute; a
+  spread `{…props}` is the code bracket
+- **`LangTypeScript` is the table without the JSX groups, and `LangTSX` is `LangJavaScript`**
+  (R469): a `.ts` file's `<T>x` is a cast, which a head would misread
   - *The pairing derivation resolves a class opener's `[` to the code bracket*, literal
     openers being looked up before patterns. That cannot change a pairing: both close on `]`,
     and restriction matters there only for a stray closer, which a raw class cannot hold

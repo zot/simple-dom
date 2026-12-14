@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R372-374, R390, R401
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R373, R374, R390, R401, R458, R461-465
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -21,9 +21,10 @@ all. Code brackets, strings and comments are all this one type.
   satisfied at the edge of the input
 - `RejectLongerCloses`: a longer run inside this close-is-open pattern group is a
   rejected closer that ends the group, not content
-- `BeforeOpenSkipsSpace`: `BeforeOpen` reads the last non-whitespace rune before the opener,
-  across newlines — a regex literal's slash, decided by the token before it with a space
-  between
+- `BeforeOpenSkipsSpace`: `BeforeOpen` reads the last token before the opener, past
+  whitespace and newlines — a run of letters, digits, `_` and `$`, or else one rune — and must
+  match it whole: a regex literal's slash, or a JSX element's `<`, decided by the token before
+  it, so `return` counts and `xreturn` does not
 - `LineHead`: the opener and the closer match only at a line head, with spaces or tabs alone
   before them on their line — a tilde fence, which a run of tildes mid-line never is
 - `LineBound`: the group also ends, unclosed and demoted, at a newline — a regex literal,
@@ -39,6 +40,14 @@ all. Code brackets, strings and comments are all this one type.
   empty) is parse-restricted
 - `AllowedParent`: where it may be recognized — nil is anywhere, non-nil only
   inside the listed openers
+- `Name`: a name the three lists and `GroupFor` can use beside its openers and its pattern;
+  shared by several groups, it names them all, in table order — two element groups on one
+  opener, or a group whose pattern is too long to repeat
+- `AllowedContent`: the pattern its content is read in, a match at a time; content is every
+  byte the body takes as text. Before a required separator only, when it has one
+- `RequiredSeparator`: the marker it must meet once before its closer — a markup element's
+  `>`, between its head and its children; the closer is not recognized before it
+- `SeparatedInner`: `AllowedInner` after the separator, with the same nil-or-not meaning
 - `Owner`: the parser that emits its nodes — empty for the bracket parser, `"indent"` for
   the indent parser, any other value for an extension parser above both; every layer below
   the owner ignores the group
@@ -61,10 +70,13 @@ all. Code brackets, strings and comments are all this one type.
 - Nesting is not a field. A block comment nests only if its own opener appears in
   its `AllowedInner`
 - Carries no name and no identity a node could point at — see crc-Marker.md. It is
-  *named* in `AllowedInner` and `AllowedParent` by any literal opener or by its pattern
+  *named* in `AllowedInner`, `AllowedParent` and `SeparatedInner` by any literal opener, by
+  its pattern, or by its `Name`
 - **`Open` and `OpenRegex` are exclusive, `CloseIsOpen` contradicts a non-empty
   `Close`, `BlankLineBound` and `LineBound` need `DemoteUnclosed`, `LineHeadUnbound` needs
-  `BlankLineBound`, and `BeforeOpenSkipsSpace` needs `BeforeOpen`**; each is a construction error the
+  `BlankLineBound`, `BeforeOpenSkipsSpace` needs `BeforeOpen`, `AllowedContent` and
+  `RequiredSeparator` need `DemoteUnclosed`, and `SeparatedInner` needs `RequiredSeparator`
+  and names only groups that exist**; each is a construction error the
   language's table test sees, never a consumer
 
 - **`Kind` is a label this layer never reads.** An uninterpreted string carried for

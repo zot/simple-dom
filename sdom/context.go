@@ -2,6 +2,7 @@ package sdom
 
 import (
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -427,22 +428,32 @@ func (bc *BracketContext) closesBody(a *Announcement, c *Closer) bool {
 	return false
 }
 
-// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3 | R360
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3 | R360, R463, R471
 // closes reports whether closer ends the group that opener started, resolving the
-// group from the opener's own bytes.
+// group from the opener's own bytes. Where several groups open on those bytes — the
+// candidates the parse tried in turn (R466) — the closer ends the opener when it is
+// the closer of any of them, since only the one that ended emitted a closer. A group
+// still in its head, its required separator not yet among the opener's separators, has
+// no live closer (R463), so the stray the parse emitted there pairs with nothing.
 func (bc *BracketContext) closes(opener, closer Node) bool {
 	ot, err := opener.Render()
 	if err != nil {
 		return false // a node that cannot render cannot be matched against a table
 	}
-	g := bc.groupOf(ot)
-	if g == nil {
-		return false
-	}
 	ct, err := closer.Render()
 	if err != nil {
 		return false
 	}
+	for _, g := range bc.groupsOf(ot) {
+		if bc.closesAs(g, ot, ct) && (g.RequiredSeparator == "" || bc.separated(g, opener)) {
+			return true
+		}
+	}
+	return false
+}
+
+// closesAs reports whether ct closes an instance of g opened by ot.
+func (bc *BracketContext) closesAs(g *BracketGroup, ot, ct string) bool {
 	if g.CloseIsOpen {
 		return ct == ot // R291
 	}
@@ -481,11 +492,34 @@ func (bc *BracketContext) enclosingCloses(stack []*Opener, closer Node) int {
 		if j < len(stack)-1 && bc.closes(stack[j], closer) {
 			return j
 		}
-		if g.Restricted() {
+		if bc.restricted(g, stack[j]) {
 			return -1
 		}
 	}
 	return -1
+}
+
+// CRC: crc-BracketContext.md | R464
+// restricted reports whether opener's body, of group g, is parse-restricted where the
+// walk stands: SeparatedInner's mode once its required separator is among its
+// separators, AllowedInner's before.
+func (bc *BracketContext) restricted(g *BracketGroup, opener Node) bool {
+	if g.RequiredSeparator != "" && bc.separated(g, opener) {
+		return g.SeparatedInner != nil
+	}
+	return g.Restricted()
+}
+
+// CRC: crc-BracketContext.md | R463, R464
+// separated reports whether g's required separator is among opener's separators where
+// the walk stands: before it the group is in its head, whose closer is not live.
+func (bc *BracketContext) separated(g *BracketGroup, opener Node) bool {
+	for _, sep := range bc.info[opener].separators {
+		if t, err := sep.Render(); err == nil && t == g.RequiredSeparator {
+			return true
+		}
+	}
+	return false
 }
 
 // CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3.1 | R355
@@ -498,20 +532,41 @@ func (bc *BracketContext) rejects(opener, closer Node) bool {
 	if err != nil {
 		return false
 	}
-	g := bc.groupOf(ot)
-	if g == nil || !g.RejectLongerCloses {
-		return false
-	}
 	ct, err := closer.Render()
 	if err != nil || len(ct) <= len(ot) {
 		return false
 	}
-	re := bc.pats.open[bc.slot(g)]
-	if re == nil {
-		return false
+	for _, g := range bc.groupsOf(ot) {
+		if re := bc.pats.open[bc.slot(g)]; g.RejectLongerCloses && re != nil {
+			if loc := re.FindStringIndex(ct); loc != nil && loc[1] == len(ct) {
+				return true
+			}
+		}
 	}
-	loc := re.FindStringIndex(ct)
-	return loc != nil && loc[1] == len(ct)
+	return false
+}
+
+// CRC: crc-BracketContext.md | R471
+// groupsOf resolves an opener's bytes to the groups that can have read it, in table
+// order: each that opens on them, by a literal opener or by a whole match of a pattern,
+// up to the first that does not demote, which ends the search (R466).
+func (bc *BracketContext) groupsOf(text string) []*BracketGroup {
+	var gs []*BracketGroup
+	for i := range bc.lang.Brackets {
+		g := &bc.lang.Brackets[i]
+		opens := slices.Contains(g.Open, text)
+		if re := bc.pats.open[i]; !opens && re != nil {
+			loc := re.FindStringIndex(text)
+			opens = loc != nil && loc[1] == len(text)
+		}
+		if opens {
+			gs = append(gs, g)
+			if !g.DemoteUnclosed {
+				break
+			}
+		}
+	}
+	return gs
 }
 
 // CRC: crc-BracketContext.md | R295

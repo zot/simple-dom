@@ -9,11 +9,12 @@ import (
 	"github.com/zot/simple-dom/sdom"
 )
 
-// CRC: crc-TypeScriptSchema.md, crc-DeclSchema.md | Seq: seq-index.md#3.4 | R447, R453
-// TypeScriptDecls is TypeScript's declaration reading; JavaScriptDecls is JavaScript's, which
-// differs only in its pass.
+// CRC: crc-TypeScriptSchema.md, crc-DeclSchema.md | Seq: seq-index.md#3.4 | R447, R453, R470
+// TypeScriptDecls is TypeScript's declaration reading; TSXDecls is the same pass over
+// LangTSX, which reads JSX; JavaScriptDecls is JavaScript's, which differs only in its pass.
 var (
 	TypeScriptDecls sdom.DeclLang = tsDecls{&sdom.LangTypeScript}
+	TSXDecls        sdom.DeclLang = tsDecls{&sdom.LangTSX}
 	JavaScriptDecls sdom.DeclLang = jsDecls{tsDecls{&sdom.LangJavaScript}}
 )
 

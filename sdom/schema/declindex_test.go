@@ -318,3 +318,20 @@ func TestDeclIndexPageOrder(t *testing.T) {
 		}
 	}
 }
+
+// CRC: crc-TypeScriptSchema.md | R470
+// TSXDecls reads a component's JSX children as text, so a `/*` among them opens nothing
+// and the declarations after the component are found; the TypeScript table, without JSX,
+// reads it as a comment to the end of input.
+func TestTSXDeclsReadsAComponentsChildrenAsText(t *testing.T) {
+	src := "export function Card(p: Props) {\n" + // 1
+		"  return <p className=\"card\">\n" + // 2
+		"    Don't miss /* the note\n" + // 3
+		"  </p>\n" + // 4
+		"}\n" + // 5
+		"export const n = 1\n" // 6
+	expect(t, "tsx", index(t, TSXDecls, src), []span{{"Card", 1, 5, ""}, {"n", 6, 6, ""}})
+	if got := named(index(t, TypeScriptDecls, src), "n"); len(got) != 0 {
+		t.Errorf("typescript found n %v; the source no longer tells the tables apart", got)
+	}
+}
