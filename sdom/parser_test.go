@@ -3,6 +3,7 @@ package sdom
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -1047,5 +1048,130 @@ func TestHeredocFormsAreCheckedAtConstruction(t *testing.T) {
 	}
 	if err := LangShell.Check(); err != nil {
 		t.Errorf("LangShell: %v", err)
+	}
+}
+
+// mirrorMarkdown mirrors the four demoting groups of schema.LangMarkdown, which this
+// package cannot import, with a `_` emphasis group beside the `*` one naming the same
+// hatches, so the memory of demotions meets two restricted groups nesting in each other.
+func mirrorMarkdown() *BracketLang {
+	inner := []string{`\*+`, `_+`, "`+"}
+	return &BracketLang{Brackets: []BracketGroup{
+		{OpenRegex: "`+", CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, AllowedInner: []string{}},
+		{OpenRegex: `~{3,}`, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, LineHead: true, AllowedInner: []string{}},
+		{OpenRegex: `\*+`, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, AllowedInner: inner},
+		{OpenRegex: `_+`, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, AllowedInner: inner},
+		{Open: []string{"~~"}, Close: "~~", DemoteUnclosed: true, BlankLineBound: true, AllowedInner: inner},
+	}}
+}
+
+// cutLang is a code-mode table whose outcome depends on the stack: under `{` a lone
+// `"` is not a string to `[`, so the `}` cuts `[` short (R356) and the `(` body reads
+// the rest in its own mode, where strings hide its closer; with `{` demoted, `[` reads
+// on, its `'` string hides the second `"`, and `(` closes.
+func cutLang() *BracketLang {
+	return &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"{"}, Close: "}", DemoteUnclosed: true},
+		{Open: []string{"("}, Close: ")", DemoteUnclosed: true},
+		{Open: []string{"["}, Close: "]", DemoteUnclosed: true, AllowedParent: []string{"("}},
+		{Open: []string{`"`}, Close: `"`, AllowedInner: []string{}, AllowedParent: []string{"{", "("}},
+		{Open: []string{"'"}, Close: "'", AllowedInner: []string{}, AllowedParent: []string{"["}},
+	}}
+}
+
+// demotionParse parses src under lang, with the memory of demotions or without it, and
+// renders all a consumer can read: the stream, each node's type and place, each
+// demotion's marker, offset and run — by its index in the array — and the counts of
+// unclosed openers and unpaired closers. Both parses must tile the source.
+func demotionParse(t *testing.T, lang *BracketLang, src string, forget bool) string {
+	t.Helper()
+	bp := NewBracketParser(lang)
+	bp.forget = forget
+	d := Parse(src, 0, bp)
+	checkCovers(t, d, src, fmt.Sprintf("%q (forget %v)", src, forget))
+	var b strings.Builder
+	b.WriteString(stream(d))
+	index := map[Node]int{}
+	for i, n := range d.Nodes() {
+		index[n] = i
+		fmt.Fprintf(&b, " %T@%d+%d", n, n.Location().Offset(), n.Location().Length())
+	}
+	ctx := bp.Context()
+	for _, x := range ctx.Demoted() {
+		fmt.Fprintf(&b, " D%q@%d+%d", x.Marker, index[x.Run], x.Offset)
+	}
+	fmt.Fprintf(&b, " unclosed %d unpaired %d", len(ctx.Unclosed()), len(ctx.Unpaired()))
+	return b.String()
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R455
+// A remembered demotion is exactly the demotion reading the body gives: the parse with
+// the memory and the parse without it agree on everything a consumer can read, over
+// nested and mixed markers, groups that close, random strings of markers, and a
+// code-mode table whose outcome depends on the stack, which must not be remembered.
+func TestARememberedDemotionParsesAsReadingTheBodyDoes(t *testing.T) {
+	md := mirrorMarkdown()
+	cases := []struct {
+		lang *BracketLang
+		src  string
+	}{
+		{md, "# C\n\n" + strings.Repeat("- x: *T handle\n", 12)},
+		{md, "*a **b *c d\n- **e *f\n"},
+		{md, "**a *b* c *d\n"},
+		{md, "*a **b** c* *d *e\n"},
+		{md, "*a `*` b *c\n"},
+		{md, "`a *b` *c *d `e\n"},
+		{md, "~~a *b ~~c *d\n"},
+		{md, "_(a *(b _(c *d\n"},
+		{md, "- *a\n- **b\n- *c*\n- `d\n- e` *f\n"},
+		{md, "*a *b\n\n*c *d\n\n*e*\n"},
+		{md, "x *y* z *w *v\n"},
+		{md, "```\n*a\n\n*b\n"},
+		{md, "*a ```\n*b\n```\n*c *d\n"},
+		{&LangJavaScript, "a = /x\nb = (/y [ /z\nc = /w/ + /v\n"},
+		{cutLang(), `{([ " } " ' " ' ] ) "`},
+	}
+	for _, c := range cases {
+		if with, without := demotionParse(t, c.lang, c.src, false), demotionParse(t, c.lang, c.src, true); with != without {
+			t.Errorf("%q:\n  with the memory    %s\n  without the memory %s", c.src, with, without)
+		}
+	}
+	r := rand.New(rand.NewPCG(455, 1))
+	const alphabet = "**__``~~ x\n-("
+	for range 3000 {
+		b := make([]byte, r.IntN(25))
+		for i := range b {
+			b[i] = alphabet[r.IntN(len(alphabet))]
+		}
+		src := string(b)
+		if with, without := demotionParse(t, md, src, false), demotionParse(t, md, src, true); with != without {
+			t.Fatalf("%q:\n  with the memory    %s\n  without the memory %s", src, with, without)
+		}
+	}
+}
+
+// CRC: crc-BracketParser.md | R455
+// The memory belongs to one parse: a parser used again does not demote an opener by
+// what it learned about another source.
+func TestTheMemoryDoesNotOutliveItsParse(t *testing.T) {
+	bp := NewBracketParser(mirrorMarkdown())
+	Parse("x *a\n", 0, bp)
+	if got := stream(Parse("x *a*\n", 0, bp)); got != `T"x " O"*" T"a" C"*" T"\n"` {
+		t.Errorf("second parse %s, want the emphasis paired", got)
+	}
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.4 | R455
+// An opener met while a heredoc body waits is not remembered: a code-mode group inside
+// a restricted one opens the waiting body at a newline, so what the restricted body reads
+// depends on the queue. Found by a random search over this table.
+func TestAnOpenerMetWhileABodyWaitsIsNotRemembered(t *testing.T) {
+	l := LangShell
+	l.Brackets = append([]BracketGroup{
+		{OpenRegex: `\*+`, CloseIsOpen: true, DemoteUnclosed: true, AllowedInner: []string{`\*+`, "("}},
+	}, l.Brackets...)
+	src := "*x<<a**xa\na\n(a\n"
+	if with, without := demotionParse(t, &l, src, false), demotionParse(t, &l, src, true); with != without {
+		t.Errorf("%q:\n  with the memory    %s\n  without the memory %s", src, with, without)
 	}
 }

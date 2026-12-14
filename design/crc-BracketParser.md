@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401, R407-414, R419, R422
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R372, R373, R391, R401, R407-414, R419, R422, R455
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -16,6 +16,8 @@ order it meets them.
   demotion restores both — and its **memory of failed bodies**, each a form and delimiter
   with the position its scan started from. Both steer the parse and are read by nothing once
   it ends (R422)
+- its **memory of restricted openers that demoted** — each the group, the opener's position
+  and its bound — kept for one parse and dropped by `Done`; it too only steers (R422, R455)
 
 The source and the position belong to `ParserState`, which it is handed.
 
@@ -105,6 +107,15 @@ The source and the position belong to `ParserState`, which it is handed.
   opener, and carried down with the opener's text. The
   indent parser and the markdown wrapper are never offered a position inside a group, so
   their state needs no rewind
+- **decides a restricted group's demotion once** (R455): a parse-restricted group whose body
+  ran to its own bound without ending, with no heredoc body waiting at its opener, is
+  remembered by group, position and bound; `open` meeting the same opener with the same bound,
+  no body waiting, demotes it at once through the same rewind, queue restore and record,
+  without emitting its opener or reading its body. A restricted body never consults a frame
+  below its own — only its closer or a rejected run ends it, and the closer search from a
+  group inside it stops at it — so its outcome is the source's. A code-mode group is not
+  remembered: a frame below it can cut a child short (R356) and change what its body reads.
+  The re-reads then cost the span once per demotion rather than once per nesting
 - **records each demotion on the context** at the rewind — marker, the run it folded into,
   its offset there — and drops the records made inside a group it then demotes itself
 - **Whitespace is not a node of its own.** A text run is everything between two recognized

@@ -22,7 +22,7 @@ import (
 // the finished array, so the context derives them once, on demand, and the parse stays
 // a parse. Recording them here would be a second copy of a fact the array already
 // carries — and a second copy is a thing that can disagree. The stack, the heredoc
-// queue and the failed-body memory only steer the parse, and nothing reads them after.
+// queue and the two memories of failure only steer the parse, and nothing reads them after.
 type BracketParser struct {
 	lang *BracketLang
 	pats *patterns
@@ -39,6 +39,20 @@ type BracketParser struct {
 
 	// R412: each failed body's form and delimiter, with the position its scan started.
 	failed map[string]int
+
+	// R455: the restricted openers whose bodies ran to their own bound without ending,
+	// for this parse only; Done drops it. forget turns it off, for the tests that
+	// compare a parse with it against one without.
+	unclosed map[unclosedKey]bool
+	forget   bool
+}
+
+// unclosedKey names a restricted opener that demoted: its group, its position, and the
+// bound its body ran to.
+type unclosedKey struct {
+	g     *BracketGroup
+	pos   int
+	bound boundKind
 }
 
 // frame is one open group, the text that opened it, which a CloseIsOpen closer must
@@ -111,10 +125,14 @@ func (bp *BracketParser) NodeType(st *ParserState) (string, bool) {
 	return "", false
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-stamp.md | R157
+// CRC: crc-BracketParser.md | Seq: seq-stamp.md | R157, R455
 // Done binds the context to the finished document and stamps it, so the first read
-// of a freshly parsed document rebuilds nothing.
-func (bp *BracketParser) Done(d *Doc) { bp.ctx.attach(d) }
+// of a freshly parsed document rebuilds nothing. It drops the memory of demoted
+// openers, whose positions describe this source and no other.
+func (bp *BracketParser) Done(d *Doc) {
+	bp.ctx.attach(d)
+	bp.unclosed = nil
+}
 
 // bind points the context at this pass's origin. Assigning the same pointer on
 // every call is free and idempotent; a parser instance belongs to one parse, as the
@@ -292,7 +310,7 @@ func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opene
 	return false
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2, seq-parse.md#4.7 | R81, R346, R349, R407
+// CRC: crc-BracketParser.md | Seq: seq-pair.md#1.1, seq-parse.md#3.4.2, seq-parse.md#3.4.4, seq-parse.md#4.7 | R81, R346, R349, R407, R455
 //
 // open emits an opener for g and parses its body. When the body ends without the
 // group ending and the group demotes, the opener was text: the state rewinds to
@@ -303,17 +321,38 @@ func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opene
 // inside the group, so nothing above this parser has state to rewind. The heredoc queue
 // is put back as it was — its tail, so an announcement the re-read meets queues afresh,
 // and its head, so a body the group opened is waiting again.
+//
+// R455: the re-read meets the openers demoted inside the span again, and reading each
+// body again doubles the cost per nesting. A restricted body is decided by the source
+// alone — only its closer or a rejected run ends it, and a closer search from a group
+// inside it stops at it, so no frame below it is consulted — and with no heredoc body
+// waiting nothing else steers it. So such a demotion is remembered, and met again it
+// skips the body and goes straight to the same rewind, which then drops nothing. A
+// code-mode group is not remembered: a frame below it can cut a child short (R356) and
+// change what its body reads.
 func (bp *BracketParser) open(st *ParserState, g *BracketGroup, marker string) {
 	pos, recorded := st.Pos(), len(bp.ctx.demoted)
 	head, tail := bp.qhead, len(bp.queue)
 	bound := bounded(st.Src(), pos, g)
-	bp.stack = append(bp.stack, frame{g, marker, st.NodeCount(), pos})
-	st.Emit(NewOpener(marker, st.At(pos, len(marker))))
-	ended := bp.parseBody(st, g, marker, bound)
-	count := bp.stack[len(bp.stack)-1].count
-	bp.stack = bp.stack[:len(bp.stack)-1]
-	if ended || !g.DemoteUnclosed {
-		return
+	count := st.NodeCount()
+	key := unclosedKey{g, pos, bound}
+	recall := !bp.forget && g.Restricted() && head == tail
+	if !recall || !bp.unclosed[key] {
+		bp.stack = append(bp.stack, frame{g, marker, count, pos})
+		st.Emit(NewOpener(marker, st.At(pos, len(marker))))
+		ended := bp.parseBody(st, g, marker, bound)
+		count = bp.stack[len(bp.stack)-1].count
+		bp.stack = bp.stack[:len(bp.stack)-1]
+		if ended || !g.DemoteUnclosed {
+			return
+		}
+		// A restricted body that did not end ran to its own bound: nothing else returns it.
+		if recall {
+			if bp.unclosed == nil {
+				bp.unclosed = map[unclosedKey]bool{}
+			}
+			bp.unclosed[key] = true
+		}
 	}
 	st.Rewind(count, pos)
 	bp.queue, bp.qhead = bp.queue[:tail], head

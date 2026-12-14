@@ -120,6 +120,18 @@
 **Pulled:** 2026-12-04 — Red. Clearing the backtick group's three demotion flags failed `TestAnOpenerNeverClosedIsText` (`headings 1 items 1, want 5 and 5`; `unpaired 0`; `demoted 0, want 8`), the depth test, and `TestATildeFenceHidesItsBody`'s prose-mention case. The brief's `Unclosed` line has not fired since 2026-09-12; its Red now says what does. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (headings 1 items 1, want 5 and 5; demoted 0, want 8), the depth test, and the carve, done and pending reader tests. Previously 2026-09-07 — rang: this test, the depth test, and the carve, done and pending reader tests.
 **Alarm:** 7
 
+## Test: lone asterisks in a list are decided once
+**Purpose:** R455 — inside a list nothing bounds an emphasis group, so each lone `*` nests in the one before and fails; each is decided once, not once per group around it
+**Input:** `# C`, a blank line, and 40 items `- x: *T handle`, parsed with `MarkdownParser` on a goroutine
+**Expected:** the parse finishes within 250 ms (3 ms measured; reading every body again takes 2.8 s at 20 items and doubles per item); the source round-trips, with 40 `ListItem`s and 40 demoted `*`, and nothing unclosed
+**Refs:** crc-MarkdownParser.md, crc-BracketParser.md, seq-parse.md#3.4.4
+**Code:** sdom/schema/markdown_test.go
+**Alarm:** 15
+**Fire alarm:** remove the memory lookup from `open`, so every opener reads its body. Red: the parse has not finished at 250 ms and the test fails on the deadline.
+**Inject:** sdom/bracket_parser.go:BracketParser.open
+@alarm-hash: 5406d22dcaee34cf
+**Pulled:** 2026-12-14 — Red. Turning the lookup in `open` into `if true`, so every opener reads its body, failed `TestLoneAsterisksInAListAreDecidedOnce` on its deadline: `40 lone asterisks in a list not parsed within 250 ms` (0.25 s). Injected in place, restored from a file copy, `cmp` clean.
+
 ## Test: a heading inside a demoted span reads at its depth
 **Purpose:** R346 — the indent parser and the wrapper need no rewind, since neither was offered a position inside the group
 **Input:** a nested item holding a lone backtick, then an outer item and a heading, four lines

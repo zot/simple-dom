@@ -127,7 +127,7 @@
   position without ever advancing is a parser bug and is stated rather than guarded.
 - **R420:** `ParserState.Retext(n)` turns an emitted marker into text where it stands, joined with the text runs on either side into one, and makes the joined run the live one when it is last; it returns the joined run, which is the run before the marker, extended, when there is one.
 - **R421:** `Emit` ends the live text run and does not shrink it; a parser never emits a node over bytes already in the run, stated rather than guarded; a parser that backs up does so through `Rewind` (R350) or `Retext`, which keep the run true.
-- **R422:** A parser records no fact the array implies: the context derives what it owes from the array on demand. State that only steers the parse, read by nothing once the parse ends, is not a record: the bracket parser's recursion stack, its heredoc queue, and its memory of bodies that failed to close.
+- **R422:** A parser records no fact the array implies: the context derives what it owes from the array on demand. State that only steers the parse, read by nothing once the parse ends, is not a record: the bracket parser's recursion stack, its heredoc queue, its memory of bodies that failed to close, and its memory of restricted groups that demoted (R455).
 
 ## Feature: bracket parser
 **Source:** specs/bracket-parser.md
@@ -291,6 +291,14 @@
   the marker, the `Text` run it was folded into, and the marker's offset within that run — anchored
   to the node rather than a byte offset; a demotion inside a group later demoted itself is recorded
   once, from the outer re-parse.
+- **R455:** A parse-restricted `DemoteUnclosed` group whose body ran to its own bound — end of
+  input, or its blank-line or newline bound — without the group ending is remembered for the
+  parse by its group, its opener's position and the bound, when no heredoc body was waiting at the
+  opener; meeting the same opener with the same bound again, with no body waiting, the parser
+  demotes it at once without reading its body, with the same text, demotion record and heredoc
+  queue that reading it gives. A code-mode group is never remembered, since a group open below it
+  can end a group inside its body (R356) and change what the body reads. The memory is dropped
+  when the parse is done.
 - **R372:** With `BeforeOpenSkipsSpace`, `BeforeOpen` is tested against the last non-whitespace rune before an opener, newlines included, and is satisfied when only whitespace precedes the opener.
 - **R373:** With `LineBound`, the group also ends unclosed, and is demoted, at a newline.
 - **R374:** `LineBound` without `DemoteUnclosed`, or `BeforeOpenSkipsSpace` without `BeforeOpen`, is a construction error, reported as R296's are.

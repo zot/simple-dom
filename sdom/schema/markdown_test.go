@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zot/simple-dom/sdom"
 )
@@ -306,6 +307,46 @@ func TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired(t *testing.T) {
 	}
 	if u := ctx.Unpaired(); len(u) != 1 {
 		t.Errorf("%d unpaired closers, want the three-run alone", len(u))
+	}
+}
+
+// CRC: crc-MarkdownParser.md | Seq: seq-parse.md#3.4.4 | R455
+// Inside a list nothing bounds an emphasis group, so each lone `*` nests in the one
+// before and fails. Each is decided once, so forty parse in milliseconds; reading every
+// body again took 2.8 s at twenty items and doubles per item. The parse runs on a
+// goroutine so that the slow path fails on the deadline rather than running for days.
+func TestLoneAsterisksInAListAreDecidedOnce(t *testing.T) {
+	const items = 40
+	src := "# C\n\n" + strings.Repeat("- x: *T handle\n", items)
+	type parsed struct {
+		d *sdom.Doc
+		p *MarkdownParser
+	}
+	done := make(chan parsed, 1)
+	start := time.Now()
+	go func() {
+		d, p := parseMarkdown(src)
+		done <- parsed{d, p}
+	}()
+	var r parsed
+	select {
+	case r = <-done:
+	case <-time.After(250 * time.Millisecond):
+		t.Fatalf("%d lone asterisks in a list not parsed within 250 ms", items)
+	}
+	t.Logf("%d items parsed in %v", items, time.Since(start))
+	if got, _ := r.d.Render(); got != src {
+		t.Fatalf("render differs from source")
+	}
+	ctx := r.p.Indent().Brackets().Context()
+	if c := count(r.d); c.items != items {
+		t.Errorf("items %d, want %d", c.items, items)
+	}
+	if dm := ctx.Demoted(); len(dm) != items {
+		t.Errorf("demoted %d, want every asterisk: %d", len(dm), items)
+	}
+	if u := ctx.Unclosed(); len(u) != 0 {
+		t.Errorf("unclosed %d, want none", len(u))
 	}
 }
 

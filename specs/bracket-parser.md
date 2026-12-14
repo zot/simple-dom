@@ -147,8 +147,8 @@ says:
   enclosing group's mode from there — so every marker the failed group had swallowed is
   offered to the parser again, a heading inside it is read as a heading, and a later
   opener of the same group opens afresh. A group demoted inside a group that is then
-  demoted itself is re-parsed again on the outside, so the cost is one re-parse of the
-  span's extent per demotion, nested; a group without the flag closes at end of input as
+  demoted itself is re-read on the outside, where its opener is met again — see *A
+  demotion is decided once*, below; a group without the flag closes at end of input as
   before, and no rewind touches it.
 - **`BlankLineBound`** says the group also ends, unclosed, at a blank line — a newline
   followed by a line holding only spaces or tabs — and is demoted there, which bounds the
@@ -168,6 +168,34 @@ says:
   JavaScript regex literal never crosses a line, so a `/` misread as one gives back its
   line instead of swallowing the brackets below it. The flag without `DemoteUnclosed` is a
   construction error.
+
+**A demotion is decided once.** Each re-read meets the openers of the groups demoted inside
+the span again, and reading each one's body again made the cost double with every opener: in a
+markdown list nothing bounds an emphasis group before the list ends, so each lone `*` nests
+inside the one before, fails, and is re-read by every group around it. Measured 2026-12-14:
+`n` list items of the form `- x: *T handle` took 4 ms at 10 items, 66 ms at 14 and 2.8 s at
+20, and one twenty-item design file 18.6 s. So the parser remembers an opener of a
+**parse-restricted** group whose body ran to its own bound — end of input, or the blank line
+or newline its group stops at — without the group ending: the group, the opener's position,
+and the bound. Meeting the same opener with the same bound again, it demotes it at once
+without reading the body, and the result is exactly what reading it gives: the same text, the
+same recorded demotion, the same heredoc queue. What decides a restricted body is the source
+alone: nothing ends it but its own closer or a rejected run, and a search for an enclosing
+closer from a group inside it stops at it, so no group open below it is ever consulted. Two
+cases are not remembered, because there the context can change the outcome:
+
+- **A code-mode group.** An enclosing group's closer ends a group inside its body (see
+  *Parsing rules*), so a group open below it can cut a child short and change what the body
+  goes on to read. Measured 2026-12-14 with a synthetic table: `{([ " } " ' " ' ] ) "`, where
+  the `(` body runs to end of input while `{` is open below it, and closes on `)` when the
+  `{` has demoted and the span is re-read without it. No shipped table has a code-mode group
+  that demotes.
+- **An opener met while heredoc bodies wait**, since a group inside it could open one at a
+  newline.
+
+The memory belongs to one parse and is dropped when the parse is done. With it, the lone
+openers cost one re-read of the span each rather than one per nesting, which is quadratic: 40
+items parse in about 3 ms, and 1,000 in about a second.
 
 **A demoted opener is still reported.** The reader cannot tell a typographer's asterisk
 from a forgotten marker and does not guess: the context records every demotion — the

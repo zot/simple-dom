@@ -1,5 +1,5 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72, R73, R74, R75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420
+**Requirements:** R57, R64, R72-75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420, R455
 
 Four diagrams: a code-mode group, a scan-restricted one, the rules that keep the scan
 from stalling or losing bytes, and a heredoc, whose body follows its line.
@@ -71,6 +71,10 @@ from stalling or losing bytes, and a heredoc, whose body follows its line.
         3.4.3. `open` returns to the enclosing loop, which re-reads the bytes in its own
                mode: markers the group had enclosed are recognized, and a later opener of
                the same group opens afresh
+        3.4.4. A parse-restricted group that returned at its own bound, with no heredoc
+               body waiting at its opener, is remembered by group, position and bound; a
+               re-read meeting that opener with the same bound, no body waiting, goes
+               straight to step 3.4.2, without emitting the opener or reading its body
    3.5. The array tiles the source: every byte belongs to exactly one node
 
 ## 4. A heredoc
