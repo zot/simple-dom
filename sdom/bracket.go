@@ -204,6 +204,11 @@ func (g *BracketGroup) Restricted() bool { return g.AllowedInner != nil }
 // literal opener is found by lookup; a pattern group's marker is found by matching the
 // text against the pattern in full, compiled here on demand — this is the consumer
 // path, and the parser and context hold their patterns compiled once instead.
+//
+// It is given only the bytes, so where two groups open on the same bytes it answers the
+// first by this lookup and cannot tell them apart: LangJavaScript's "[" is the code
+// bracket here even for a regex's character class. BracketContext.GroupOf resolves a
+// marker node with what encloses it, and is the one to ask for a node from a parse.
 func (l *BracketLang) GroupFor(text string) *BracketGroup {
 	if i := l.indexFor(text); i >= 0 {
 		return &l.Brackets[i]

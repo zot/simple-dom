@@ -484,6 +484,24 @@ Tables are **Go values**, exported from the package:
 - **`LangPython`** — the first `IndentLang`, and the only table modelling string
   **prefixes**. See below.
 
+**Every literal group in a shipped table says what it is.** A string group carries
+`Kind: "string"`: quoted strings, raw strings, Go's rune literal, Lua's long brackets,
+Python's plain strings and f-strings, a template literal, and a JSX attribute value in
+quotes. JavaScript's regex literal and its character class carry `"regex"`. Comments carry
+`"comment"` and heredoc forms `"heredoc"`. An interpolation group — `${…}`, an f-string's
+`{…}`, a JSX `name={…}` — carries no `Kind`, because its interior is code. So a layer
+above classifies a text by the `Kind` of its **innermost** enclosing group: `"comment"`,
+`"string"`, `"regex"` and `"heredoc"` are literal text, and a group with no label is code.
+Every parse-restricted group these tables hold carries a label, except `LangHTML`'s
+`<style`, whose interior is a stylesheet. The labels change no parsing rule; this parser
+still never reads them.
+
+**The label is read through the context, not from the bytes.** A regex's character class
+opens on `[`, the code bracket's bytes, and `GroupFor` is given only bytes, so it answers
+the code bracket. `BracketContext.GroupOf` resolves an opener with what encloses it (see
+*The context, and the links it owns*), so the rule needs no special case: a text's kind is
+`ctx.GroupOf(ctx.Enclosing(text)).Kind`, and a nil group, at top level, is code.
+
 **The set has two jobs, and it used to have one.** It still covers the mechanism:
 between them, with the markdown base's table that `sdom/schema` ships, every field of
 `BracketGroup` is live — the run and blank-line fields are markdown's alone, and so is
@@ -655,6 +673,22 @@ carry the pairing links:
 - an announcement knows its **body**, the opener of the body it announced, and a body's
   opener knows its **announcement**
 - any other node knows its **enclosing opener**
+
+**The context also answers which group read a marker.**
+
+    func (bc *BracketContext) GroupOf(n Node) *BracketGroup
+
+An opener answers its own group, a closer or a separator its opener's, and any other node
+none; a heredoc body's opener answers none, since a form is not a group. `GroupFor(text)`
+cannot always say, because two groups may open on the same bytes and the table tells them
+apart by where they stand: JavaScript's `[` is a code bracket, and inside a regex it is the
+character class. `GroupOf` derives the answer as the pairing is derived, from the finished
+array and the table, by the parse's own rule. The candidates are the hatches of the
+enclosing group's body where that body is restricted, in the phase the opener stands in,
+and otherwise every group whose `AllowedParent` admits the enclosing group, in table
+order. Among those that open on the opener's bytes, the group is the first whose closer
+the opener's closer is; an opener never closed is the first that does not demote.
+`GroupFor` is unchanged, and is still right wherever one group opens on the bytes.
 
 **An announcement encloses nothing**, and the link to its body is not containment: a
 consumer must not read the bytes between an announcement and its body as belonging to

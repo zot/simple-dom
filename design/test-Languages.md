@@ -68,8 +68,9 @@ the call's bare `(`
 **Alarm:** 1
 **Fire alarm:** Move the `(*` group after the bare `(` group in `LangPascal`. Red: `(*` never fires, because `(` matches first and wins — Pascal's block comments stop being recognized and their interiors parse as code. The round-trip stays green and no byte moves; only the recognition assertions see it — this test's exact stream since 2026-12-14, the recognition count, and the comment-kind test. This is what the ordering comment in the table is protecting.
 **Inject:** sdom/lang.go:LangPascal
-@alarm-hash: 896bd13468313e78
-**Pulled:** 2026-12-14 — rang, by hand after the simplification pass and the test's move to an exact stream: with `(*` reordered after the bare `(` inside `LangPascal`, `TestLangPascal`, `TestEveryCommentStyleConstructsItsOwnKind` and `TestRecognitionCountPerLanguage` failed (`pascal: recognized 0 of "O(*", expected 1`), and nothing else. Restored clean. A first attempt deleted the group instead of moving it, because the bare `(` group is not unique in the file; that run was discarded and is not this record. *Earlier —* 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: this test, the recognition count and the comment-kind test, exactly as before; the table's `Close` is a string now and the ordering it protects is unchanged. Previously 2026-09-03 — re-pulled after `CommentStyle` landed on the table and rang in three tests, the new kind test among them (`pascal: opener "(" parses as kind …, want "comment"`). Previously 2026-09-01 — re-pulled after `LangPascal`'s comment groups were marked with a `Kind`, and rang again, on this test and `TestRecognitionCountPerLanguage`. **The prediction held exactly:** every failure was a recognition assertion — `(*` recognized 0 times and `(` twice — and the round-trip stayed green throughout. Marking the groups moved no property. Originally 2026-08-30 — rang, but **only on this test**, out of 56 — and that corrected the alarm's own prediction. `TestRecognitionCountPerLanguage` stayed GREEN, because the reorder swapped `(*` for a bare `(` and the *kind* counts did not move: five openers before, five after. The count was measuring how many rather than what. It has since been rewritten to tally **per marker**, and now reports `0 of "O(*", expected 1`; re-verified against this same injection on 2026-08-30. Both corpus round-trips stayed green throughout.
+@alarm-hash: 9b55870ce3bb8bb6
+@alarm-red: TestLangPascal, TestEveryCommentStyleConstructsItsOwnKind, TestRecognitionCountPerLanguage
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: moving Pascal's block-comment group after the bare paren group in `LangPascal` failed `TestLangPascal`, `TestEveryCommentStyleConstructsItsOwnKind`, `TestRecognitionCountPerLanguage`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang, by hand after the simplification pass and the test's move to an exact stream: with `(*` reordered after the bare `(` inside `LangPascal`, `TestLangPascal`, `TestEveryCommentStyleConstructsItsOwnKind` and `TestRecognitionCountPerLanguage` failed (`pascal: recognized 0 of "O(*", expected 1`), and nothing else. Restored clean. A first attempt deleted the group instead of moving it, because the bare `(` group is not unique in the file; that run was discarded and is not this record. *Earlier —* 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: this test, the recognition count and the comment-kind test, exactly as before; the table's `Close` is a string now and the ordering it protects is unchanged. Previously 2026-09-03 — re-pulled after `CommentStyle` landed on the table and rang in three tests, the new kind test among them (`pascal: opener "(" parses as kind …, want "comment"`). Previously 2026-09-01 — re-pulled after `LangPascal`'s comment groups were marked with a `Kind`, and rang again, on this test and `TestRecognitionCountPerLanguage`. **The prediction held exactly:** every failure was a recognition assertion — `(*` recognized 0 times and `(` twice — and the round-trip stayed green throughout. Marking the groups moved no property. Originally 2026-08-30 — rang, but **only on this test**, out of 56 — and that corrected the alarm's own prediction. `TestRecognitionCountPerLanguage` stayed GREEN, because the reorder swapped `(*` for a bare `(` and the *kind* counts did not move: five openers before, five after. The count was measuring how many rather than what. It has since been rewritten to tally **per marker**, and now reports `0 of "O(*", expected 1`; re-verified against this same injection on 2026-08-30. Both corpus round-trips stayed green throughout.
 
 ## Test: JavaScript
 **Purpose:** R64, R66 — the only table exercising both mode fields together
@@ -89,7 +90,9 @@ is not an interpolation opener
 **Alarm:** 2
 **Fire alarm:** set Lua's `Prefix` to `--[[ ` with `Suffix` `\n` — the opener is the block form, whose closer is `]]`, so the constructed comment does not close and the kind check still passes; make the test also require `ctx.Closer(opener)` to render `Suffix`, and then this injection is red.
 **Inject:** sdom/lang.go:LangLua
-**Pulled:** 2026-09-25 — re-pulled after R361 made the block comment a pattern group; rang: this test. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `lua: the constructed comment never closes`, only that case. Previously 2026-09-03 — rang: `lua: the constructed comment never closes`, only that case; the test already asserted the closer, so the injection's own caveat did not apply.
+@alarm-hash: 8b5f2b1e8731a025
+@alarm-red: TestEveryCommentStyleConstructsItsOwnKind
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: changing `LangLua`'s comment style prefix to the block-comment opener failed `TestEveryCommentStyleConstructsItsOwnKind`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — re-pulled after R361 made the block comment a pattern group; rang: this test. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `lua: the constructed comment never closes`, only that case. Previously 2026-09-03 — rang: `lua: the constructed comment never closes`, only that case; the test already asserted the closer, so the injection's own caveat did not apply.
 
 ## Test: every shipped table constructs
 **Purpose:** R296 — the construction check runs over every shipped `BracketLang` so a consumer never meets the panic
@@ -106,8 +109,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop `BeforeOpen` from the `#` group. Red: the four in-word sources open a comment, and `${#x}` leaves `{` unclosed.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 533b714fd6a43cf1
-**Pulled:** 2026-12-04 — Red, re-pulled by hand after #50 added the heredoc forms to `LangShell`. Dropping `BeforeOpen` from the `#` group failed this test on `a#b`, `$#`, `${#x}` (its `}` inside the comment) and `"a"#b`. R121's field test no longer rings: `BeforeOpen` now has other users, JavaScript's regex group among them. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
+@alarm-hash: 58a5a5b743fa36c9
+@alarm-red: TestShellCommentOpensOnlyAtTheStartOfAWord
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from the shell comment group failed `TestShellCommentOpensOnlyAtTheStartOfAWord`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, re-pulled by hand after #50 added the heredoc forms to `LangShell`. Dropping `BeforeOpen` from the `#` group failed this test on `a#b`, `$#`, `${#x}` (its `}` inside the comment) and `"a"#b`. R121's field test no longer rings: `BeforeOpen` now has other users, JavaScript's regex group among them. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
 **Alarm:** 3
 
 ## Test: LangShell's heredoc forms
@@ -118,8 +122,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop the tabs from the `<<-` form's closing line, so it closes like `<<`. Red: the `f` case gives its body back, and `\tEND` is code.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 533b714fd6a43cf1
-**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping the tabs from the `<<-` form's closing line failed `TestLangShellsHeredocForms` on the `f` case alone, and with it `TestAHeredocBodyFollowsItsLineOldestFirst` on its own `<<-'END'` source (2 unclosed, 1 demoted) and the four-function script (2 unclosed), whose `three` closes on a tab-indented `END`. Restored from a file copy; `cmp` clean.
+@alarm-hash: 58a5a5b743fa36c9
+@alarm-red: TestLangShellsHeredocForms, TestAHeredocBodyFollowsItsLineOldestFirst, TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: dropping the leading tabs from the dash heredoc form's `CloseRegex` failed `TestLangShellsHeredocForms`, `TestAHeredocBodyFollowsItsLineOldestFirst`, `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping the tabs from the `<<-` form's closing line failed `TestLangShellsHeredocForms` on the `f` case alone, and with it `TestAHeredocBodyFollowsItsLineOldestFirst` on its own `<<-'END'` source (2 unclosed, 1 demoted) and the four-function script (2 unclosed), whose `three` closes on a tab-indented `END`. Restored from a file copy; `cmp` clean.
 **Alarm:** 8
 
 ## Test: a here-string announces nothing
@@ -130,8 +135,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop `BeforeOpen` from both of `LangShell`'s forms. Red: each source announces at its second `<`, the line `x` closes a body, and the first loses its string group; the `Heredoc` field test names `BeforeOpen` too.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 533b714fd6a43cf1
-**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping `BeforeOpen` from both forms failed `TestAHereStringAnnouncesNothing` on both sources: each announced at its second `<` and the line `x` closed a body (`T"cat <" A"<<\"x\"" O"\n" C"x" T"\n"`, the string group gone), and `TestEveryFieldOfHeredocIsLiveSomewhere` named `Heredoc.BeforeOpen is exercised by no shipped table`. Restored from a file copy; `cmp` clean.
+@alarm-hash: 58a5a5b743fa36c9
+@alarm-red: TestAHereStringAnnouncesNothing, TestEveryFieldOfHeredocIsLiveSomewhere
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from both heredoc forms failed `TestAHereStringAnnouncesNothing`, `TestEveryFieldOfHeredocIsLiveSomewhere`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `BeforeOpen` from both forms failed `TestAHereStringAnnouncesNothing` on both sources: each announced at its second `<` and the line `x` closed a body (`T"cat <" A"<<\"x\"" O"\n" C"x" T"\n"`, the string group gone), and `TestEveryFieldOfHeredocIsLiveSomewhere` named `Heredoc.BeforeOpen is exercised by no shipped table`. Restored from a file copy; `cmp` clean.
 **Alarm:** 9
 
 ## Test: a heredoc body hides what it holds from the shell schema
@@ -143,8 +149,9 @@ is not an interpolation opener
 **Code:** sdom/schema/declaration_test.go
 **Fire alarm:** drop `Heredocs` from `LangShell`. Red: the apostrophe in the first body opens a string that closes at the quote before `END`, so `two` and `three` are not declared and the `# CRC:` line is no comment; `END'` opens another that closes at `isn't`, which leaves `# not a comment` a comment.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 533b714fd6a43cf1
-**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. With both forms commented out, the four-function script declared `[one] [four]` and its one comment was ` not a comment`, as predicted; thirteen tests rang in all, #49's heredoc tests among them now that they run on `LangShell`. The first run reported ten: `TestAnAnnouncementOnALastLineStaysOne` indexed an empty announcement list and its panic ended the binary before `TestNodeTypeReportsAnnouncementsAndBodies` ran. That test now fails rather than panics, and the rerun rang it too. Restored from a file copy; `cmp` clean.
+@alarm-hash: 58a5a5b743fa36c9
+@alarm-red: TestAnAnnouncementAndItsBodyKnowEachOther, TestLangShellsHeredocForms, TestAHeredocBodyFollowsItsLineOldestFirst, TestNothingQueuesOrOpensInsideARestrictedGroup, TestAClosingLineAgreesAndEndsItsLine, TestACommentOnTheAnnouncementLineOpensTheBodyEmpty, TestABodyNeverClosedGivesItsAnnouncementBack, TestADemotionReReadsItsAnnouncementsAfresh, TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue, TestAnAnnouncementOnALastLineStaysOne, TestNodeTypeReportsAnnouncementsAndBodies, TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema, TestEveryFieldOfHeredocIsLiveSomewhere
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: emptying `LangShell`'s `Heredocs` list failed `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`, `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestLangShellsHeredocForms` (10 more failed with them). Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. With both forms commented out, the four-function script declared `[one] [four]` and its one comment was ` not a comment`, as predicted; thirteen tests rang in all, #49's heredoc tests among them now that they run on `LangShell`. The first run reported ten: `TestAnAnnouncementOnALastLineStaysOne` indexed an empty announcement list and its panic ended the binary before `TestNodeTypeReportsAnnouncementsAndBodies` ran. That test now fails rather than panics, and the rerun rang it too. Restored from a file copy; `cmp` clean.
 **Alarm:** 10
 
 ## Test: every field of Heredoc is live somewhere
@@ -155,8 +162,9 @@ is not an interpolation opener
 **Code:** sdom/schema/fields_test.go
 **Fire alarm:** drop `Kind` from both of `LangShell`'s forms. Red: `Heredoc.Kind is exercised by no shipped table, so it is dead code`, while the `BracketGroup` test stays green on the groups' `Kind`. Dropped from one form alone, the field is still live and this test stays green.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 533b714fd6a43cf1
-**Pulled:** 2026-12-04 — Red, by hand after the simplification pass. Dropping `Kind` from both forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` with `Heredoc.Kind is exercised by no shipped table, so it is dead code`, and `TestNodeTypeReportsAnnouncementsAndBodies` at the body's newline (`("", true)`, want `heredoc`); the `BracketGroup` field test stayed green. Dropped from the `<<-` form alone, the field test stayed green, as the brief says. Restored from a file copy; `cmp` clean.
+@alarm-hash: 58a5a5b743fa36c9
+@alarm-red: TestNodeTypeReportsAnnouncementsAndBodies, TestEveryFieldOfHeredocIsLiveSomewhere
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `Kind` from both heredoc forms failed `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestNodeTypeReportsAnnouncementsAndBodies`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `Kind` from both forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` with `Heredoc.Kind is exercised by no shipped table, so it is dead code`, and `TestNodeTypeReportsAnnouncementsAndBodies` at the body's newline (`("", true)`, want `heredoc`); the `BracketGroup` field test stayed green. Dropped from the `<<-` form alone, the field test stayed green, as the brief says. Restored from a file copy; `cmp` clean.
 **Alarm:** 11
 
 ## Test: Lua long brackets at every level
@@ -168,7 +176,9 @@ is not an interpolation opener
 **Alarm:** 5
 **Fire alarm:** turn the long-string group back into the literal `[[`/`]]` group. Red: the level-1 string cases, `[=[` read as two index brackets.
 **Inject:** sdom/lang.go:LangLua
-**Pulled:** 2026-09-25 — rang: the two level-1 string cases (`[] [] | ] ] |`; the `end` still reaches its `if`, now by the parent rule through two unclosed index brackets).
+@alarm-hash: 8b5f2b1e8731a025
+@alarm-red: TestLuaLongBracketsAtEveryLevel, TestEveryShippedStringFormIsLabelled
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: replacing Lua's long-string pattern group with a literal two-bracket group failed `TestLuaLongBracketsAtEveryLevel`, `TestEveryShippedStringFormIsLabelled`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — rang: the two level-1 string cases (`[] [] | ] ] |`; the `end` still reaches its `if`, now by the parent rule through two unclosed index brackets).
 
 ## Test: Lua long brackets at every level — the block comment
 **Purpose:** R361 — the block comment takes every level too
@@ -179,7 +189,9 @@ is not an interpolation opener
 **Alarm:** 6
 **Fire alarm:** turn the block-comment group back into the literal `--[[`/`]]` group. Red: the comment cases, `--[=[` read as a line comment and the `end` on its next line closing the function.
 **Inject:** sdom/lang.go:LangLua
-**Pulled:** 2026-09-25 — rang: both comment cases; the function closed on the commented `end` and the real one was left unpaired.
+@alarm-hash: 8b5f2b1e8731a025
+@alarm-red: TestLuaLongBracketsAtEveryLevel
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: replacing Lua's block-comment pattern group with a literal one failed `TestLuaLongBracketsAtEveryLevel`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-25 — rang: both comment cases; the function closed on the commented `end` and the real one was left unpaired.
 
 
 ## Test: a JavaScript regex literal is a raw group
@@ -191,9 +203,9 @@ is not an interpolation opener
 **Alarm:** 7
 **Fire alarm:** drop the regex-literal group from `jsGroups`. Red: the first source leaves `(` unclosed and `f` at depth 1, the second opens a line comment at `//`, the fourth opens a string at `'`.
 **Inject:** sdom/lang.go:jsGroups
-@alarm-hash: 7c9f4f08e82d5e2c
-**Pulled:** 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. The first regex source leaves a group open, and the keyword, URL and class cases fail; the ark TypeScript tests fail too.
-*Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: this test on four of its six sources (`/^rgba?\(` left `(` unclosed, `https:\/\/` opened a line comment, `[/]` read as a code bracket, `/'/` opened a string), R121's field test (`BeforeOpenSkipsSpace` and `LineBound` live in no shipped table), and both TypeScript tests reading `appearance.ts`. — and the site has since moved, so this is history rather than a record.*
+@alarm-hash: e638736e2f0dfa92
+@alarm-red: TestAJavaScriptRegexLiteralIsARawGroup, TestAJavaScriptRegexOpensAfterAKeyword, TestEveryShippedStringFormIsLabelled, TestInterpolationInsideAStringIsCode, TestArkInjectSitesAreEachFoundOnce, TestTypeScriptOverArkAgainstAnIndependentCount
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing the regex-literal group from `jsGroups`, its class group left in place failed `TestAJavaScriptRegexLiteralIsARawGroup`, `TestAJavaScriptRegexOpensAfterAKeyword`, `TestEveryShippedStringFormIsLabelled`, `TestInterpolationInsideAStringIsCode`, `TestArkInjectSitesAreEachFoundOnce`, `TestTypeScriptOverArkAgainstAnIndependentCount`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. The first regex source leaves a group open, and the keyword, URL and class cases fail; the ark TypeScript tests fail too. *Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: this test on four of its six sources (`/^rgba?\(` left `(` unclosed, `https:\/\/` opened a line comment, `[/]` read as a code bracket, `/'/` opened a string), R121's field test (`BeforeOpenSkipsSpace` and `LineBound` live in no shipped table), and both TypeScript tests reading `appearance.ts`. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: a JavaScript regex opens after a keyword
 **Purpose:** R459 — a slash opens a regex after punctuation or a keyword, read as a whole token, and divides after a name, a member or a number
@@ -216,8 +228,9 @@ is not an interpolation opener
 **Alarm:** 51
 **Fire alarm:** clear `LineBound` on the quote groups in `jsGroups`. Red: the apostrophe pairs with the quote on the next line. Only that case shows it: a quote left open to the end of input demotes either way.
 **Inject:** sdom/lang.go:jsGroups
-@alarm-hash: 7c9f4f08e82d5e2c
-**Pulled:** 2026-12-14 — rang: TestAJavaScriptQuoteIsLineBound at `x = it's (1)\nf('y')` -- the apostrophe paired with the quote on the next line. The cases ending at end of input could not ring: an unclosed quote demotes there either way.
+@alarm-hash: e638736e2f0dfa92
+@alarm-red: TestAJavaScriptQuoteIsLineBound
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `LineBound` from the two quote groups in `jsGroups` failed `TestAJavaScriptQuoteIsLineBound`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang: TestAJavaScriptQuoteIsLineBound at `x = it's (1)\nf('y')` -- the apostrophe paired with the quote on the next line. The cases ending at end of input could not ring: an unclosed quote demotes there either way.
 
 ## Test: JavaScript reads JSX
 **Purpose:** R468 — an element opens where an operand starts, pairs or self-closes, reads attribute values and spreads in its head and any text among its children, with braces and child elements its only hatches; a `<` that starts no operand, or no tag, is text
@@ -228,8 +241,9 @@ is not an interpolation opener
 **Alarm:** 52
 **Fire alarm:** return no groups from `jsx`. Red: every element case is text, the apostrophes demote, and `/* no */` opens a comment.
 **Inject:** sdom/lang.go:jsx
-@alarm-hash: 902a19211c01c0ec
-**Pulled:** 2026-12-14 — rang: TestJavaScriptReadsJSX, TestTypeScriptHasNoJSXAndTSXDoes, TestTSXDeclsReadsAComponentsChildrenAsText and TestEveryFieldOfBracketGroupIsLiveSomewhere.
+@alarm-hash: a5ce16dc6cef3cf0
+@alarm-red: TestJavaScriptReadsJSX, TestTypeScriptHasNoJSXAndTSXDoes, TestEveryShippedStringFormIsLabelled, TestInterpolationInsideAStringIsCode, TestTSXDeclsReadsAComponentsChildrenAsText, TestEveryFieldOfBracketGroupIsLiveSomewhere
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: making `jsx()` return nil failed `TestJavaScriptReadsJSX`, `TestTypeScriptHasNoJSXAndTSXDoes`, `TestEveryShippedStringFormIsLabelled`, `TestInterpolationInsideAStringIsCode`, `TestTSXDeclsReadsAComponentsChildrenAsText`, `TestEveryFieldOfBracketGroupIsLiveSomewhere`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang: TestJavaScriptReadsJSX, TestTypeScriptHasNoJSXAndTSXDoes, TestTSXDeclsReadsAComponentsChildrenAsText and TestEveryFieldOfBracketGroupIsLiveSomewhere.
 
 ## Test: TypeScript has no JSX and TSX does
 **Purpose:** R469 — `LangTypeScript` reads no JSX, so a cast or generic stays text; `LangTSX` reads it as JavaScript does, and only the JSX tables carry the element groups
@@ -242,3 +256,59 @@ is not an interpolation opener
 **Inject:** sdom/lang.go:LangTypeScript
 @alarm-hash: e942ac94d13437fe
 **Pulled:** 2026-12-14 — rang: TestTypeScriptHasNoJSXAndTSXDoes ("<Foo>bar;", "typescript: carries ELEMENT true, want false") and TestTSXDeclsReadsAComponentsChildrenAsText ("typescript found n").
+
+## Test: every shipped string form is labelled
+**Purpose:** R472, R473 — a layer above tells a string and a regex from code by the opener's label
+**Input:** for every shipped table, each literal form it reads, parsed: quotes, Go's raw string and rune, Lua's long brackets, Python's plain and f-string forms, the template literal, a JSX attribute value in quotes, a regex after `=`; and one code bracket per table. The regex class is read from the table by its name
+**Expected:** the opener the parse emitted resolves through `GroupFor` to a group whose `Kind` is `string`, `regex` for the regex literal and its class, and empty for the code bracket
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Tests:** TestEveryShippedStringFormIsLabelled
+**Alarm:** 54
+**Fire alarm:** drop `Kind` from `LangGo`'s rune group. Red: `go: "'x'" opener "'" has kind "", want "string"`, and the restricted-group guard beside it.
+**Inject:** sdom/lang.go:LangGo
+@alarm-hash: ebbb69fcecfdee39
+@alarm-red: TestEveryShippedStringFormIsLabelled, TestEveryRestrictedShippedGroupCarriesAKind
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: dropping `Kind` from Go's rune group in `LangGo` failed `TestEveryShippedStringFormIsLabelled`, `TestEveryRestrictedShippedGroupCarriesAKind`. Restored from a file copy; `cmp` clean.
+
+## Test: an interpolation inside a string is code
+**Purpose:** R474 — a text is classified by its innermost enclosing group, so an interpolation's interior is code and a string inside it a string again
+**Input:** a JavaScript template literal holding `${b("c")}`, the same in an HTML script, a Python f-string holding `{b}`, a JSX `b={c}`; a regex with a character class, and a `[` in code at top level and inside parentheses
+**Expected:** each text's `Enclosing` opener is the one named, and its group through `GroupOf` has `Kind` `string` for literal text and empty for the interpolation; the class is `regex` and the code `[` has no label
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Tests:** TestInterpolationInsideAStringIsCode
+**Alarm:** 55
+**Fire alarm:** label `jsGroups`' interpolation group a string. Red: `text "b" is in a group of kind "string", want ""`, for the JavaScript case only.
+**Inject:** sdom/lang.go:jsGroups
+@alarm-hash: e638736e2f0dfa92
+@alarm-red: TestInterpolationInsideAStringIsCode
+**Pulled:** 2026-12-16 — rang, re-pulled after the test was rewritten to read through `GroupOf`, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`; a second break in the same pull, making `reads` ignore `parentAllowed`, failed it too, on the code bracket read as the regex class. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`. Restored from a file copy; `cmp` clean.
+
+## Test: every restricted shipped group carries a kind
+**Purpose:** R475 — a literal form cannot ship unlabelled
+**Input:** every group of every shipped table
+**Expected:** each parse-restricted group has a non-empty `Kind`, except `LangHTML`'s `<style`, which is matched exactly once
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Tests:** TestEveryRestrictedShippedGroupCarriesAKind
+**Alarm:** 56
+**Fire alarm:** drop `Kind` from `LangLua`'s long-bracket string. Red: `lua: restricted group 2 … carries no Kind`, and the form test beside it.
+**Inject:** sdom/lang.go:LangLua
+@alarm-hash: 8b5f2b1e8731a025
+@alarm-red: TestEveryShippedStringFormIsLabelled, TestEveryRestrictedShippedGroupCarriesAKind
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: dropping `Kind` from Lua's long-bracket string group failed `TestEveryRestrictedShippedGroupCarriesAKind`, `TestEveryShippedStringFormIsLabelled`. Restored from a file copy; `cmp` clean.
+
+## Test: GroupOf resolves a marker with what encloses it
+**Purpose:** R476, R477 — the context answers which group read a marker where the bytes alone do not say
+**Input:** `LangJavaScript` over a regex with a character class, a self-closing element and a paired one; `LangShell` over an `if` with its separator and over a heredoc
+**Expected:** `GroupFor` answers the code bracket for the class's bytes and `GroupOf` the regex class, for the class's opener and its closer; a text answers no group; each element resolves to the form its closer closes; a separator answers its opener's group; a heredoc body's opener answers none
+**Refs:** crc-BracketContext.md, seq-pair.md#2.3b
+**Code:** sdom/lang_test.go
+**Tests:** TestGroupOfResolvesAMarkerWithWhatEnclosesIt
+**Alarm:** 57
+**Fire alarm:** drop the settling of a paired opener's group in `rebuild`. Red: the self-closing element resolves to the paired form, `want the form closing on "/>"`.
+**Inject:** sdom/context.go:BracketContext.rebuild
+@alarm-hash: 5120f1e6979a024a
+@alarm-red: TestGroupOfResolvesAMarkerWithWhatEnclosesIt
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: deleting the first `settle` call in `rebuild` failed `TestGroupOfResolvesAMarkerWithWhatEnclosesIt` alone, on the element form that closes on a slash. Restored from a file copy; `cmp` clean.

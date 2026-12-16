@@ -156,7 +156,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   specs/document.md and add a requirement for it (this gap ADDS a requirement rather than
   editing one — R38 stays true, it is merely not the whole story), then rewrite `nest()` to
   stop faking the shift, and correct the carve's test-4 wording at its source.
-- [ ] O10: A `test-*.md` entry can specify a test that no longer exists in the code, and nothing
+- [x] O10: A `test-*.md` entry can specify a test that no longer exists in the code, and nothing
   detects it. Artifact checkboxes are per FILE, so `sdom/roundtrip_test.go` stayed checked while
   one of the tests the design specifies for it was gone; `validate` stayed green, requirement
   coverage stayed green, and the alarm anchored to that test had nothing to ring. Measured
@@ -309,7 +309,7 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
   than 2.3×), or move `separators` to a side map, since `LangGo` produces **zero** separators
   and pays 24 bytes an entry for them regardless. Measure before optimising; 1 MB of index for
   100 KB of source is not a constraint mini-spec or microfts2 will feel.
-- [ ] O23: An alarm's `**Fire alarm:**` prose can go stale without the census noticing, because
+- [x] O23: An alarm's `**Fire alarm:**` prose can go stale without the census noticing, because
   the census compares the `**Pulled:**` date against the date git last changed the `**Inject:**`
   symbol — it tracks whether the *code* moved, never whether the *prediction* is still true.
   Measured 2026-09-01 while re-pulling for an unrelated rename: [test-BracketContext.md#1](test-BracketContext.md#1) says
@@ -404,3 +404,6 @@ Source: [carves/done/simple-dom.md](../carves/done/simple-dom.md), part `#1`.
 - [ ] O34: 73 pulled alarm records carry no `@alarm-hash:` fingerprint, so the census still compares them by date and cannot see a change made the same day as their pull — the blind spot `O20` recorded, closed in the tool by fingerprints but not yet in these records. Measured 2026-12-14 by running `minispec update adopt-fingerprints` in a scratch clone: 72 adopt, their code unmoved since the pull was committed, and the census then reports one record without a fingerprint. That one is [test-roundtrip.md#2](test-roundtrip.md#2), which cannot resolve because its entry carries `**Pulled:**` twice (line 73); repair the entry, then adopt or re-pull it. The census also skips eight lines — unclosed fences at `test-BracketContext.md:315`, `test-BracketParser.md:187` and `test-Markdown.md:73`, and malformed entries at `test-Stencil.md:50` and `test-roundtrip.md:48` — so an alarm behind them is in none of these counts.
 - T25: R372 retired by R458 (2026-12-14 #55: BeforeOpenSkipsSpace reads a token, not a rune)
 - T26: R375 retired by R459 (2026-12-14 #55: the regex rule reads keywords too)
+- [ ] O35: `goListRe` (`sdom/schema/golang.go`) misreads a grouped declaration's members wherever a member is not followed by `=` or a letter. It requires `[ \t]*(?:=|[\pL_])` after the name list, and the engine meets that by giving back the name's last letter as the "type". Measured 2026-12-14, both in a probe and on ark's `db.go`. A bare `iota` name loses its last byte (`ActionDefer` is carved as `ActionDefe`, `tmpPhaseTags` as `tmpPhaseTag`; 6 names in today's `db.go`, 4 of them already at `7384017`). A one-letter bare name (`B`) is missed. A pointer-typed spec (`p *int`) is missed. A wrapped value's continuation line (`bar` under `x = foo +`) becomes a declaration named `ba`. Documents still round-trip; declaration names are wrong, and mini-spec's census finds sites by them. Found while answering mini-spec's `sdom-schema-go-quadratic` (#56).
+- [ ] O36: `LangShell` reads a command substitution inside double quotes as string text: its `"` group has an empty `AllowedInner`, so `"$(cmd)"` and a backquoted command there hold no code for a layer above, and a symbol used only inside one is read as a mention in a string. Found 2026-12-16 while labelling string groups (R472). A repair gives the `"` group hatches for `$(` and the backquote, the template-literal shape, with a test design per form.
+- [ ] O37: The context's own pairing still resolves an opener by its bytes (`groupsOf`, and the text lookup in `enclosingCloses`), not through the group `GroupOf` derives (R476, R477). It is right today because the shipped groups sharing bytes share a closer or differ only by demotion (R471), but a table whose same-bytes groups close differently in different parents would pair wrongly. `GroupOf` also chooses among candidates without the flanking rules (`BeforeOpen`, `AfterOpen`, `LineHead`), which need the source: two admissible groups on the same bytes told apart only by flanking resolve to the first. Found 2026-12-16; no shipped table is affected.

@@ -10,9 +10,9 @@
 **Alarm:** 1
 **Fire alarm:** remove the regex-literal group from `jsGroups`. This is the real defect the work began with: `/^rgba?\(` on `appearance.ts` line 11 leaves a paren open to the end of the file. Red: `appearanceForColor` found 0 times, and the other three still once each.
 **Inject:** sdom/lang.go:jsGroups
-@alarm-hash: 7c9f4f08e82d5e2c
-**Pulled:** 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. Without the regex-literal group TestArkInjectSitesAreEachFoundOnce failed, alongside the JavaScript regex tests.
-*Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: `appearance.ts: appearanceForColor declared 0 times at top level, want 1`, the other three found once each, as predicted; the ark census also reported `appearance.ts` with a group left open at line 11. — and the site has since moved, so this is history rather than a record.*
+@alarm-hash: e638736e2f0dfa92
+@alarm-red: TestAJavaScriptRegexLiteralIsARawGroup, TestAJavaScriptRegexOpensAfterAKeyword, TestEveryShippedStringFormIsLabelled, TestInterpolationInsideAStringIsCode, TestArkInjectSitesAreEachFoundOnce, TestTypeScriptOverArkAgainstAnIndependentCount
+**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing the regex-literal group from `jsGroups` failed `TestArkInjectSitesAreEachFoundOnce`, `TestTypeScriptOverArkAgainstAnIndependentCount`, `TestAJavaScriptRegexLiteralIsARawGroup`, `TestAJavaScriptRegexOpensAfterAKeyword`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang, the group now in `jsGroups` after #55 built the table there. Without the regex-literal group TestArkInjectSitesAreEachFoundOnce failed, alongside the JavaScript regex tests. *Pulled at `sdom/lang.go:LangJavaScript` — 2026-12-01 — rang: `appearance.ts: appearanceForColor declared 0 times at top level, want 1`, the other three found once each, as predicted; the ark census also reported `appearance.ts` with a group left open at line 11. — and the site has since moved, so this is history rather than a record.*
 
 ## Test: top-level shapes
 **Purpose:** R376, R379, R386 — every keyword, behind every modifier, and the forms that declare nothing

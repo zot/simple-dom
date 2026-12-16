@@ -177,7 +177,7 @@ var LangIni = sdom.BracketLang{
 	Comment: sdom.CommentStyle{Prefix: "; ", Suffix: "\n", Kind: "comment"},
 	Brackets: []sdom.BracketGroup{
 		{Open: []string{";"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
-		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
+		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
 		{Open: []string{"["}, Close: "]"},
 	},
 }

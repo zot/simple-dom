@@ -300,3 +300,206 @@ func TestTypeScriptHasNoJSXAndTSXDoes(t *testing.T) {
 		}
 	}
 }
+
+// everyShippedLang is every table this package exports, Python's through its IndentLang.
+func everyShippedLang() map[string]*BracketLang {
+	return map[string]*BracketLang{
+		"go": &LangGo, "shell": &LangShell, "pascal": &LangPascal, "js": &LangJavaScript,
+		"ts": &LangTypeScript, "tsx": &LangTSX, "html": &LangHTML, "lua": &LangLua,
+		"python": &LangPython.BracketLang,
+	}
+}
+
+// kindOf is the label a layer above reads from a marker it holds: the Kind of the group
+// its bytes resolve to through GroupFor.
+func kindOf(lang *BracketLang, n Node) string {
+	s, _ := n.Render()
+	if g := lang.GroupFor(s); g != nil {
+		return g.Kind
+	}
+	return ""
+}
+
+// findText is the first Text in d whose bytes are text, or nil.
+func findText(d *Doc, text string) *Text {
+	for _, n := range d.Nodes() {
+		if tx, ok := n.(*Text); ok && renderText(tx) == text {
+			return tx
+		}
+	}
+	return nil
+}
+
+// CRC: crc-BracketLang.md | R472, R473
+// Every literal form a shipped table reads is labelled: a string "string", a regex
+// "regex", and a code bracket nothing. Each source is parsed, so the label is read from
+// the opener the parse emitted, as a consumer reads it.
+func TestEveryShippedStringFormIsLabelled(t *testing.T) {
+	type form struct{ src, opener, kind string }
+	quotes := []form{{`"x"`, `"`, "string"}, {`'x'`, `'`, "string"}}
+	js := append([]form{{"`x`", "`", "string"}, {`a = /x/`, `/`, "regex"}, {`(x)`, `(`, ""}}, quotes...)
+	jsx := append([]form{{`a = <a b="x"/>`, `b="`, "string"}, {`a = <a b='x'/>`, `b='`, "string"}}, js...)
+	cases := map[string][]form{
+		"go":     append([]form{{"`x`", "`", "string"}, {`(x)`, `(`, ""}}, quotes...),
+		"shell":  append([]form{{`(x)`, `(`, ""}}, quotes...),
+		"pascal": {{`'x'`, `'`, "string"}, {`(x)`, `(`, ""}},
+		"js":     jsx,
+		"tsx":    jsx,
+		"ts":     js,
+		"html": {{`<script>"x"</script>`, `"`, "string"}, {`<script>'x'</script>`, `'`, "string"},
+			{"<script>`x`</script>", "`", "string"}, {`<script>(x)</script>`, `(`, ""}},
+		"lua": append([]form{{`[==[x]==]`, `[==[`, "string"}, {`[[x]]`, `[[`, "string"}, {`(x)`, `(`, ""}}, quotes...),
+		"python": append([]form{{`f"x"`, `f"`, "string"}, {`f'x'`, `f'`, "string"},
+			{`f"""x"""`, `f"""`, "string"}, {`f'''x'''`, `f'''`, "string"},
+			{`"""x"""`, `"""`, "string"}, {`'''x'''`, `'''`, "string"}, {`(x)`, `(`, ""}}, quotes...),
+	}
+	langs := everyShippedLang()
+	for name, lang := range langs {
+		if len(cases[name]) == 0 {
+			t.Errorf("%s: no forms listed", name)
+		}
+		for _, c := range cases[name] {
+			d, _ := parse(c.src, 0, lang)
+			var open *Opener
+			for _, n := range d.Nodes() {
+				if o, ok := n.(*Opener); ok && renderText(o) == c.opener {
+					open = o
+					break
+				}
+			}
+			if open == nil {
+				t.Errorf("%s: %q opens no %q: %s", name, c.src, c.opener, stream(d))
+				continue
+			}
+			if got := kindOf(lang, open); got != c.kind {
+				t.Errorf("%s: %q opener %q has kind %q, want %q", name, c.src, c.opener, got, c.kind)
+			}
+		}
+	}
+	// R473: the class shares its bytes with the code bracket, so its label is read from
+	// the table.
+	for _, name := range []string{"js", "ts", "tsx"} {
+		if g := langs[name].groupFor(jsRegexClass); g == nil || g.Kind != "regex" {
+			t.Errorf("%s: the regex character class is %v, want kind regex", name, g)
+		}
+	}
+}
+
+// CRC: crc-BracketLang.md | R474
+// A text is classified by its innermost enclosing group: an interpolation inside a
+// string carries no label, so what it holds is code, and a string inside that is a
+// string again. The group is read through GroupOf, which resolves an opener with what
+// encloses it: a regex's class opens on the code bracket's bytes and is still the class.
+func TestInterpolationInsideAStringIsCode(t *testing.T) {
+	type want struct{ text, opener, kind string }
+	cases := []struct {
+		lang  *BracketLang
+		src   string
+		wants []want
+	}{
+		{&LangJavaScript, "x = `a${b(\"c\")}d`", []want{{"a", "`", "string"}, {"b", "${", ""}, {"c", `"`, "string"}, {"d", "`", "string"}}},
+		{&LangHTML, "<script>x = `a${b}d`</script>", []want{{"a", "`", "string"}, {"b", "${", ""}}},
+		{&LangPython.BracketLang, `f"a{b}c"`, []want{{"a", `f"`, "string"}, {"b", "{", ""}, {"c", `f"`, "string"}}},
+		{&LangJavaScript, `x = <a b={c}/>`, []want{{"c", "b={", ""}}},
+		{&LangJavaScript, `x = /[a-z]/`, []want{{"a-z", "[", "regex"}}},
+		{&LangJavaScript, `x = [a]`, []want{{"a", "[", ""}}},
+		{&LangJavaScript, `x = ([b])`, []want{{"b", "[", ""}}},
+	}
+	for _, c := range cases {
+		d, ctx := parse(c.src, 0, c.lang)
+		for _, w := range c.wants {
+			tx := findText(d, w.text)
+			if tx == nil {
+				t.Errorf("%q: no text %q: %s", c.src, w.text, stream(d))
+				continue
+			}
+			enc := ctx.Enclosing(tx)
+			if enc == nil {
+				t.Errorf("%q: text %q has no enclosing group: %s", c.src, w.text, stream(d))
+				continue
+			}
+			if got := renderText(enc); got != w.opener {
+				t.Errorf("%q: text %q is enclosed by %q, want %q", c.src, w.text, got, w.opener)
+			}
+			if g := ctx.GroupOf(enc); g == nil || g.Kind != w.kind {
+				t.Errorf("%q: text %q is in group %v, want kind %q", c.src, w.text, g, w.kind)
+			}
+		}
+	}
+}
+
+// CRC: crc-BracketContext.md | R476, R477
+// GroupOf answers the group that read a marker, where GroupFor has only the bytes: the
+// closer says which of two forms an element is, a closer and a separator answer their
+// opener's group, and a text or a heredoc body's opener answers none.
+func TestGroupOfResolvesAMarkerWithWhatEnclosesIt(t *testing.T) {
+	first := func(d *Doc, want func(Node) bool) Node {
+		for _, n := range d.Nodes() {
+			if want(n) {
+				return n
+			}
+		}
+		t.Fatalf("no such node: %s", stream(d))
+		return nil
+	}
+	isOpener := func(n Node) bool { _, ok := n.(*Opener); return ok }
+
+	// The bytes alone name the code bracket; in a regex the table admits only the class.
+	d, ctx := parse(`x = /[a-z]/`, 0, &LangJavaScript)
+	class := ctx.Enclosing(findText(d, "a-z"))
+	if g := LangJavaScript.GroupFor("["); g == nil || g.Kind != "" {
+		t.Errorf("GroupFor resolves the bytes to %v, want the code bracket", g)
+	}
+	if g := ctx.GroupOf(class); g == nil || g.Kind != "regex" {
+		t.Errorf("the class resolves to %v, want the regex class", g)
+	}
+	if g := ctx.GroupOf(ctx.Closer(class)); g == nil || g.Kind != "regex" {
+		t.Errorf("the class's closer resolves to %v, want the regex class", g)
+	}
+	if g := ctx.GroupOf(findText(d, "a-z")); g != nil {
+		t.Errorf("a text resolves to %v, want no group", g)
+	}
+
+	// Two forms open on an element's tag, and the closer says which read it.
+	for src, closer := range map[string]string{`x = <a b="c"/>`: "/>", `x = <a>t</a>`: ""} {
+		d, ctx := parse(src, 0, &LangJavaScript)
+		if g := ctx.GroupOf(first(d, isOpener)); g == nil || g.Name != "ELEMENT" || g.Close != closer {
+			t.Errorf("%q: the element resolves to %v, want the form closing on %q", src, g, closer)
+		}
+	}
+
+	// A separator answers its opener's group, and a heredoc body's opener none.
+	d, ctx = parse("if a; then b; fi\n", 0, &LangShell)
+	sep := first(d, func(n Node) bool { _, ok := n.(*Separator); return ok })
+	if g := ctx.GroupOf(sep); g == nil || g.Close != "fi" {
+		t.Errorf("the separator resolves to %v, want the if group", g)
+	}
+	d, ctx = parse("cat <<EOF\nx\nEOF\n", 0, &LangShell)
+	if g := ctx.GroupOf(first(d, isOpener)); g != nil {
+		t.Errorf("a heredoc body's opener resolves to %v, want no group", g)
+	}
+}
+
+// CRC: crc-BracketLang.md | R475
+// No literal form ships unlabelled: every parse-restricted group in every shipped table
+// carries a Kind. HTML's <style is the one exception, a stylesheet and no literal, and
+// it must still be there to be excepted.
+func TestEveryRestrictedShippedGroupCarriesAKind(t *testing.T) {
+	excepted := 0
+	for name, lang := range everyShippedLang() {
+		for i := range lang.Brackets {
+			g := &lang.Brackets[i]
+			if !g.Restricted() || g.Kind != "" {
+				continue
+			}
+			if name == "html" && g.named("<style") {
+				excepted++
+				continue
+			}
+			t.Errorf("%s: restricted group %d (%v %s %s) carries no Kind", name, i, g.Open, g.OpenRegex, g.Name)
+		}
+	}
+	if excepted != 1 {
+		t.Errorf("the <style exception matched %d groups, want 1", excepted)
+	}
+}

@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R406, R415, R423-427, R445, R446, R454, R459-461, R465, R468, R469
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R406, R415, R423-427, R445, R446, R454, R459-461, R465, R468, R469, R472-475
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -42,6 +42,16 @@ adding an entry, not writing code.
   `// ` a writer wants where the group's opener is `//`. Its `Kind` must equal the
   recognizing group's, guarded by a test per shipped language, never a runtime check;
   a language with several comment forms designates one.)*
+- **Every literal group in a shipped table is labelled** (R472-475): strings `"string"`
+  — quotes, raw strings, Go's rune, Lua's long bracket, Python's plain and f-string
+  groups, the template literal, quoted JSX attribute values — and JavaScript's regex
+  literal and its class `"regex"`; comments `"comment"`, heredoc forms `"heredoc"`. An
+  interpolation group carries none, its interior being code, so a layer above
+  classifies a text by its **innermost** enclosing group's `Kind`. Every restricted
+  group in these tables carries a label except `LangHTML`'s `<style`. The labels are
+  table data: no code here reads them. The regex class opens on `[`, the code bracket's
+  bytes, which `GroupFor` cannot tell apart; a layer above reads the label through
+  `BracketContext.GroupOf`, which resolves an opener with what encloses it (R476)
 - **No indent parameters and no flag.** A language needing indent scope is a type
   that **embeds** `BracketLang` and adds what it needs, and *the type is the
   flag* — so a brace language carries no indent parameters rather than

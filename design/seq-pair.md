@@ -55,6 +55,14 @@ checked rather than believed.
                 both ways
         2.3a.3. Inside a body only a closer agreeing with that announcement, under the
                 form whose `OpenRegex` matches its text whole, is a marker; it pops the body
+   2.3b. Each opener's group is derived as it is met, from what encloses it (R476, R477)
+        2.3b.1. The candidates are the enclosing body's hatches where that body is
+                restricted in its present phase, and otherwise every group whose
+                `AllowedParent` admits the enclosing group, in table order
+        2.3b.2. Of those opening on the opener's bytes, the first that does not demote is
+                recorded, or the first at all
+        2.3b.3. When the opener is paired, the group is settled again: the first candidate
+                whose closer this is
    2.4. No index is consulted anywhere in this, which is what makes the answer
         independent of the one it checks
    2.5. It must agree with what the context reports. **That is the point** — an

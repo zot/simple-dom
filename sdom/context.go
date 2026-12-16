@@ -70,6 +70,10 @@ type BracketInfo struct {
 	body         *Opener
 	announcement *Announcement
 
+	// R476: the group that read an opener, derived by the walk from the table and
+	// what encloses the opener. Nil for a heredoc body's opener, which no group reads.
+	group *BracketGroup
+
 	// R126, R127, R197: the names a declaration keyword declares — one for a plain
 	// declaration, several for a group. FILLED IN by a schema, because filling it in
 	// means knowing what announces a declaration, and wiped by any rebuild, because
@@ -243,6 +247,108 @@ func (bc *BracketContext) Enclosing(n Node) Node {
 	return bc.info[n].enclosing
 }
 
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3b | R476, R477
+//
+// GroupOf returns the group that read n: an opener's own, and for a closer or a
+// separator its opener's; nil for any other node and for a heredoc body's opener. It
+// answers what BracketLang.GroupFor cannot, since that is given only the bytes: where
+// two groups open on the same bytes — JavaScript's `[` is a code bracket, and a regex's
+// character class inside a regex — this is the one the table admits where the opener
+// stands. A layer above classifying a text asks GroupOf(Enclosing(text)).
+func (bc *BracketContext) GroupOf(n Node) *BracketGroup {
+	bc.refresh()
+	i := bc.info[n]
+	if _, ok := n.(*Opener); !ok && i.opener != nil {
+		return bc.info[i.opener].group
+	}
+	return i.group
+}
+
+// CRC: crc-BracketContext.md | Seq: seq-pair.md#2.3b | R476, R477
+//
+// reads derives the group that read opener m, which enclosing encloses (nil at top
+// level), by the parse's own rule (R66, R461, R464): the candidates are the enclosing
+// body's hatches where it is restricted in its present phase, and otherwise every group
+// whose AllowedParent admits the enclosing group, in table order. Of those that open on
+// m's bytes, the group is the first whose closer c is; with no closer yet, the first
+// that does not demote, since a demoting group never closed left no opener behind. It
+// falls back to the first that opens.
+func (bc *BracketContext) reads(m, enclosing *Opener, c *Closer) *BracketGroup {
+	var eg *BracketGroup
+	if enclosing != nil {
+		eg = bc.info[enclosing].group
+	}
+	var first, found *BracketGroup
+	try := func(i int) bool {
+		g := &bc.lang.Brackets[i]
+		if !bc.opensOn(i, m.text) {
+			return false
+		}
+		if first == nil {
+			first = g
+		}
+		if c == nil {
+			if !g.DemoteUnclosed {
+				found = g
+			}
+		} else if bc.closesAs(g, m.text, c.text) && (g.RequiredSeparator == "" || bc.separated(g, m)) {
+			found = g
+		}
+		return found != nil
+	}
+	var hatches []int
+	var restricted bool
+	if eg != nil {
+		slot := bc.slot(eg)
+		if eg.RequiredSeparator != "" && bc.separated(eg, enclosing) {
+			hatches, restricted = bc.pats.sepInner[slot], eg.SeparatedInner != nil
+		} else {
+			hatches, restricted = bc.pats.inner[slot], eg.Restricted()
+		}
+	}
+	if restricted {
+		for _, i := range hatches {
+			if try(i) {
+				return found
+			}
+		}
+		return first
+	}
+	// An enclosing opener no group read admits every group: nothing is known of it.
+	admitsAll := enclosing != nil && eg == nil
+	for i := range bc.lang.Brackets {
+		if admitsAll || bc.lang.Brackets[i].parentAllowed(eg) {
+			if try(i) {
+				return found
+			}
+		}
+	}
+	return first
+}
+
+// settle re-derives a paired opener's group now that its closer is known: of two
+// candidates opening on the same bytes, the closer says which one read it.
+func (bc *BracketContext) settle(m *Opener, c *Closer) {
+	enclosing, _ := bc.info[m].enclosing.(*Opener)
+	if g := bc.reads(m, enclosing, c); g != nil {
+		bc.with(m, func(i *BracketInfo) { i.group = g })
+	}
+}
+
+// opensOn reports whether the i-th group opens on text: by a literal opener, or by a
+// whole match of its pattern.
+func (bc *BracketContext) opensOn(i int, text string) bool {
+	if slices.Contains(bc.lang.Brackets[i].Open, text) {
+		return true
+	}
+	re := bc.pats.open[i]
+	if re == nil {
+		return false
+	}
+	loc := re.FindStringIndex(text)
+	return loc != nil && loc[1] == len(text)
+}
+
 // CRC: crc-BracketContext.md | R128
 //
 // ErrDeclarationsStale reports that the document changed structurally since a
@@ -379,6 +485,7 @@ func (bc *BracketContext) rebuild() {
 			if open != nil && bc.closes(open, m) {
 				stack = stack[:len(stack)-1]
 				bc.pair(open, m)
+				bc.settle(open, m)
 			} else if open != nil && bc.rejects(open, m) {
 				// R355: the parse ended the group at a run it rejected, so the
 				// opener leaves the stack here too, unpaired — or every later
@@ -387,6 +494,7 @@ func (bc *BracketContext) rebuild() {
 			} else if j := bc.enclosingCloses(stack, m); j >= 0 {
 				// R357: the parse ended every group above j at this closer (R356).
 				bc.pair(stack[j], m)
+				bc.settle(stack[j], m)
 				stack = stack[:j]
 			}
 		case *Opener:
@@ -399,6 +507,8 @@ func (bc *BracketContext) rebuild() {
 				queue = queue[1:]
 				bc.with(a, func(i *BracketInfo) { i.body = m })
 				bc.with(m, func(i *BracketInfo) { i.announcement = a })
+			} else if g := bc.reads(m, open, nil); g != nil {
+				bc.with(m, func(i *BracketInfo) { i.group = g })
 			}
 		default:
 			// A Separator lands here, and enclose gives it BOTH directions: it
@@ -554,12 +664,7 @@ func (bc *BracketContext) groupsOf(text string) []*BracketGroup {
 	var gs []*BracketGroup
 	for i := range bc.lang.Brackets {
 		g := &bc.lang.Brackets[i]
-		opens := slices.Contains(g.Open, text)
-		if re := bc.pats.open[i]; !opens && re != nil {
-			loc := re.FindStringIndex(text)
-			opens = loc != nil && loc[1] == len(text)
-		}
-		if opens {
+		if bc.opensOn(i, text) {
 			gs = append(gs, g)
 			if !g.DemoteUnclosed {
 				break

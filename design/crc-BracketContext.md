@@ -1,5 +1,5 @@
 # BracketContext
-**Requirements:** R80-86, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392, R411, R417, R418, R463, R464, R471
+**Requirements:** R80-86, R91, R126-128, R152-154, R193-198, R222, R291, R299, R310, R349, R355, R357, R360, R392, R411, R417, R418, R463, R464, R471, R476, R477
 
 The schema's parse context: a concrete type, not an interface. It carries the
 language through the parse and **outlives** it to own the pairing links.
@@ -100,6 +100,14 @@ language through the parse and **outlives** it to own the pairing links.
   builds, uses and exits; microfts2 indexes and searches and caches no slices — so there is
   no lifetime in which aliasing is a hazard, and a copy per call buys nothing. Documented at
   the accessor, not guarded
+
+- **answers which group read a marker**, `GroupOf(n)` (R476, R477): an opener's own, a
+  closer's or separator's opener's, none for any other node or a heredoc body's opener.
+  The walk derives it, since a node holds no group pointer and the bytes alone do not
+  say: candidates are the enclosing body's hatches where restricted, else every group
+  its `AllowedParent` admits, and the closer settles which of several read it.
+  `BracketLang.GroupFor` has only the bytes and cannot tell a regex's class from the
+  code bracket; the pairing itself still resolves by bytes (see gap `O37`)
 
 ## Collaborators
 - Doc: supplies the nodes and the generation this stamps against

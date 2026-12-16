@@ -1,6 +1,6 @@
 package sdom
 
-// CRC: crc-BracketLang.md | R121, R70
+// CRC: crc-BracketLang.md | R121, R70, R472-R475
 //
 // The shipped tables have TWO jobs. They cover the mechanism — between them every
 // field of BracketGroup is live, so no mode is dead code and the recognition count
@@ -12,6 +12,13 @@ package sdom
 // Within a language, groups are listed so that a multi-character marker precedes
 // any group whose marker is a prefix of it — "/*" before a bare "/", "(*" before
 // "(" — because the first match wins.
+//
+// R472-R475: every literal group says what it is — a string "string", JavaScript's
+// regex and its class "regex", beside "comment" and "heredoc" — and an interpolation
+// group says nothing, its interior being code. The labels are for a layer above, which
+// classifies a text by its innermost enclosing group; nothing here reads them. A regex's
+// class opens on the code bracket's bytes, so the group is read through the context's
+// GroupOf, which resolves an opener with what encloses it, and not through GroupFor.
 
 // CRC: crc-BracketLang.md | R59, R62, R121
 // LangGo exercises code brackets, both comment forms, a string with an escape,
@@ -19,9 +26,9 @@ package sdom
 var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
 	{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment"},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"`"}, Close: "`", AllowedInner: []string{}},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{"`"}, Close: "`", AllowedInner: []string{}, Kind: "string"},
 	{Open: []string{"{"}, Close: "}"},
 	{Open: []string{"("}, Close: ")"},
 	{Open: []string{"["}, Close: "]"},
@@ -39,8 +46,8 @@ var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets
 // first, though nothing rests on it: a - cannot begin a delimiter.
 var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, BeforeOpen: `[\s;&|()<>]`, Kind: "comment"},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}, Kind: "string"},
 	{Open: []string{"if"}, Separators: []string{"then", "elif", "else"}, Close: "fi"},
 	{Open: []string{"while", "until"}, Separators: []string{"do"}, Close: "done"},
 	{Open: []string{"for"}, Separators: []string{"in", "do"}, Close: "done"},
@@ -58,7 +65,7 @@ var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Bracke
 var LangPascal = BracketLang{Comment: CommentStyle{"(* ", " *)", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"(*"}, Close: "*)", AllowedInner: []string{}, Kind: "comment"},
 	{Open: []string{"{"}, Close: "}", AllowedInner: []string{}, Kind: "comment"},
-	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}},
+	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}, Kind: "string"},
 	{Open: []string{"begin"}, Close: "end"},
 	{Open: []string{"("}, Close: ")"},
 	{Open: []string{"["}, Close: "]"},
@@ -101,12 +108,12 @@ func jsGroups(withJSX bool) []BracketGroup {
 		{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
 		{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment"},
 		{Open: []string{"/"}, Close: "/", Escape: `\`, AllowedInner: []string{jsRegexClass},
-			BeforeOpen: jsOperandStart, BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true},
-		{OpenRegex: jsRegexClass, Close: "]", Escape: `\`, AllowedInner: []string{}, AllowedParent: []string{"/"}},
+			BeforeOpen: jsOperandStart, BeforeOpenSkipsSpace: true, DemoteUnclosed: true, LineBound: true, Kind: "regex"},
+		{OpenRegex: jsRegexClass, Close: "]", Escape: `\`, AllowedInner: []string{}, AllowedParent: []string{"/"}, Kind: "regex"},
 		{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
-		{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}},
-		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true},
-		{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true},
+		{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}, Kind: "string"},
+		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true, Kind: "string"},
+		{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, DemoteUnclosed: true, LineBound: true, Kind: "string"},
 		{Open: []string{"{"}, Close: "}"},
 		{Open: []string{"("}, Close: ")"},
 		{Open: []string{"["}, Close: "]"},
@@ -146,8 +153,8 @@ func jsx() []BracketGroup {
 	}
 	gs := append(element("ELEMENT", true), element("CHILD-ELEMENT", false)...)
 	return append(gs,
-		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `"`, Close: `"`, AllowedInner: []string{}, AllowedParent: jsxElements},
-		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `'`, Close: `'`, AllowedInner: []string{}, AllowedParent: jsxElements},
+		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `"`, Close: `"`, AllowedInner: []string{}, AllowedParent: jsxElements, Kind: "string"},
+		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `'`, Close: `'`, AllowedInner: []string{}, AllowedParent: jsxElements, Kind: "string"},
 		BracketGroup{Name: "ATTRIBUTE", OpenRegex: jsxAttr + `\{`, Close: "}", AllowedParent: jsxElements})
 }
 
@@ -194,9 +201,9 @@ var LangHTML = BracketLang{Comment: CommentStyle{"<!-- ", " -->", "comment"}, Br
 	{Open: []string{"//"}, Close: "\n", AllowedInner: []string{}, Kind: "comment", AllowedParent: htmlJS},
 	{Open: []string{"/*"}, Close: "*/", AllowedInner: []string{}, Kind: "comment", AllowedParent: htmlJSOrStyle},
 	{Open: []string{"${"}, Close: "}", AllowedParent: []string{"`"}},
-	{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}, AllowedParent: htmlJS},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle},
-	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle},
+	{Open: []string{"`"}, Close: "`", Escape: `\`, AllowedInner: []string{"${"}, AllowedParent: htmlJS, Kind: "string"},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle, Kind: "string"},
+	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, AllowedParent: htmlJSOrStyle, Kind: "string"},
 	{Open: []string{"{"}, Close: "}", AllowedParent: htmlJS},
 	{Open: []string{"("}, Close: ")", AllowedParent: htmlJS},
 	{Open: []string{"["}, Close: "]", AllowedParent: htmlJS},
@@ -231,9 +238,9 @@ var (
 var LangLua = BracketLang{Comment: CommentStyle{"-- ", "\n", "comment"}, Brackets: []BracketGroup{
 	{OpenRegex: `--\[(?P<eq>=*)\[`, CloseRegex: `\](?P<eq>=*)\]`, AllowedInner: []string{}, Kind: "comment"},
 	{Open: []string{"--"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
-	{OpenRegex: `\[(?P<eq>=*)\[`, CloseRegex: `\](?P<eq>=*)\]`, AllowedInner: []string{}},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
-	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}},
+	{OpenRegex: `\[(?P<eq>=*)\[`, CloseRegex: `\](?P<eq>=*)\]`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, Kind: "string"},
 	{Open: []string{"function", "for", "while"}, Separators: []string{"do"}, Close: "end"},
 	{Open: []string{"if"}, Separators: []string{"elseif", "else", "then"}, Close: "end"},
 	{Open: []string{"repeat"}, Close: "until"},
@@ -267,18 +274,18 @@ var LangPython = IndentLang{
 		{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, Kind: "comment"},
 
 		{Open: []string{`f"""`, `F"""`, `fr"""`, `fR"""`, `Fr"""`, `FR"""`, `rf"""`, `rF"""`, `Rf"""`, `RF"""`},
-			Close: `"""`, Escape: `\`, AllowedInner: []string{"{"}},
+			Close: `"""`, Escape: `\`, AllowedInner: []string{"{"}, Kind: "string"},
 		{Open: []string{"f'''", "F'''", "fr'''", "fR'''", "Fr'''", "FR'''", "rf'''", "rF'''", "Rf'''", "RF'''"},
-			Close: "'''", Escape: `\`, AllowedInner: []string{"{"}},
+			Close: "'''", Escape: `\`, AllowedInner: []string{"{"}, Kind: "string"},
 		{Open: []string{`f"`, `F"`, `fr"`, `fR"`, `Fr"`, `FR"`, `rf"`, `rF"`, `Rf"`, `RF"`},
-			Close: `"`, Escape: `\`, AllowedInner: []string{"{"}},
+			Close: `"`, Escape: `\`, AllowedInner: []string{"{"}, Kind: "string"},
 		{Open: []string{"f'", "F'", "fr'", "fR'", "Fr'", "FR'", "rf'", "rF'", "Rf'", "RF'"},
-			Close: "'", Escape: `\`, AllowedInner: []string{"{"}},
+			Close: "'", Escape: `\`, AllowedInner: []string{"{"}, Kind: "string"},
 
-		{Open: []string{`"""`}, Close: `"""`, Escape: `\`, AllowedInner: []string{}},
-		{Open: []string{"'''"}, Close: "'''", Escape: `\`, AllowedInner: []string{}},
-		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}},
-		{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}},
+		{Open: []string{`"""`}, Close: `"""`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+		{Open: []string{"'''"}, Close: "'''", Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+		{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+		{Open: []string{"'"}, Close: "'", Escape: `\`, AllowedInner: []string{}, Kind: "string"},
 
 		{Open: []string{"("}, Close: ")"},
 		{Open: []string{"["}, Close: "]"},
