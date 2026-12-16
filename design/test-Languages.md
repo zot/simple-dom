@@ -109,9 +109,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop `BeforeOpen` from the `#` group. Red: the four in-word sources open a comment, and `${#x}` leaves `{` unclosed.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 58a5a5b743fa36c9
+@alarm-hash: 72b9a234187a4ca5
 @alarm-red: TestShellCommentOpensOnlyAtTheStartOfAWord
-**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from the shell comment group failed `TestShellCommentOpensOnlyAtTheStartOfAWord`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, re-pulled by hand after #50 added the heredoc forms to `LangShell`. Dropping `BeforeOpen` from the `#` group failed this test on `a#b`, `$#`, `${#x}` (its `}` inside the comment) and `"a"#b`. R121's field test no longer rings: `BeforeOpen` now has other users, JavaScript's regex group among them. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
+**Pulled:** 2026-12-16 — rang, re-pulled after `LangShell` gained the command-substitution group, by a Sonnet agent in the uncommitted checkout: removing `BeforeOpen` from the comment group failed `TestShellCommentOpensOnlyAtTheStartOfAWord`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from the shell comment group failed `TestShellCommentOpensOnlyAtTheStartOfAWord`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, re-pulled by hand after #50 added the heredoc forms to `LangShell`. Dropping `BeforeOpen` from the `#` group failed this test on `a#b`, `$#`, `${#x}` (its `}` inside the comment) and `"a"#b`. R121's field test no longer rings: `BeforeOpen` now has other users, JavaScript's regex group among them. Restored from a file copy; `cmp` clean. *Earlier —* 2026-09-27 — rang: this test on `a#b`, `$#`, `${#x}` (the `}` inside the comment) and `"a"#b`, and R121's field test, `BeforeOpen` live in no shipped table.
 **Alarm:** 3
 
 ## Test: LangShell's heredoc forms
@@ -122,9 +122,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop the tabs from the `<<-` form's closing line, so it closes like `<<`. Red: the `f` case gives its body back, and `\tEND` is code.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 58a5a5b743fa36c9
+@alarm-hash: 72b9a234187a4ca5
 @alarm-red: TestLangShellsHeredocForms, TestAHeredocBodyFollowsItsLineOldestFirst, TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema
-**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: dropping the leading tabs from the dash heredoc form's `CloseRegex` failed `TestLangShellsHeredocForms`, `TestAHeredocBodyFollowsItsLineOldestFirst`, `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping the tabs from the `<<-` form's closing line failed `TestLangShellsHeredocForms` on the `f` case alone, and with it `TestAHeredocBodyFollowsItsLineOldestFirst` on its own `<<-'END'` source (2 unclosed, 1 demoted) and the four-function script (2 unclosed), whose `three` closes on a tab-indented `END`. Restored from a file copy; `cmp` clean.
+**Pulled:** 2026-12-16 — rang, re-pulled after `LangShell` gained the command-substitution group, by a Sonnet agent in the uncommitted checkout: dropping the leading tabs from the `CloseRegex` of the dash heredoc form failed `TestLangShellsHeredocForms` and 2 more. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: dropping the leading tabs from the dash heredoc form's `CloseRegex` failed `TestLangShellsHeredocForms`, `TestAHeredocBodyFollowsItsLineOldestFirst`, `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping the tabs from the `<<-` form's closing line failed `TestLangShellsHeredocForms` on the `f` case alone, and with it `TestAHeredocBodyFollowsItsLineOldestFirst` on its own `<<-'END'` source (2 unclosed, 1 demoted) and the four-function script (2 unclosed), whose `three` closes on a tab-indented `END`. Restored from a file copy; `cmp` clean.
 **Alarm:** 8
 
 ## Test: a here-string announces nothing
@@ -135,9 +135,9 @@ is not an interpolation opener
 **Code:** sdom/lang_test.go
 **Fire alarm:** drop `BeforeOpen` from both of `LangShell`'s forms. Red: each source announces at its second `<`, the line `x` closes a body, and the first loses its string group; the `Heredoc` field test names `BeforeOpen` too.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 58a5a5b743fa36c9
+@alarm-hash: 72b9a234187a4ca5
 @alarm-red: TestAHereStringAnnouncesNothing, TestEveryFieldOfHeredocIsLiveSomewhere
-**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from both heredoc forms failed `TestAHereStringAnnouncesNothing`, `TestEveryFieldOfHeredocIsLiveSomewhere`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `BeforeOpen` from both forms failed `TestAHereStringAnnouncesNothing` on both sources: each announced at its second `<` and the line `x` closed a body (`T"cat <" A"<<\"x\"" O"\n" C"x" T"\n"`, the string group gone), and `TestEveryFieldOfHeredocIsLiveSomewhere` named `Heredoc.BeforeOpen is exercised by no shipped table`. Restored from a file copy; `cmp` clean.
+**Pulled:** 2026-12-16 — rang, re-pulled after `LangShell` gained the command-substitution group, by a Sonnet agent in the uncommitted checkout: removing `BeforeOpen` from both heredoc forms failed `TestAHereStringAnnouncesNothing` and `TestEveryFieldOfHeredocIsLiveSomewhere`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `BeforeOpen` from both heredoc forms failed `TestAHereStringAnnouncesNothing`, `TestEveryFieldOfHeredocIsLiveSomewhere`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `BeforeOpen` from both forms failed `TestAHereStringAnnouncesNothing` on both sources: each announced at its second `<` and the line `x` closed a body (`T"cat <" A"<<\"x\"" O"\n" C"x" T"\n"`, the string group gone), and `TestEveryFieldOfHeredocIsLiveSomewhere` named `Heredoc.BeforeOpen is exercised by no shipped table`. Restored from a file copy; `cmp` clean.
 **Alarm:** 9
 
 ## Test: a heredoc body hides what it holds from the shell schema
@@ -149,9 +149,9 @@ is not an interpolation opener
 **Code:** sdom/schema/declaration_test.go
 **Fire alarm:** drop `Heredocs` from `LangShell`. Red: the apostrophe in the first body opens a string that closes at the quote before `END`, so `two` and `three` are not declared and the `# CRC:` line is no comment; `END'` opens another that closes at `isn't`, which leaves `# not a comment` a comment.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 58a5a5b743fa36c9
-@alarm-red: TestAnAnnouncementAndItsBodyKnowEachOther, TestLangShellsHeredocForms, TestAHeredocBodyFollowsItsLineOldestFirst, TestNothingQueuesOrOpensInsideARestrictedGroup, TestAClosingLineAgreesAndEndsItsLine, TestACommentOnTheAnnouncementLineOpensTheBodyEmpty, TestABodyNeverClosedGivesItsAnnouncementBack, TestADemotionReReadsItsAnnouncementsAfresh, TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue, TestAnAnnouncementOnALastLineStaysOne, TestNodeTypeReportsAnnouncementsAndBodies, TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema, TestEveryFieldOfHeredocIsLiveSomewhere
-**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: emptying `LangShell`'s `Heredocs` list failed `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`, `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestLangShellsHeredocForms` (10 more failed with them). Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. With both forms commented out, the four-function script declared `[one] [four]` and its one comment was ` not a comment`, as predicted; thirteen tests rang in all, #49's heredoc tests among them now that they run on `LangShell`. The first run reported ten: `TestAnAnnouncementOnALastLineStaysOne` indexed an empty announcement list and its panic ended the binary before `TestNodeTypeReportsAnnouncementsAndBodies` ran. That test now fails rather than panics, and the rerun rang it too. Restored from a file copy; `cmp` clean.
+@alarm-hash: 72b9a234187a4ca5
+@alarm-red: TestAnAnnouncementAndItsBodyKnowEachOther, TestLangShellsHeredocForms, TestGroupOfResolvesAMarkerWithWhatEnclosesIt, TestAHeredocBodyFollowsItsLineOldestFirst, TestNothingQueuesOrOpensInsideARestrictedGroup, TestAClosingLineAgreesAndEndsItsLine, TestACommentOnTheAnnouncementLineOpensTheBodyEmpty, TestABodyNeverClosedGivesItsAnnouncementBack, TestADemotionReReadsItsAnnouncementsAfresh, TestAGiveBackInsideADemotingGroupKeepsItsRewindTrue, TestAnAnnouncementOnALastLineStaysOne, TestNodeTypeReportsAnnouncementsAndBodies, TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema, TestEveryFieldOfHeredocIsLiveSomewhere
+**Pulled:** 2026-12-16 — rang, re-pulled after `LangShell` gained the command-substitution group, by a Sonnet agent in the uncommitted checkout: emptying the `Heredocs` list failed `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema` and 13 more. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: emptying `LangShell`'s `Heredocs` list failed `TestAHeredocBodyHidesWhatItHoldsFromTheShellSchema`, `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestLangShellsHeredocForms` (10 more failed with them). Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. With both forms commented out, the four-function script declared `[one] [four]` and its one comment was ` not a comment`, as predicted; thirteen tests rang in all, #49's heredoc tests among them now that they run on `LangShell`. The first run reported ten: `TestAnAnnouncementOnALastLineStaysOne` indexed an empty announcement list and its panic ended the binary before `TestNodeTypeReportsAnnouncementsAndBodies` ran. That test now fails rather than panics, and the rerun rang it too. Restored from a file copy; `cmp` clean.
 **Alarm:** 10
 
 ## Test: every field of Heredoc is live somewhere
@@ -162,9 +162,9 @@ is not an interpolation opener
 **Code:** sdom/schema/fields_test.go
 **Fire alarm:** drop `Kind` from both of `LangShell`'s forms. Red: `Heredoc.Kind is exercised by no shipped table, so it is dead code`, while the `BracketGroup` test stays green on the groups' `Kind`. Dropped from one form alone, the field is still live and this test stays green.
 **Inject:** sdom/lang.go:LangShell
-@alarm-hash: 58a5a5b743fa36c9
+@alarm-hash: 72b9a234187a4ca5
 @alarm-red: TestNodeTypeReportsAnnouncementsAndBodies, TestEveryFieldOfHeredocIsLiveSomewhere
-**Pulled:** 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `Kind` from both heredoc forms failed `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestNodeTypeReportsAnnouncementsAndBodies`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `Kind` from both forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` with `Heredoc.Kind is exercised by no shipped table, so it is dead code`, and `TestNodeTypeReportsAnnouncementsAndBodies` at the body's newline (`("", true)`, want `heredoc`); the `BracketGroup` field test stayed green. Dropped from the `<<-` form alone, the field test stayed green, as the brief says. Restored from a file copy; `cmp` clean.
+**Pulled:** 2026-12-16 — rang, re-pulled after `LangShell` gained the command-substitution group, by a Sonnet agent in the uncommitted checkout: removing `Kind` from both heredoc forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` and `TestNodeTypeReportsAnnouncementsAndBodies`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the string and regex labels were added to the tables (R472-R475), by a Sonnet agent in the uncommitted checkout after the simplification pass: removing `Kind` from both heredoc forms failed `TestEveryFieldOfHeredocIsLiveSomewhere`, `TestNodeTypeReportsAnnouncementsAndBodies`. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, by hand after the simplification pass. Dropping `Kind` from both forms failed `TestEveryFieldOfHeredocIsLiveSomewhere` with `Heredoc.Kind is exercised by no shipped table, so it is dead code`, and `TestNodeTypeReportsAnnouncementsAndBodies` at the body's newline (`("", true)`, want `heredoc`); the `BracketGroup` field test stayed green. Dropped from the `<<-` form alone, the field test stayed green, as the brief says. Restored from a file copy; `cmp` clean.
 **Alarm:** 11
 
 ## Test: Lua long brackets at every level
@@ -283,7 +283,7 @@ is not an interpolation opener
 **Inject:** sdom/lang.go:jsGroups
 @alarm-hash: e638736e2f0dfa92
 @alarm-red: TestInterpolationInsideAStringIsCode
-**Pulled:** 2026-12-16 — rang, re-pulled after the test was rewritten to read through `GroupOf`, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`; a second break in the same pull, making `reads` ignore `parentAllowed`, failed it too, on the code bracket read as the regex class. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`. Restored from a file copy; `cmp` clean.
+**Pulled:** 2026-12-16 — rang, re-pulled by hand after the simplifier moved the test's assertions into the shared helper `assertEnclosed`: labeling the interpolation group of `jsGroups` a string failed `TestInterpolationInsideAStringIsCode`, for the JavaScript case. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, re-pulled after the test was rewritten to read through `GroupOf`, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`; a second break in the same pull, making `reads` ignore `parentAllowed`, failed it too, on the code bracket read as the regex class. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: labeling the template literal's interpolation group in `jsGroups` as a string failed `TestInterpolationInsideAStringIsCode`. Restored from a file copy; `cmp` clean.
 
 ## Test: every restricted shipped group carries a kind
 **Purpose:** R475 — a literal form cannot ship unlabelled
@@ -312,3 +312,45 @@ is not an interpolation opener
 @alarm-hash: 5120f1e6979a024a
 @alarm-red: TestGroupOfResolvesAMarkerWithWhatEnclosesIt
 **Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout after the simplification pass: deleting the first `settle` call in `rebuild` failed `TestGroupOfResolvesAMarkerWithWhatEnclosesIt` alone, on the element form that closes on a slash. Restored from a file copy; `cmp` clean.
+
+## Test: a shell command substitution inside double quotes is code
+**Purpose:** R478 — `$(` is a hatch in `LangShell`'s `"` string, so what a substitution holds is code and a string inside it a string again
+**Input:** `LangShell` over `echo "a $(foo "c") b"`, `echo "$((1+2))"` and `echo "${x:-$(foo)}"`
+**Expected:** each text's `Enclosing` opener is the one named and its group through `GroupOf` has the kind named: `a ` and ` b` in the `"` string, `foo ` in `$(` with no kind, `c` in a `"` string again; `1+2` in the `(` bracket; `foo` in `$(` with the text either side of it in the string
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Tests:** TestShellCommandSubstitutionInsideDoubleQuotesIsCode
+**Alarm:** 58
+**Fire alarm:** empty the `AllowedInner` of `LangShell`'s `"` group. Red: `no text "foo "`, with the stream showing the interior as string text again and the quotes of the first case paired inside out.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 72b9a234187a4ca5
+@alarm-red: TestShellCommandSubstitutionInsideDoubleQuotesIsCode, TestAQuoteInsideACommandSubstitutionHidesNoDeclaration
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout: emptying `AllowedInner` of the double-quote group in `LangShell` failed `TestShellCommandSubstitutionInsideDoubleQuotesIsCode`. Restored from a file copy; `cmp` clean.
+
+## Test: shell double quotes admit only the command substitution
+**Purpose:** R478, R479 — `$(` is the one hatch, and its group opens nowhere but in a `"` string
+**Input:** `LangShell` over a double-quoted string holding a backquoted command, one holding `${x}`, one holding an escaped `$(`, and `x=$(foo)` outside any string
+**Expected:** each string is an opener, one text and a closer; the unquoted source is the text `x=$`, the `(` bracket, `foo` and its closer; nothing is unclosed or unpaired
+**Refs:** crc-BracketLang.md
+**Code:** sdom/lang_test.go
+**Tests:** TestShellDoubleQuotesAdmitOnlyDollarParen
+**Alarm:** 59
+**Fire alarm:** drop `AllowedParent` from `LangShell`'s `$(` group. Red: the unquoted source reads `T"x=" O"$("`, a stream mismatch on the last case only.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 72b9a234187a4ca5
+@alarm-red: TestShellDoubleQuotesAdmitOnlyDollarParen, TestABodyNeverClosedGivesItsAnnouncementBack
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout: removing `AllowedParent` from the command-substitution group in `LangShell` failed `TestShellDoubleQuotesAdmitOnlyDollarParen` and one bystander. Restored from a file copy; `cmp` clean.
+
+## Test: a quote inside a command substitution hides no declaration
+**Purpose:** R478 — the defect the hatch repairs as the shell schema sees it: read as string text, `"$(echo "it's")"` paired inside out, its apostrophe stood in code and opened a string to the end of the file. *Measured 2026-12-16* over 109 scripts in one `/usr/bin`: `distrobox-export` went from 10 declarations to 26
+**Input:** `schema.Shell` over `LangShell` and an assignment whose value is that string, then a line declaring the function `foo`
+**Expected:** `x` and `foo` are declared
+**Refs:** crc-BracketLang.md, crc-ShellSchema.md
+**Code:** sdom/schema/declaration_test.go
+**Tests:** TestAQuoteInsideACommandSubstitutionHidesNoDeclaration
+**Alarm:** 60
+**Fire alarm:** empty the `AllowedInner` of `LangShell`'s `"` group. Red: `got "[x] "`, `foo` swallowed by the string the apostrophe opened.
+**Inject:** sdom/lang.go:LangShell
+@alarm-hash: 72b9a234187a4ca5
+@alarm-red: TestShellCommandSubstitutionInsideDoubleQuotesIsCode, TestAQuoteInsideACommandSubstitutionHidesNoDeclaration
+**Pulled:** 2026-12-16 — rang, first pull, by a Sonnet agent in the uncommitted checkout: emptying `AllowedInner` of the double-quote group in `LangShell` failed `TestAQuoteInsideACommandSubstitutionHidesNoDeclaration`. Restored from a file copy; `cmp` clean.

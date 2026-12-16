@@ -385,13 +385,42 @@ func TestEveryShippedStringFormIsLabelled(t *testing.T) {
 	}
 }
 
+// enclosedText names a text, the opener of its innermost enclosing group, and that
+// group's Kind as GroupOf resolves it.
+type enclosedText struct{ text, opener, kind string }
+
+// assertEnclosed parses src under lang and checks each wanted text's innermost enclosing
+// opener and the kind of its group.
+func assertEnclosed(t *testing.T, lang *BracketLang, src string, wants []enclosedText) {
+	t.Helper()
+	d, ctx := parse(src, 0, lang)
+	for _, w := range wants {
+		tx := findText(d, w.text)
+		if tx == nil {
+			t.Errorf("%q: no text %q: %s", src, w.text, stream(d))
+			continue
+		}
+		enc := ctx.Enclosing(tx)
+		if enc == nil {
+			t.Errorf("%q: text %q has no enclosing group: %s", src, w.text, stream(d))
+			continue
+		}
+		if got := renderText(enc); got != w.opener {
+			t.Errorf("%q: text %q is enclosed by %q, want %q", src, w.text, got, w.opener)
+		}
+		if g := ctx.GroupOf(enc); g == nil || g.Kind != w.kind {
+			t.Errorf("%q: text %q is in group %v, want kind %q", src, w.text, g, w.kind)
+		}
+	}
+}
+
 // CRC: crc-BracketLang.md | R474
 // A text is classified by its innermost enclosing group: an interpolation inside a
 // string carries no label, so what it holds is code, and a string inside that is a
 // string again. The group is read through GroupOf, which resolves an opener with what
 // encloses it: a regex's class opens on the code bracket's bytes and is still the class.
 func TestInterpolationInsideAStringIsCode(t *testing.T) {
-	type want struct{ text, opener, kind string }
+	type want = enclosedText
 	cases := []struct {
 		lang  *BracketLang
 		src   string
@@ -406,26 +435,36 @@ func TestInterpolationInsideAStringIsCode(t *testing.T) {
 		{&LangJavaScript, `x = ([b])`, []want{{"b", "[", ""}}},
 	}
 	for _, c := range cases {
-		d, ctx := parse(c.src, 0, c.lang)
-		for _, w := range c.wants {
-			tx := findText(d, w.text)
-			if tx == nil {
-				t.Errorf("%q: no text %q: %s", c.src, w.text, stream(d))
-				continue
-			}
-			enc := ctx.Enclosing(tx)
-			if enc == nil {
-				t.Errorf("%q: text %q has no enclosing group: %s", c.src, w.text, stream(d))
-				continue
-			}
-			if got := renderText(enc); got != w.opener {
-				t.Errorf("%q: text %q is enclosed by %q, want %q", c.src, w.text, got, w.opener)
-			}
-			if g := ctx.GroupOf(enc); g == nil || g.Kind != w.kind {
-				t.Errorf("%q: text %q is in group %v, want kind %q", c.src, w.text, g, w.kind)
-			}
-		}
+		assertEnclosed(t, c.lang, c.src, c.wants)
 	}
+}
+
+// CRC: crc-BracketLang.md | R478
+// A command substitution inside a shell double-quoted string is code, and a string inside
+// it a string again: arithmetic, nesting and a substitution inside ${...} included.
+func TestShellCommandSubstitutionInsideDoubleQuotesIsCode(t *testing.T) {
+	type want = enclosedText
+	cases := []struct {
+		src   string
+		wants []want
+	}{
+		{`echo "a $(foo "c") b"`, []want{{"a ", `"`, "string"}, {"foo ", "$(", ""}, {"c", `"`, "string"}, {" b", `"`, "string"}}},
+		{`echo "$((1+2))"`, []want{{"1+2", "(", ""}}},
+		{`echo "${x:-$(foo)}"`, []want{{"${x:-", `"`, "string"}, {"foo", "$(", ""}, {"}", `"`, "string"}}},
+	}
+	for _, c := range cases {
+		assertEnclosed(t, &LangShell, c.src, c.wants)
+	}
+}
+
+// CRC: crc-BracketLang.md | R478, R479
+// $( is the one hatch in a shell double-quoted string: a backquoted command, ${...} and
+// an escaped \$( are string text, and outside a string $( opens no group of its own.
+func TestShellDoubleQuotesAdmitOnlyDollarParen(t *testing.T) {
+	assertWholeParse(t, &LangShell, "\"a `foo` b\"", "O\"\\\"\" T\"a `foo` b\" C\"\\\"\"")
+	assertWholeParse(t, &LangShell, `"${x}"`, `O"\"" T"${x}" C"\""`)
+	assertWholeParse(t, &LangShell, `"\$(foo)"`, `O"\"" T"\\$(foo)" C"\""`)
+	assertWholeParse(t, &LangShell, `x=$(foo)`, `T"x=$" O"(" T"foo" C")"`)
 }
 
 // CRC: crc-BracketContext.md | R476, R477

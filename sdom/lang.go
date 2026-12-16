@@ -34,7 +34,7 @@ var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets
 	{Open: []string{"["}, Close: "]"},
 }}
 
-// CRC: crc-BracketLang.md | R121, R72, R363, R423-427
+// CRC: crc-BracketLang.md | R121, R72, R363, R423-427, R478, R479
 // LangShell exercises word brackets with separators, which nothing else does, and a
 // comment that opens only at the start of a word: a # inside one, as in $# or ${#x}, is
 // text.
@@ -44,9 +44,18 @@ var LangGo = BracketLang{Comment: CommentStyle{"// ", "\n", "comment"}, Brackets
 // announcement is refused, so the here-string <<< announces nothing. Bodies are raw,
 // quoted or not, and $((1<<2)) announces a body named 2 that is given back. <<- is listed
 // first, though nothing rests on it: a - cannot begin a delimiter.
+//
+// R478: a command substitution inside double quotes is code. The " group has $( as its
+// one hatch, the template literal's shape, and the $( group opens nowhere else: outside
+// a string $( is still a $ in text and the ( bracket.
+//
+// R479: a backquoted command and ${...} inside double quotes stay string text. A
+// backquote group with " as its only parent would leave its closer recognized everywhere,
+// a stray closer at every backquote outside a string (gap O38).
 var LangShell = BracketLang{Comment: CommentStyle{"# ", "\n", "comment"}, Brackets: []BracketGroup{
 	{Open: []string{"#"}, Close: "\n", AllowedInner: []string{}, BeforeOpen: `[\s;&|()<>]`, Kind: "comment"},
-	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{}, Kind: "string"},
+	{Open: []string{"$("}, Close: ")", AllowedParent: []string{`"`}},
+	{Open: []string{`"`}, Close: `"`, Escape: `\`, AllowedInner: []string{"$("}, Kind: "string"},
 	{Open: []string{"'"}, Close: "'", AllowedInner: []string{}, Kind: "string"},
 	{Open: []string{"if"}, Separators: []string{"then", "elif", "else"}, Close: "fi"},
 	{Open: []string{"while", "until"}, Separators: []string{"do"}, Close: "done"},

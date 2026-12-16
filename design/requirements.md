@@ -347,6 +347,8 @@
 - **R475:** (inferred) Every parse-restricted group in a shipped `sdom` table carries a `Kind`, except `LangHTML`'s `<style`, so a new literal form cannot ship unlabelled.
 - **R476:** `BracketContext.GroupOf(n Node) *BracketGroup` returns the group that read a marker: an opener's own, a closer's or a separator's opener's, and nil for any other node and for a heredoc body's opener. A layer above classifies a text by `GroupOf(Enclosing(text))`, and `BracketLang.GroupFor`, given only bytes, is unchanged.
 - **R477:** The context derives an opener's group from the finished array and the table: the candidates are the enclosing body's hatches where it is restricted in the phase the opener stands in, and otherwise every group whose `AllowedParent` admits the enclosing group, in table order; of those that open on the opener's bytes, the group is the first whose closer the opener's closer is, and for an opener never closed the first that does not demote.
+- **R478:** `LangShell` reads a command substitution inside a double-quoted string as code: the `"` group is parse-restricted with `$(` as its one hatch, and the `$(` group closes on `)`, carries no `Kind`, and is recognized only inside a `"` string, so outside one `$(` is a `$` in text and the `(` code bracket; an escaped `\$(` opens nothing.
+- **R479:** Inside a double-quoted string `LangShell` reads a backquoted command and `${…}` as string text, and a `$(` inside a `${…}` there still opens; the backquoted form is provisional, see gap O38.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md

@@ -438,6 +438,18 @@ Tables are **Go values**, exported from the package:
   2026-12-04:* over 593 `.sh` files, every heredoc delimiter is a word, bare or quoted;
   every other `<<` run is a here-string, text inside a string, or a shift, and no shift
   outside a string announces: all 300 announcements are heredocs.
+
+  A **command substitution inside double quotes is code**. The `"` string is
+  parse-restricted with one hatch, `$(`, closing on `)` — the template literal's shape —
+  so in `"a $(foo "c") b"` the text `foo` is code and `c` a string again. The `$(` group
+  is recognized nowhere else: outside a string `$(` stays a `$` in text and the `(` code
+  bracket, as before. An escaped `\$(` opens nothing. Two other forms inside double
+  quotes **stay string text**: `${…}`, whose interior is not command code (an apostrophe
+  in `"${x:-it's}"` is literal), though a `$(` inside one still opens; and a backquoted
+  command, which the table cannot yet say without making every backquote outside a string
+  a stray closer (tracked as a gap). *Measured 2026-12-16:* over the 109 shell scripts in
+  one `/usr/bin`, the hatch changed two files and only for the better — a quote inside a
+  substitution, as in `"$(echo ")")"`, used to pair inside out.
 - **`LangPascal`** — `begin`/`end`, the other word-bracket shape.
 - **`LangJavaScript`** — the only one exercising `AllowedInner` and `AllowedParent`
   together, through `` `text ${expr} more` ``. It reads a **regex literal** as a raw group,
@@ -489,7 +501,7 @@ Tables are **Go values**, exported from the package:
 Python's plain strings and f-strings, a template literal, and a JSX attribute value in
 quotes. JavaScript's regex literal and its character class carry `"regex"`. Comments carry
 `"comment"` and heredoc forms `"heredoc"`. An interpolation group — `${…}`, an f-string's
-`{…}`, a JSX `name={…}` — carries no `Kind`, because its interior is code. So a layer
+`{…}`, a JSX `name={…}`, shell's `$(…)` in double quotes — carries no `Kind`, because its interior is code. So a layer
 above classifies a text by the `Kind` of its **innermost** enclosing group: `"comment"`,
 `"string"`, `"regex"` and `"heredoc"` are literal text, and a group with no label is code.
 Every parse-restricted group these tables hold carries a label, except `LangHTML`'s

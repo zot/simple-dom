@@ -1,5 +1,5 @@
 # BracketLang
-**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R406, R415, R423-427, R445, R446, R454, R459-461, R465, R468, R469, R472-475
+**Requirements:** R58-60, R62, R68, R70, R121, R169-173, R207-209, R295, R296, R354, R359, R361-363, R374, R406, R415, R423-427, R445, R446, R454, R459-461, R465, R468, R469, R472-475, R478, R479
 
 A language's whole bracket table, and nothing else. Supporting a new language is
 adding an entry, not writing code.
@@ -96,6 +96,13 @@ job alone.
     and restriction matters there only for a stray closer, which a raw class cannot hold
 - **`LangShell`'s `#` opens only at the start of a word** — after whitespace, one of
   `;&|()<>`, or the start of input — through `BeforeOpen`, so `$#` and `${#x}` are text
+- **`LangShell` reads a command substitution inside double quotes as code** (R478): its
+  `"` group lists `$(` as its one hatch, and the `$(` group, closing on `)` with no
+  `Kind`, has `"` as its only parent, so outside a string `$(` is still a `$` in text and
+  the `(` bracket. A backquoted command and `${…}` there stay string text (R479; the
+  backquote is gap `O38`): a backquote group recognized only in a string would make every
+  backquote outside one a stray closer, and one recognized everywhere cannot close, the
+  opener winning on the same bytes in code mode
 - **`LangShell` reads heredocs** through two forms, each `Kind: "heredoc"`: `<<-` with a
   closing line of any tabs and the delimiter, then `<<` with the delimiter alone. The
   announcement takes optional spaces or tabs and a word delimiter, bare or quoted `'EOF'`,

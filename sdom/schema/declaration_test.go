@@ -463,6 +463,17 @@ func TestShellsFunctionKeywordForm(t *testing.T) {
 	}
 }
 
+// CRC: crc-ShellSchema.md, crc-BracketLang.md | R478
+//
+// A quote inside a command substitution opens a string there, and does not close the one
+// around it: read as string text, `"$(echo "it's")"` paired inside out, so its apostrophe
+// stood in code and opened a string that ran to the end of the file, hiding every
+// declaration after it.
+func TestAQuoteInsideACommandSubstitutionHidesNoDeclaration(t *testing.T) {
+	check(t, "a function after the substitution", "x=\"$(echo \"it's\")\"\nfoo() { :; }\n",
+		&sdom.LangShell, Shell, "[x] [foo] ")
+}
+
 // CRC: crc-ShellSchema.md, crc-BracketLang.md | R426
 // Carve Item 2's four-function script: a body is raw, so an apostrophe or a # in it
 // changes nothing after it. Without heredocs the apostrophe in one's body hid two and
