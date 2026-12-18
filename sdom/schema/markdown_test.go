@@ -2,6 +2,7 @@ package schema
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -683,5 +684,232 @@ func TestATildeFenceHidesItsBody(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// CRC: crc-MarkdownParser.md | R483, R485
+// A list item or a heading ends every inline group open above it, so each is read: the
+// marker left open is demoted and listed, and the next item's own markers pair afresh.
+func TestAListItemOrAHeadingBoundsAnInlineGroup(t *testing.T) {
+	for _, m := range []string{"~~", "**", "*", "`", "``"} {
+		// The marker that would have closed is an opener in its turn and demotes at the
+		// next item, except an asterisk run, which opens only before non-whitespace.
+		// The heading cases close after the heading too: without the bound the group
+		// pairs across the heading and swallows it, which is what makes them a guard.
+		closedLater, closedAfter := []int{1, 2}, []int{1, 3}
+		if m[0] == '*' {
+			closedLater, closedAfter = []int{1}, []int{1}
+		}
+		cases := []struct {
+			name, src       string
+			items, headings int
+			lines           []int // the lines of the demoted markers, in order
+		}{
+			{"the next item", "## F\n- **R1:** a " + m + "x\n- **R2:** b " + m + "y\n- **R3:** c\n", 3, 1, []int{2, 3}},
+			{"closed in the next item", "- a " + m + "x\n- b y" + m + " z\n- c\n", 3, 0, closedLater},
+			{"an indented item", "- a " + m + "x\n  - b\n\t- c\n", 3, 0, []int{1}},
+			{"a heading", "para " + m + "x\n## H\nmore" + m + " end\n", 0, 1, closedAfter},
+			{"an indented heading", "- a " + m + "x\n  ### H\n  y" + m + " z\n", 1, 1, closedAfter},
+		}
+		for _, c := range cases {
+			d, p := parseMarkdown(c.src)
+			if r, _ := d.Render(); r != c.src {
+				t.Errorf("%s, %s: render differs from source", m, c.name)
+			}
+			if got := count(d); got.items != c.items || got.headings != c.headings {
+				t.Errorf("%s, %s: items %d headings %d, want %d and %d", m, c.name, got.items, got.headings, c.items, c.headings)
+			}
+			dm := p.Indent().Brackets().Context().Demoted()
+			var lines []int
+			for _, x := range dm {
+				if x.Marker == m {
+					lines = append(lines, d.Line(x.Run.Location().Offset()+x.Offset))
+				}
+			}
+			if !slices.Equal(lines, c.lines) {
+				t.Errorf("%s, %s: %s demoted on lines %v, want %v (all: %+v)", m, c.name, m, lines, c.lines, dm)
+			}
+		}
+	}
+	// Both groups open at the line head are bounded by it, the outer and the inner.
+	d, p := parseMarkdown("- a **b ~~c\n- d\n")
+	if c := count(d); c.items != 2 || c.bolds != 0 {
+		t.Errorf("nested: items %d bolds %d, want 2 and 0", c.items, c.bolds)
+	}
+	if dm := p.Indent().Brackets().Context().Demoted(); len(dm) != 2 || dm[0].Marker != "**" || dm[1].Marker != "~~" {
+		t.Errorf("nested: demoted %+v, want the bold then the strike", dm)
+	}
+	// The R2 of the first case is an entry again: its bold pairs and holds its label.
+	d, p = parseMarkdown("- **R1:** a ~~x\n- **R2:** b ~~y\n")
+	ctx := p.Indent().Brackets().Context()
+	var labels []string
+	for _, n := range d.Nodes() {
+		if o, ok := n.(*sdom.Opener); ok && ctx.Closer(o) != nil {
+			if _, item := d.Prev(o).(*ListItem); item {
+				labels = append(labels, ctx.InnerText(o))
+			}
+		}
+	}
+	if !slices.Equal(labels, []string{"R1:", "R2:"}) {
+		t.Errorf("labels straight after a list item %q, want R1: and R2:", labels)
+	}
+}
+
+// CRC: crc-MarkdownParser.md | R484
+// A line that begins with neither marker bounds nothing: a span wrapped onto a
+// continuation line stays one group, whatever the line holds further on.
+func TestAWrappedSpanIsNotBounded(t *testing.T) {
+	for _, m := range []string{"~~", "**", "*", "`", "``"} {
+		for _, src := range []string{
+			"- a " + m + "wrapped\n  bold" + m + " end\n- b\n",
+			"- a " + m + "x - y\n  z - w # v" + m + " end\n- b\n",
+			"a " + m + "b\n-c\n#d\n####### e" + m + " f\n\n- b\n",
+		} {
+			d, p := parseMarkdown(src)
+			ctx := p.Indent().Brackets().Context()
+			paired := 0
+			for _, n := range d.Nodes() {
+				if o, ok := n.(*sdom.Opener); ok && ctx.Closer(o) != nil {
+					if s, _ := o.Render(); s == m {
+						paired++
+					}
+				}
+			}
+			if paired != 1 || len(ctx.Demoted()) != 0 || count(d).items != strings.Count("\n"+src, "\n- ") {
+				t.Errorf("%q: %d paired, %d demoted, %d items, want one group, nothing demoted", src, paired, len(ctx.Demoted()), count(d).items)
+			}
+		}
+	}
+}
+
+// CRC: crc-MarkdownParser.md | R482, R483
+// A fence is exempt: it holds list items and headings as it holds blank lines, at a line
+// head and indented under an item, in backticks and in tildes.
+func TestAFenceHoldsListItemsAndHeadings(t *testing.T) {
+	for _, run := range []string{"```", "~~~"} {
+		for _, pad := range []string{"", "  "} {
+			src := "- a\n" + pad + run + "\n" + pad + "- x **y\n" + pad + "## z\n\n" + pad + "- w\n" + pad + run + "\n- b\n"
+			d, p := parseMarkdown(src)
+			ctx := p.Indent().Brackets().Context()
+			if c := count(d); c.items != 2 || c.headings != 0 {
+				t.Errorf("%q: items %d headings %d, want 2 and 0", src, c.items, c.headings)
+			}
+			if len(ctx.Demoted()) != 0 || len(ctx.Unclosed()) != 0 {
+				t.Errorf("%q: %d demoted, %d unclosed, want the fence paired", src, len(ctx.Demoted()), len(ctx.Unclosed()))
+			}
+		}
+	}
+}
+
+// markdownCorpus is the project's own markdown and the bound fixture, which holds what the
+// project's documents do not: markers left open above a line head.
+func markdownCorpus(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, pat := range []string{"../../*.md", "../../specs/*.md", "../../design/*.md", "../../carves/*.md", "../../carves/done/*.md", "../../docs/*.md", "testdata/*.md"} {
+		paths, err := filepath.Glob(pat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range paths {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[path] = string(b)
+		}
+	}
+	if len(out) < 40 {
+		t.Fatalf("corpus is suspiciously small (%d files): the globs are probably wrong", len(out))
+	}
+	return out
+}
+
+// hiddenHeads returns the offsets of the list-item and heading markers of src that stand
+// at a line head, outside every code group, and were read as neither node. The line heads
+// are found in the text, not through the parse, so this is an independent count.
+func hiddenHeads(src string, d *sdom.Doc, ctx *sdom.BracketContext) (hidden []int, heads int) {
+	type span struct{ from, to int }
+	var code []span
+	read := map[int]bool{}
+	for _, n := range d.Nodes() {
+		switch n := n.(type) {
+		case *Heading, *ListItem:
+			read[n.Location().Offset()] = true
+		case *sdom.Opener:
+			if g := ctx.GroupOf(n); g != nil && g.Kind == "code" {
+				to := len(src)
+				if c := ctx.Closer(n); c != nil {
+					to = c.Location().Offset()
+				}
+				code = append(code, span{n.Location().Offset(), to})
+			}
+		}
+	}
+	for _, m := range lineHeadRe.FindAllStringSubmatchIndex(src, -1) {
+		at := m[2]
+		if slices.ContainsFunc(code, func(s span) bool { return s.from <= at && at < s.to }) {
+			continue
+		}
+		heads++
+		if !read[at] {
+			hidden = append(hidden, at)
+		}
+	}
+	return hidden, heads
+}
+
+var lineHeadRe = regexp.MustCompile(`(?m)^[ \t]*(- |#{1,6} )`)
+
+// CRC: crc-MarkdownParser.md | R2, R483
+// Over the real corpus and the bound fixture: the parse renders back byte for byte, and
+// every list item and heading outside a code group is a node. The fixture is what makes
+// the second half more than a census of documents that never had the defect.
+func TestNoLineHeadHidesInAnInlineGroupOverTheCorpus(t *testing.T) {
+	heads := 0
+	for path, src := range markdownCorpus(t) {
+		d, p := parseMarkdown(src)
+		if r, _ := d.Render(); r != src {
+			t.Errorf("%s: render differs from source", path)
+		}
+		hidden, n := hiddenHeads(src, d, p.Indent().Brackets().Context())
+		heads += n
+		for _, at := range hidden {
+			t.Errorf("%s:%d: a line head read as neither a list item nor a heading", path, d.Line(at))
+		}
+	}
+	if heads < 1000 {
+		t.Errorf("only %d line heads checked: the corpus or the pattern is wrong", heads)
+	}
+}
+
+// CRC: crc-MarkdownParser.md | R483, R484, R485
+// The bound fixture by hand count: every item and heading outside its fence is read, the
+// wrapped spans pair, and each marker a line head ended is demoted on its own line.
+// A strike or a backtick run standing where the closer would have been opens afresh and
+// is demoted in its turn; an asterisk run before a space opens nothing, so it is not.
+func TestTheBoundFixtureReadsEveryLineHead(t *testing.T) {
+	src := fixture(t, "line-head-bounds.md")
+	d, p := parseMarkdown(src)
+	ctx := p.Indent().Brackets().Context()
+	if c := count(d); c.headings != 11 || c.items != 20 {
+		t.Errorf("headings %d items %d, want 11 and 20", c.headings, c.items)
+	}
+	want := []struct {
+		marker string
+		line   int
+	}{{"~~", 6}, {"~~", 7}, {"**", 11}, {"*", 15}, {"`", 19}, {"`", 20}, {"``", 23}, {"``", 24},
+		{"~~", 27}, {"~~", 28}, {"**", 31}, {"~~", 31}, {"~~", 32}, {"**", 34}}
+	dm := ctx.Demoted()
+	if len(dm) != len(want) {
+		t.Fatalf("demoted %d, want %d: %+v", len(dm), len(want), dm)
+	}
+	for i, w := range want {
+		if line := d.Line(dm[i].Run.Location().Offset() + dm[i].Offset); dm[i].Marker != w.marker || line != w.line {
+			t.Errorf("demoted[%d] %q at line %d, want %q at %d", i, dm[i].Marker, line, w.marker, w.line)
+		}
+	}
+	if u := ctx.Unclosed(); len(u) != 0 {
+		t.Errorf("unclosed %d, want none", len(u))
 	}
 }

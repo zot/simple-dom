@@ -172,27 +172,29 @@ func (bp *BracketParser) bind(st *ParserState) { bp.ctx.origin = st.origin }
 // group without a separator.
 func (bp *BracketParser) parseBody(st *ParserState, g *BracketGroup, opened string, bound boundKind) bool {
 	i := bp.index(g)
+	before := bp.pats.boundBefore[i]
 	if g.RequiredSeparator == "" {
-		ph := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], ""}
+		ph := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], "", before}
 		return bp.parsePhase(st, g, opened, bound, ph) == ended
 	}
-	head := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], g.RequiredSeparator}
+	head := phase{bp.pats.inner[i], g.Restricted(), bp.pats.content[i], g.RequiredSeparator, before}
 	if bp.parsePhase(st, g, opened, bound, head) != separated {
 		return false
 	}
 	bp.stack[len(bp.stack)-1].sep = true
-	children := phase{bp.pats.sepInner[i], g.SeparatedInner != nil, nil, ""}
+	children := phase{bp.pats.sepInner[i], g.SeparatedInner != nil, nil, "", before}
 	return bp.parsePhase(st, g, opened, bound, children) == ended
 }
 
 // phase is how a stretch of a body is read: the hatches and whether they restrict it,
-// the pattern its content must match (nil for any), and the separator that ends it
-// (empty for a stretch that ends on the closer).
+// the pattern its content must match (nil for any), the separator that ends it (empty
+// for a stretch that ends on the closer), and the group's BoundBefore (nil for none).
 type phase struct {
 	inner      []int
 	restricted bool
 	content    *regexp.Regexp
 	sep        string
+	before     *regexp.Regexp
 }
 
 // outcome is how a phase of a body stopped.
@@ -275,19 +277,27 @@ func atLineHead(src string, pos int) bool {
 	return strings.TrimLeft(src[strings.LastIndexByte(src[:pos], '\n')+1:pos], " \t") == ""
 }
 
-// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R373
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R347, R373, R480, R482
 // atBound reports whether a bounded group ends unclosed here: at a newline for a
-// line-bound group, at a blank line — a newline followed by a line of only spaces or
-// tabs — for a blank-line-bound one.
-func atBound(st *ParserState, bound boundKind) bool {
+// line-bound group; for a blank-line-bound one at a blank line — a newline followed by a
+// line of only spaces or tabs — or at a newline whose next line begins with a match of
+// before, the group's BoundBefore. A fence is unbounded and meets neither.
+func atBound(st *ParserState, bound boundKind, before *regexp.Regexp) bool {
 	src, pos := st.Src(), st.Pos()
 	switch bound {
 	case atNewline:
 		return pos < len(src) && src[pos] == '\n'
 	case atBlankLine:
-		return blankLineAt(src, pos)
+		return blankLineAt(src, pos) || lineBeginsAt(src, pos, before)
 	}
 	return false
+}
+
+// CRC: crc-BracketParser.md | Seq: seq-parse.md#3.4.1 | R480
+// lineBeginsAt reports whether pos is at a newline whose next line begins with a match
+// of before; never, for a group with no BoundBefore.
+func lineBeginsAt(src string, pos int, before *regexp.Regexp) bool {
+	return before != nil && pos < len(src) && src[pos] == '\n' && before.MatchString(src[pos+1:])
 }
 
 // blankLineAt reports whether pos is at a newline followed by a blank line.
@@ -308,7 +318,7 @@ func blankLineAt(src string, pos int) bool {
 // group's closers, then its separators, then the any-close fallback, then text.
 func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, opened string, bound boundKind, ph phase) outcome {
 	at := site{enclosing: enclosing, code: true}
-	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
+	for st.Pos() < len(st.Src()) && !atBound(st, bound, ph.before) {
 		// R291: a group closed by its own text checks its closer before any opener,
 		// or the marker would reopen rather than close; and a run of its pattern
 		// that is not the opener's text is content, whole, or a rejected closer (R309).
@@ -377,7 +387,7 @@ func (bp *BracketParser) parseCode(st *ParserState, enclosing *BracketGroup, ope
 // inside comments are not brackets.
 func (bp *BracketParser) parseRestricted(st *ParserState, g *BracketGroup, opened string, bound boundKind, ph phase) outcome {
 	at := site{inner: ph.inner}
-	for st.Pos() < len(st.Src()) && !atBound(st, bound) {
+	for st.Pos() < len(st.Src()) && !atBound(st, bound, ph.before) {
 		if ph.sep != "" {
 			if separate(st, ph.sep) {
 				return separated

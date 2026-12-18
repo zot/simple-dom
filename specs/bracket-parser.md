@@ -33,6 +33,7 @@ type BracketGroup struct {
     DemoteUnclosed bool  // an opener whose closer is never found was text: rewind and re-parse
     BlankLineBound bool  // the group also ends, unclosed, at a blank line; needs DemoteUnclosed
     LineHeadUnbound bool // an opener with only whitespace before it on its line takes no blank-line bound; needs BlankLineBound
+    BoundBefore string   // a pattern: the group also ends, unclosed, at a newline whose next line begins with a match; needs BlankLineBound
     LineBound   bool     // the group also ends, unclosed, at a newline; needs DemoteUnclosed
     Escape      string   // escape sequence inside the group; "" for none
 
@@ -206,6 +207,21 @@ says:
   longer run inside it, which `RejectLongerCloses` ends it on. A run anywhere else on its
   line is a span and takes the bound. The flag without `BlankLineBound` is a construction
   error.
+- **`BoundBefore`** is a pattern, and says a blank-line-bound instance of the group also
+  ends, unclosed, at a newline whose next line begins with a match of it — anchored at the
+  line's first byte, so a pattern that allows indentation says so itself — and is demoted
+  there. It is the other half of CommonMark's inline rule: inline content never crosses a
+  block boundary, and a blank line is only one of the boundaries. Markdown names its list
+  item and heading markers, so a marker left open in one list item cannot pair with one in
+  the next and take the item's own marker into its text (found 2026-12-18 by mutating
+  mini-spec's requirements: a `~~` in each of two neighboring entries hid the second from a
+  reader of `ListItem` nodes). A line that merely holds a match further along bounds
+  nothing, so a span wrapped onto a continuation line stays a span. An opener
+  `LineHeadUnbound` exempts from the blank-line bound, a fence, is exempt from this one too
+  and holds such lines as it holds blank ones. The bound is tested where the blank line is,
+  before any closer is sought, and costs one anchored match per newline inside an open
+  group and nothing outside one. The field without `BlankLineBound`, or a pattern that does
+  not compile, is a construction error.
 - **`LineBound`** says the group also ends, unclosed, at a newline, and is demoted there. A
   JavaScript regex literal never crosses a line, so a `/` misread as one gives back its
   line instead of swallowing the brackets below it. The flag without `DemoteUnclosed` is a
@@ -288,7 +304,7 @@ constructed. A pattern that does not compile, an `OpenRegex` beside a non-empty 
 `CloseIsOpen` beside a non-empty `Close`, a `CloseRegex` beside a non-empty `Close` or
 `CloseIsOpen`, a `CloseRegex` naming a different set of groups from the opener's,
 `BlankLineBound`, `LineBound`, `AllowedContent` or `RequiredSeparator` without
-`DemoteUnclosed`, `LineHeadUnbound` without `BlankLineBound`, `BeforeOpenSkipsSpace` without
+`DemoteUnclosed`, `LineHeadUnbound` or `BoundBefore` without `BlankLineBound`, `BeforeOpenSkipsSpace` without
 `BeforeOpen`, `SeparatedInner` without `RequiredSeparator` or naming no group, or a heredoc form with an empty
 `OpenRegex` or `CloseRegex`, or a `CloseRegex` naming a different set of groups from its
 `OpenRegex`'s, is a construction error: `NewBracketParser` panics naming the group or form, and every shipped table is checked by a test so the panic is never seen by

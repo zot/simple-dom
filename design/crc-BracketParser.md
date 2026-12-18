@@ -1,5 +1,5 @@
 # BracketParser
-**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R373, R391, R401, R407-414, R419, R422, R455, R458, R462-464, R466, R467
+**Requirements:** R57, R72-78, R165, R166, R192, R294, R297, R309, R346, R347, R353, R356, R358, R362, R373, R391, R401, R407-414, R419, R422, R455, R458, R462-464, R466, R467, R480, R482
 
 The parser. It walks a source once and appends nodes to the document in the
 order it meets them.
@@ -105,7 +105,10 @@ The source and the position belong to `ParserState`, which it is handed.
   the opener and everything since, and returns to the enclosing loop, which re-reads the
   bytes in its own mode; a `BlankLineBound` group demotes at a blank line the same way,
   unless `LineHeadUnbound` and its opener stood at a line head — decided once, at the
-  opener, and carried down with the opener's text. The
+  opener, and carried down with the opener's text; and a blank-line-bound instance of a
+  group with `BoundBefore` demotes the same way at a newline whose next line begins with a
+  match, tested beside the blank line at the top of the body loop, before any closer or
+  opener is sought, with the compiled pattern carried in the body's phase. The
   indent parser and the markdown wrapper are never offered a position inside a group, so
   their state needs no rewind
 - **decides a restricted group's demotion once** (R455): a parse-restricted group whose body

@@ -1,5 +1,5 @@
 # Sequences: the scan
-**Requirements:** R57, R64, R72-75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420, R455, R458, R463, R464, R466, R467
+**Requirements:** R57, R64, R72-75, R77, R291, R294, R309, R346, R347, R349, R353, R356, R358, R362, R401, R407-413, R420, R455, R458, R463, R464, R466, R467, R480, R482
 
 Four diagrams: a code-mode group, with its head when it needs a separator, a scan-restricted one, the rules that keep the scan
 from stalling or losing bytes, and a heredoc, whose body follows its line.
@@ -70,7 +70,8 @@ from stalling or losing bytes, and a heredoc, whose body follows its line.
    3.3. The run ends where a marker would start, or at end of input
    3.4. At end of input every group still open closes where it stands — unless it demotes
         3.4.1. A `DemoteUnclosed` group reaching end of input, or a `BlankLineBound` one
-               reaching a blank line — unless `LineHeadUnbound` and the opener stood at a
+               reaching a blank line, or a newline whose next line begins with a match of
+               its `BoundBefore` — unless `LineHeadUnbound` and the opener stood at a
                line head — returns to `open` *unclosed*
         3.4.2. `open` rewinds the state to the node count and position before its opener,
                and tries there the next group that opens on the same bytes, in table order;

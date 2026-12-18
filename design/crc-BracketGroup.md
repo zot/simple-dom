@@ -1,5 +1,5 @@
 # BracketGroup
-**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R373, R374, R390, R401, R458, R461-465
+**Requirements:** R61, R63, R64, R66, R67, R71, R168, R290-292, R309, R346-348, R353, R358, R362, R373, R374, R390, R401, R458, R461-465, R480-482
 
 One entry in a language's table: a set of matching markers, and the two fields
 that decide what may be recognized inside it and where it may be recognized at
@@ -35,6 +35,10 @@ all. Code brackets, strings and comments are all this one type.
   inline rule; blank lines, not newlines, so a wrapped span stays a span
 - `LineHeadUnbound`: an opener at a line head — only whitespace before it on its line — takes
   no blank-line bound: a fence, which holds blank lines and demotes at end of input only
+- `BoundBefore`: a pattern; a blank-line-bound instance also ends, unclosed and demoted, at a
+  newline whose next line begins with a match, anchored at the line's first byte — the
+  block-boundary half of CommonMark's inline rule. A fence, exempt from the blank-line
+  bound, is exempt from this one
 - `Escape`: the sequence that consumes itself and the byte after it
 - `AllowedInner`: what is recognized inside — **nil is code mode**, non-nil (even
   empty) is parse-restricted
@@ -73,8 +77,8 @@ all. Code brackets, strings and comments are all this one type.
   *named* in `AllowedInner`, `AllowedParent` and `SeparatedInner` by any literal opener, by
   its pattern, or by its `Name`
 - **`Open` and `OpenRegex` are exclusive, `CloseIsOpen` contradicts a non-empty
-  `Close`, `BlankLineBound` and `LineBound` need `DemoteUnclosed`, `LineHeadUnbound` needs
-  `BlankLineBound`, `BeforeOpenSkipsSpace` needs `BeforeOpen`, `AllowedContent` and
+  `Close`, `BlankLineBound` and `LineBound` need `DemoteUnclosed`, `LineHeadUnbound` and
+  `BoundBefore` need `BlankLineBound`, `BoundBefore` compiles, `BeforeOpenSkipsSpace` needs `BeforeOpen`, `AllowedContent` and
   `RequiredSeparator` need `DemoteUnclosed`, and `SeparatedInner` needs `RequiredSeparator`
   and names only groups that exist**; each is a construction error the
   language's table test sees, never a consumer

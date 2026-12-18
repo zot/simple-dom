@@ -16,10 +16,19 @@ const (
 	emphasis   = `\*+`
 )
 
+// The two markers a line head holds, as patterns: headingRe and listRe read them where
+// the wrapper stands, and blockHead is the bound the inline groups end at (R483), so the
+// heads that are read and the heads that bound cannot drift apart.
+const (
+	headingMark = `#{1,6} `
+	listMark    = `- `
+	blockHead   = `[ \t]*(?:` + listMark + `|` + headingMark + `)`
+)
+
 // markdownOwner is the Owner of the groups MarkdownParser emits itself (R390).
 const markdownOwner = "markdown"
 
-// CRC: crc-MarkdownParser.md | R226, R402, R404
+// CRC: crc-MarkdownParser.md | R226, R402, R404, R483, R484, R485
 //
 // LangMarkdown is the markdown BASE: the subset mini-spec's own documents use, and
 // only the structure a reader binds. The trajectory file schemas embed it; nothing
@@ -58,10 +67,14 @@ var LangMarkdown = sdom.IndentLang{
 		// R403: all four demote an opener never closed and end at a blank line; the two
 		// fence groups exempt an opener at a line head, a fence, which holds blank lines
 		// and is demoted at end of input or ended by a longer run.
-		{OpenRegex: codeRun, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, AllowedInner: []string{}, Kind: "code"},
+		// R483: the three inline groups also end at a list item or a heading, CommonMark's
+		// rule that inline content never crosses a block boundary; a fence holds both (R482),
+		// and the tilde group is only ever a fence. A wrapped line begins with neither
+		// marker and bounds nothing (R484).
+		{OpenRegex: codeRun, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, BoundBefore: blockHead, LineHeadUnbound: true, AllowedInner: []string{}, Kind: "code"},
 		{OpenRegex: tildeFence, CloseIsOpen: true, RejectLongerCloses: true, DemoteUnclosed: true, BlankLineBound: true, LineHeadUnbound: true, LineHead: true, AllowedInner: []string{}, Kind: "code"},
-		{OpenRegex: emphasis, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
-		{Open: []string{"~~"}, Close: "~~", DemoteUnclosed: true, BlankLineBound: true, AllowedInner: []string{emphasis, codeRun}},
+		{OpenRegex: emphasis, CloseIsOpen: true, AfterOpen: `\S`, BeforeClose: `\S`, DemoteUnclosed: true, BlankLineBound: true, BoundBefore: blockHead, AllowedInner: []string{emphasis, codeRun}},
+		{Open: []string{"~~"}, Close: "~~", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: blockHead, AllowedInner: []string{emphasis, codeRun}},
 		// R402: the indented code region. MarkdownParser emits it whole, so the bracket
 		// parser never matches it (R391) and the context still pairs it (R392). Its closer
 		// is the region's last newline, or zero-width at end of input, a pattern safe only
@@ -129,8 +142,8 @@ func (c *Checkbox) Equals(o sdom.Node) bool {
 }
 
 var (
-	headingRe  = regexp.MustCompile(`^#{1,6} `)
-	listRe     = regexp.MustCompile(`^- `)
+	headingRe  = regexp.MustCompile(`^` + headingMark)
+	listRe     = regexp.MustCompile(`^` + listMark)
 	checkboxRe = regexp.MustCompile(`^\[[ x]\]`)
 )
 

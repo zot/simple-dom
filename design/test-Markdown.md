@@ -33,8 +33,9 @@
 **Alarm:** 3
 **Fire alarm:** give the fence `AllowedInner: nil` (code mode) instead of the empty slice. Red: `**` inside the fence opens a group, and the fence interior is no longer one text node. The line-head markers stay hidden even then, since the wrapper is still not offered positions inside — which is why this test asserts the interior's node count, not only the markers.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, as briefed. Giving the backtick group `AllowedInner: nil` failed `TestCodeHidesStructure` (`bolds:2` inside code, and `a code interior is not a single text node` twice) and `TestATildeFenceHidesItsBody`'s case of a tilde fence inside a backtick fence, whose fence was no longer opener, one text, closer. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test alone — two bolds inside code, the interior no longer one text node. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: `TestCodeHidesStructure` alone — the code group in code mode recognized `**` inside a fence. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `bolds:2` inside code and `a code interior is not a single text node` twice, only `TestCodeHidesStructure`; the fence is now the one code group, and the injection is its `AllowedInner`. Previously 2026-09-03 — rang: `bolds:1` inside the fence and `a code interior is not a single text node`, and the fixture lost a heading to the fence's swallowed close — three tests.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestCodeHidesStructure
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. The backtick group given `AllowedInner: nil`: TestCodeHidesStructure failed, `structure recognized inside code: {headings:0 items:0 boxes:0 bolds:2 levels:[]}` and `a code interior is not a single text node` twice. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, as briefed. Giving the backtick group `AllowedInner: nil` failed `TestCodeHidesStructure` (`bolds:2` inside code, and `a code interior is not a single text node` twice) and `TestATildeFenceHidesItsBody`'s case of a tilde fence inside a backtick fence, whose fence was no longer opener, one text, closer. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test alone — two bolds inside code, the interior no longer one text node. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: `TestCodeHidesStructure` alone — the code group in code mode recognized `**` inside a fence. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `bolds:2` inside code and `a code interior is not a single text node` twice, only `TestCodeHidesStructure`; the fence is now the one code group, and the injection is its `AllowedInner`. Previously 2026-09-03 — rang: `bolds:1` inside the fence and `a code interior is not a single text node`, and the fixture lost a heading to the fence's swallowed close — three tests.
 
 ## Test: no line-head marker shares a first byte with an opener
 **Purpose:** R405 — the rule that makes delegate-then-check sound
@@ -45,8 +46,9 @@
 **Alarm:** 4
 **Fire alarm:** add a link group `{Open: ["["], Close: ["]"]}` to the table. Red: this test, and the checkbox test — `[x]` opens a group before the wrapper sees it.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, as briefed. Adding a `[` group failed this test (`opener "[" shares a first byte with a line-head marker`), the checkbox test (`boxes 0 items 2`), the fixture (`boxes 0`), NodeType (two markers where three were) and `TestALineHeadStraightAfterARegion` (the checkbox after a region's closer lost). Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test (`opener "[" shares a first byte with a line-head marker`), the checkbox test, the fixture and NodeType tests, and every carve and part-line test downstream. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: six carve tests and the markdown ones — a `[` group claims every checkbox. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: four tests — this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType. Previously 2026-09-03 — rang in four tests: this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType seeing two markers where three were.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestNoLineHeadMarkerSharesAFirstByteWithAnOpener
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. A `{Open: ["["], Close: "]"}` group added after strike: TestNoLineHeadMarkerSharesAFirstByteWithAnOpener failed, `opener "[" shares a first byte with a line-head marker`. Only the named test was run; the checkbox test was not. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, as briefed. Adding a `[` group failed this test (`opener "[" shares a first byte with a line-head marker`), the checkbox test (`boxes 0 items 2`), the fixture (`boxes 0`), NodeType (two markers where three were) and `TestALineHeadStraightAfterARegion` (the checkbox after a region's closer lost). Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test (`opener "[" shares a first byte with a line-head marker`), the checkbox test, the fixture and NodeType tests, and every carve and part-line test downstream. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: six carve tests and the markdown ones — a `[` group claims every checkbox. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: four tests — this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType. Previously 2026-09-03 — rang in four tests: this one (`opener "[" shares a first byte`), both checkbox counts at zero, and NodeType seeing two markers where three were.
 
 ## Test: NodeType agrees with Parse
 **Purpose:** R396
@@ -69,8 +71,9 @@
 **Alarm:** 6
 **Fire alarm:** remove the code group's pattern from bold's `AllowedInner`. Red: the code spans inside the marker span are text, so `` ` `` pairs zero times. The fixture test stayed green under this injection on 2026-09-03 because it counts line-head markers, not what pairs inside a span.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, as briefed. Removing the code group's pattern from bold's `AllowedInner` failed `TestTheEscapeHatchesPair` (the backtick paired zero times) and `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired`. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test alone, the backtick paired zero times. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: `TestTheEscapeHatchesPair` alone, with the code group gone from emphasis's hatches. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `"`": 0 paired groups, want 2`, only this test. Previously 2026-09-03 — rang: `` "`": 0 paired groups, want 2 ``, only this test; pulled by hand on the uncommitted test with a targeted reverse edit.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestTheEscapeHatchesPair
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. `codeRun` removed from the emphasis group's `AllowedInner`: TestTheEscapeHatchesPair failed, the single backtick reading `0 paired groups, want 2`. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, as briefed. Removing the code group's pattern from bold's `AllowedInner` failed `TestTheEscapeHatchesPair` (the backtick paired zero times) and `TestARejectedRunInsideEmphasisLeavesTheEmphasisPaired`. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test alone, the backtick paired zero times. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: `TestTheEscapeHatchesPair` alone, with the code group gone from emphasis's hatches. Previously 2026-09-05 — re-pulled after backtick-runs Item 1 touched the site; rang: `"`": 0 paired groups, want 2`, only this test. Previously 2026-09-03 — rang: `` "`": 0 paired groups, want 2 ``, only this test; pulled by hand on the uncommitted test with a targeted reverse edit.
 
 ## Test: backtick runs
 **Purpose:** R298 — the backtick group reads CommonMark's runs, and entry-like lines after them survive
@@ -81,8 +84,9 @@
 **Alarm:** 8
 **Fire alarm:** restore the two literal groups, three backticks and one, in place of the pattern group. Red: the list-item count rises and the code openers double, since every backtick run becomes an opener of its own literal group; the hatch, emphasis and never-closed tests ring too.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red. Restoring the two literal groups failed this test (`items 5, want 4`; `code openers 6, want 4`), the hatch, emphasis, rejected-run and never-closed tests. The item count rises, as it has since 2026-09-12; the brief said it fell, and now says it rises. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (items 5 want 4, code openers 6 want 4), the hatch, emphasis and never-closed tests, and the carve and pending reader tests. Previously 2026-09-07 — re-pulled after the demotion flags rewrote the site; rang: this one, the hatch test, the emphasis test, both demotion tests, and the carve, done and pending reader tests, with the two literal groups restored. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: four tests across both packages with the two literal groups restored — this one, the hatch test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `items 3, want 4` and `code openers 10, want 4` — every backtick became its own opener — only `TestBacktickRuns`.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestBacktickRuns
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. The pattern group replaced by two literal groups, three backticks and one, each keeping the demotion flags, `BoundBefore`, the empty `AllowedInner` and the code kind: TestBacktickRuns failed, `items 5, want 4` and `code openers 6, want 4`. Only the named test was run; the hatch, emphasis and never-closed tests were not. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red. Restoring the two literal groups failed this test (`items 5, want 4`; `code openers 6, want 4`), the hatch, emphasis, rejected-run and never-closed tests. The item count rises, as it has since 2026-09-12; the brief said it fell, and now says it rises. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (items 5 want 4, code openers 6 want 4), the hatch, emphasis and never-closed tests, and the carve and pending reader tests. Previously 2026-09-07 — re-pulled after the demotion flags rewrote the site; rang: this one, the hatch test, the emphasis test, both demotion tests, and the carve, done and pending reader tests, with the two literal groups restored. Previously 2026-09-05 — re-pulled by hand after Item 8 rewrote the site; rang: four tests across both packages with the two literal groups restored — this one, the hatch test, the emphasis test and the carve's closes-nothing test. Previously 2026-09-05 — rang: `items 3, want 4` and `code openers 10, want 4` — every backtick became its own opener — only `TestBacktickRuns`.
 
 ## Test: emphasis nests and a longer run is rejected
 **Purpose:** R312 — the two decisions of 2026-09-05 at the table
@@ -93,8 +97,9 @@
 **Alarm:** 9
 **Fire alarm:** clear emphasis's `BeforeClose`. Red: the inner `**` before `b` closes the outer bold and the title reads `A `.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, as briefed. Clearing emphasis's `BeforeClose` failed `TestEmphasisNestsAndALongerRunIsRejected` (`outer bold reads "A "`) and the field test, `BeforeClose is exercised by no shipped table`, emphasis being its only user. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test (outer bold reads `A `) and the pending title-with-emphasis test. Previously 2026-09-05 — rang: this test and the pending title test — without `BeforeClose` the inner `**` closed the outer bold.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestEmphasisNestsAndALongerRunIsRejected
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. Emphasis's `BeforeClose` removed: TestEmphasisNestsAndALongerRunIsRejected failed, `outer bold reads "A ", want the whole title`. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, as briefed. Clearing emphasis's `BeforeClose` failed `TestEmphasisNestsAndALongerRunIsRejected` (`outer bold reads "A "`) and the field test, `BeforeClose is exercised by no shipped table`, emphasis being its only user. Restored; `cmp` clean. *Earlier —* 2026-09-12 — rang: this test (outer bold reads `A `) and the pending title-with-emphasis test. Previously 2026-09-05 — rang: this test and the pending title test — without `BeforeClose` the inner `**` closed the outer bold.
 
 ## Test: a rejected run inside emphasis leaves the emphasis paired
 **Purpose:** R355 — the index ends a span where R309 did, so the emphasis around it closes
@@ -115,10 +120,11 @@
 **Expected:** `render == src`; the `Heading` and `ListItem` counts match the hand count; `Unclosed` holds only the span the three-run ended; `Unpaired` holds the three-run alone; `Demoted` holds the eight hand-counted markers in document order and each maps to its line; the fence pairs; the span around the asterisk pairs
 **Refs:** crc-MarkdownParser.md, crc-BracketContext.md
 **Code:** sdom/schema/markdown_test.go
-**Fire alarm:** clear the code group's three demotion flags together, since the bound needs the flag. Red: the heading count falls and nothing is demoted, since unclosed code spans swallow the rest of the fixture.
+**Fire alarm:** clear the code group's four bound fields together, `DemoteUnclosed`, `BlankLineBound`, `LineHeadUnbound` and `BoundBefore`, since each bound needs the one before it and a table with `BoundBefore` and no `BlankLineBound` panics at construction before any assertion runs. Red: the heading count falls and nothing is demoted, since unclosed code spans swallow the rest of the fixture.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red. Clearing the backtick group's three demotion flags failed `TestAnOpenerNeverClosedIsText` (`headings 1 items 1, want 5 and 5`; `unpaired 0`; `demoted 0, want 8`), the depth test, and `TestATildeFenceHidesItsBody`'s prose-mention case. The brief's `Unclosed` line has not fired since 2026-09-12; its Red now says what does. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (headings 1 items 1, want 5 and 5; demoted 0, want 8), the depth test, and the carve, done and pending reader tests. Previously 2026-09-07 — rang: this test, the depth test, and the carve, done and pending reader tests.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestAnOpenerNeverClosedIsText
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. The code group's `DemoteUnclosed`, `BlankLineBound`, `LineHeadUnbound` and `BoundBefore` cleared together: TestAnOpenerNeverClosedIsText failed on its assertions with no panic, `headings 1 items 1, want 5 and 5`, `unpaired 0, want the three-run alone` and `demoted 0, want 8: []`. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red. Clearing the backtick group's three demotion flags failed `TestAnOpenerNeverClosedIsText` (`headings 1 items 1, want 5 and 5`; `unpaired 0`; `demoted 0, want 8`), the depth test, and `TestATildeFenceHidesItsBody`'s prose-mention case. The brief's `Unclosed` line has not fired since 2026-09-12; its Red now says what does. *Earlier —* 2026-09-12 — re-pulled by delegate after the checkpoint commit; rang: this test (headings 1 items 1, want 5 and 5; demoted 0, want 8), the depth test, and the carve, done and pending reader tests. Previously 2026-09-07 — rang: this test, the depth test, and the carve, done and pending reader tests.
 **Alarm:** 7
 
 ## Test: lone asterisks in a list are decided once
@@ -186,5 +192,90 @@
 **Alarm:** 14
 **Fire alarm:** place the tilde group after the strike group. Red: the strike opens on a fence's first two tildes, so the `~~~~` fence exposes its heading, item and checkbox, and the blank-line fence exposes everything after the blank line.
 **Inject:** sdom/schema/markdown.go:LangMarkdown
-@alarm-hash: db6f28d6f83b219a
-**Pulled:** 2026-12-04 — Red, as briefed, and wider. Moving the tilde group after the strike group failed only `TestATildeFenceHidesItsBody`, in every case naming its source: `four` and `blank inside` read `{headings:1 items:1 boxes:1}`; `mid-line run in body` read the heading after the run; `three` read no heading but a bold, since strike admits emphasis — a fence that is a strike hides structure only by accident; and every case reported `no ~ fence`, the longer closer included. Restored; `cmp` clean.
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestATildeFenceHidesItsBody
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. The tilde group moved after the strike group: TestATildeFenceHidesItsBody failed on three cases. `four: structure read inside the fence: {headings:1 items:1 boxes:1 bolds:0 levels:[2]}` and `four: no ~ fence`; `mid-line run in body` read a heading and no fence; `backtick fence inside: no ~ fence`. The `three` and `blank inside` cases, which reported on 2026-12-04, reported nothing this time. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-04 — Red, as briefed, and wider. Moving the tilde group after the strike group failed only `TestATildeFenceHidesItsBody`, in every case naming its source: `four` and `blank inside` read `{headings:1 items:1 boxes:1}`; `mid-line run in body` read the heading after the run; `three` read no heading but a bold, since strike admits emphasis — a fence that is a strike hides structure only by accident; and every case reported `no ~ fence`, the longer closer included. Restored; `cmp` clean.
+
+## Test: a list item or a heading bounds an inline group
+**Purpose:** R483, R485 — a marker left open above a list item or a heading is demoted there, so the item or heading is read, for strike, bold, italic and both code-span runs
+**Input:** for each of `~~`, `**`, `*`, one backtick and two: a heading and three `R1`–`R3` entries, the first two each leaving the marker open; an item leaving it open with the would-be closer in the next item; an item leaving it open above an item indented by spaces and one by a tab; a paragraph leaving it open above a heading and closing it on the line after; an item leaving it open above an indented heading and closing it on the continuation line after. The heading cases need that closer: with none the opener is demoted at end of input and the heading read whether or not anything bounds. Then a bold and a strike both open above an item, and the two-entry source read for the paired group straight after each `ListItem`
+**Expected:** `render == src`; every item and heading counted; the marker demoted on the hand-counted lines, the would-be closer too when it is a strike or a backtick run, which opens afresh; the nested pair demoted outer then inner; the labels straight after the two items are `R1:` and `R2:`
+**Refs:** crc-MarkdownParser.md, crc-BracketGroup.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestAListItemOrAHeadingBoundsAnInlineGroup
+**Alarm:** 16
+**Fire alarm:** remove `BoundBefore` from the strike group alone. Red: `~~, the next item: items 2 headings 1, want 3 and 1`, and the `~~` cases only; then, restored, from the emphasis group alone, and from the code group alone, each ringing on its own markers.
+**Inject:** sdom/schema/markdown.go:LangMarkdown
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestAListItemOrAHeadingBoundsAnInlineGroup
+**Pulled:** 2026-12-18 — red, three injections, re-pulled after the test's heading cases changed; each restored before the next, TestAListItemOrAHeadingBoundsAnInlineGroup run alone each time. `BoundBefore` removed from the strike group alone: `~~, the next item: items 2 headings 1, want 3 and 1`, `closed in the next item`, `a heading: items 0 headings 0, want 0 and 1` and `an indented heading: items 1 headings 0, want 1 and 1`, each demoted on no line, and `labels straight after a list item ["R1:"], want R1: and R2:`; no other marker reported. From the emphasis group alone: `closed in the next item`, `a heading` and `an indented heading` for the two-asterisk and one-asterisk markers; `the next item` reported for neither, and no other marker reported. From the code group alone: all four of those cases for the one-backtick and two-backtick markers; no other marker reported. Restored from a file copy each time; `cmp` clean. *Earlier —* 2026-12-18 — red, three injections, each restored before the next, TestAListItemOrAHeadingBoundsAnInlineGroup run alone each time. `BoundBefore` removed from the strike group alone: `~~, the next item: items 2 headings 1, want 3 and 1`, `~~, closed in the next item: items 2 headings 0, want 3 and 0`, their demotion lines empty, and `labels straight after a list item ["R1:"], want R1: and R2:`; no other marker reported. From the emphasis group alone: the `closed in the next item` case for the two-asterisk and one-asterisk markers (`items 2 headings 0, want 3 and 0`, demoted on no line, want line 1); the `the next item` case did not report for either, and no other marker reported. From the code group alone: `the next item` and `closed in the next item` for the one-backtick and two-backtick markers, items 2 where 3 were wanted and demoted on no line; no other marker reported. Restored from a file copy each time; `cmp` clean.
+
+## Test: a heading bounds as a list item does
+**Purpose:** R483 — the bound names both markers
+**Input:** the heading cases of the test above, each with the marker again after the heading, so that without the bound the group pairs across the heading and takes it
+**Expected:** the heading is read and the marker above it demoted
+**Refs:** crc-MarkdownParser.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestAListItemOrAHeadingBoundsAnInlineGroup
+**Alarm:** 17
+**Fire alarm:** drop the heading marker from `blockHead`, leaving the list marker. Red: `a heading: items 0 headings 0, want 0 and 1` and `an indented heading: items 1 headings 0, want 1 and 1` for every marker, nothing demoted where line 1 was wanted, and the list cases stay green.
+**Inject:** sdom/schema/markdown.go:blockHead
+@alarm-hash: 129b079a197d3fff
+@alarm-red: TestAListItemOrAHeadingBoundsAnInlineGroup
+**Pulled:** 2026-12-18 — red. `headingMark` dropped from `blockHead`, the list marker left: TestAListItemOrAHeadingBoundsAnInlineGroup failed on the two heading cases for all five markers, `a heading: items 0 headings 0, want 0 and 1` and `an indented heading: items 1 headings 0, want 1 and 1`, each demoted on no line where line 1 was wanted (lines 1 and 3 for strike and the two backtick runs); no list case reported. Only the named test was run. Restored from a file copy; `cmp` clean.
+
+## Test: a wrapped span is not bounded
+**Purpose:** R484 — a continuation line begins with neither marker, so a span wrapped across it stays one group, whatever the line holds further on
+**Input:** for each of the five markers: an item whose span wraps onto an indented continuation line; one whose lines hold ` - ` and ` # ` mid-line; a paragraph whose span crosses lines beginning `-c`, `#d` and seven hashes
+**Expected:** one paired group of the marker, nothing demoted, the items counted
+**Refs:** crc-MarkdownParser.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestAWrappedSpanIsNotBounded
+**Alarm:** 18
+**Fire alarm:** make `blockHead` match any line: replace its marker alternation with an empty group. Red: `0 paired, 1 demoted` for every wrapped source.
+**Inject:** sdom/schema/markdown.go:blockHead
+@alarm-hash: 129b079a197d3fff
+@alarm-red: TestAWrappedSpanIsNotBounded
+**Pulled:** 2026-12-18 — red. `blockHead` made `[ \t]*(?:)`, an empty group in place of the marker alternation: TestAWrappedSpanIsNotBounded failed on all fifteen wrapped sources, three per marker, each `0 paired`, with 2 demoted for strike and the two backtick runs and 1 demoted for the asterisk runs, `want one group, nothing demoted`. Only the named test was run. Restored from a file copy; `cmp` clean.
+
+## Test: a fence holds list items and headings
+**Purpose:** R482, R483 — a fence is exempt from the bound, in backticks and tildes, at a line head and indented under an item
+**Input:** an item, a fence holding an item with an open bold, a heading, a blank line and another item, then an item after it; the fence in backticks and in tildes, at column 0 and indented two spaces
+**Expected:** two items, no heading, nothing demoted, nothing unclosed
+**Refs:** crc-MarkdownParser.md, crc-BracketParser.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestAFenceHoldsListItemsAndHeadings
+**Alarm:** 19
+**Fire alarm:** test the `BoundBefore` pattern for an unbounded instance too: in `atBound`, return `lineBeginsAt` before the switch. Red: the backtick fence cases count more than two items, a heading and a demoted run; the tilde cases stay green, that group setting no pattern.
+**Inject:** sdom/bracket_parser.go:atBound
+@alarm-hash: d8d72e16c1e349dc
+@alarm-red: TestAFenceHoldsListItemsAndHeadings
+**Pulled:** 2026-12-18 — red. In `atBound`, `lineBeginsAt` returned true before the switch: TestAFenceHoldsListItemsAndHeadings failed on the two backtick fence sources, at column 0 and indented, each `items 4 headings 1, want 2 and 0` and `3 demoted, 0 unclosed, want the fence paired`; the two tilde sources reported nothing. Only the named test was run. Restored from a file copy; `cmp` clean.
+
+## Test: no line head hides in an inline group, over the corpus
+**Purpose:** R2, R483 — over the project's own markdown and the bound fixture the parse renders back byte for byte, and every list-item and heading marker at a line head outside a code group is a node
+**Input:** every markdown file at the root and in `specs/`, `design/`, `carves/`, `carves/done/`, `docs/` and `sdom/schema/testdata/`; the line heads found in the text by pattern, independently of the parse; the code groups read from the context
+**Expected:** `render == src` for each; no line head unread; at least 1000 line heads checked
+**Refs:** crc-MarkdownParser.md, test-roundtrip.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestNoLineHeadHidesInAnInlineGroupOverTheCorpus
+**Alarm:** 20
+**Fire alarm:** remove `BoundBefore` from all three groups. Red: `testdata/line-head-bounds.md` is reported, once for each line head an open marker above it swallows, as a line head read as neither node; the project's own documents report none, which is the census result and why the fixture is in the corpus.
+**Inject:** sdom/schema/markdown.go:LangMarkdown
+@alarm-hash: 2dddaf9459d39773
+@alarm-red: TestNoLineHeadHidesInAnInlineGroupOverTheCorpus
+**Pulled:** 2026-12-18 — red. `BoundBefore` removed from the code, emphasis and strike groups: TestNoLineHeadHidesInAnInlineGroupOverTheCorpus failed on `testdata/line-head-bounds.md` alone, lines 7, 12, 16, 28, 32 and 35, each `a line head read as neither a list item nor a heading`; no other file was reported. Only the named test was run. Restored from a file copy; `cmp` clean.
+
+## Test: the bound fixture reads every line head
+**Purpose:** R483, R484, R485 — the fixture by hand count
+**Input:** `testdata/line-head-bounds.md`: entries leaving a strike, a bold, an italic and both code-span runs open above the next item; an item above an indented item; two groups open at once; a paragraph left open above a heading; four wrapped spans; a fence holding an item and a heading
+**Expected:** 11 headings and 20 items; `Demoted` holds the fourteen hand-counted markers in document order, each on its line; nothing is left unclosed
+**Refs:** crc-MarkdownParser.md, crc-BracketContext.md
+**Code:** sdom/schema/markdown_test.go
+**Tests:** TestTheBoundFixtureReadsEveryLineHead
+**Alarm:** 21
+**Fire alarm:** drop the demotion record for an opener ended at its bound: in `open`, skip the append to `demoted`. Red: `demoted 0, want 14`, beside every demotion test in both packages.
+**Inject:** sdom/bracket_parser.go:BracketParser.open
+@alarm-hash: c351cad0e25b5505
+@alarm-red: TestTheBoundFixtureReadsEveryLineHead
+**Pulled:** 2026-12-18 — red. In `open`, the append to `demoted` replaced by a blank assignment: TestTheBoundFixtureReadsEveryLineHead failed, `demoted 0, want 14: []`. Only the named test was run; the other demotion tests were not. Restored from a file copy; `cmp` clean.

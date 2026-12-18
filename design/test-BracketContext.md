@@ -159,8 +159,9 @@ is a consumer.
 **Alarm:** 18
 **Fire alarm:** in `parseRestricted`, when the group's `CloseRegex` matches but does not close, advance past the whole match. Red: the overlapping case, the level-2 string running past its closer.
 **Inject:** sdom/bracket_parser.go:BracketParser.parseRestricted
-@alarm-hash: 1d2ac6c85d8ef992
-**Pulled:** 2026-12-14 — rang: re-pulled after #55 changed the site. Advancing past a non-closing CloseRegex match in parseRestricted: `[==[ a ]=]==] b` pairs as `[==[- | |`, want `[==[]==] | |` -- TestAPatternCloserAgreesWithItsOpener alone. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
+@alarm-hash: 856f68bbd8d1a87f
+@alarm-red: TestAPatternCloserAgreesWithItsOpener
+**Pulled:** 2026-12-18 — red: re-pulled after the BoundBefore work changed the site. In `parseRestricted`, a `CloseRegex` match that does not close advanced past whole: TestAPatternCloserAgreesWithItsOpener failed on the overlapping Lua case alone, `"[==[ a ]=]==] b" pairs as "[==[- | |", want "[==[]==] | |"`. Only the named test was run. Restored from a file copy; `cmp` clean. *Earlier —* 2026-12-14 — rang: re-pulled after #55 changed the site. Advancing past a non-closing CloseRegex match in parseRestricted: `[==[ a ]=]==] b` pairs as `[==[- | |`, want `[==[]==] | |` -- TestAPatternCloserAgreesWithItsOpener alone. *Earlier —* 2026-12-04 — Re-pulled by hand during #47, after #46 changed the site; a file backup, restored and compared clean. Rang: `TestAPatternCloserAgreesWithItsOpener` alone, the overlapping Lua case `[==[ a ]=]==] b` pairing as `[==[-` instead of `[==[]==]`. *Earlier —* 2026-09-25 — rang: the overlapping case alone, `[==[ a ]=]==] b` pairs as `[==[-`.
 
 ## Test: a pattern closer agrees with its opener — the independent walk compares groups
 **Purpose:** R360, R418 — the second derivation compares the named groups itself

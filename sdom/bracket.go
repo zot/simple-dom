@@ -149,6 +149,13 @@ type BracketGroup struct {
 	// blank-line bound and demotes at end of input only; needs BlankLineBound.
 	LineHeadUnbound bool
 
+	// R480: a pattern; a blank-line-bound instance also ends, unclosed and demoted, at a
+	// newline whose next line begins with a match — the block-boundary half of
+	// CommonMark's inline rule, as BlankLineBound is the blank-line half. A fence, exempt
+	// from the one by LineHeadUnbound, is exempt from the other (R482); needs
+	// BlankLineBound (R481).
+	BoundBefore string
+
 	// R373: the group also ends, unclosed and demoted, at a newline — a regex literal,
 	// which never crosses a line; needs DemoteUnclosed (R374).
 	LineBound bool
@@ -303,6 +310,7 @@ type patterns struct {
 	// from the names once, and its AllowedContent, anchored.
 	inner, sepInner [][]int
 	content         []*regexp.Regexp
+	boundBefore     []*regexp.Regexp // R480: anchored, nil for a group with none
 
 	// R406: one slot per heredoc form. hdLine is the closing line's pattern, anchored
 	// at the line's head and leftmost-longest, since a body's closer is a whole line.
@@ -388,6 +396,7 @@ func (l *BracketLang) check() (*patterns, error) {
 		inner:       make([][]int, n),
 		sepInner:    make([][]int, n),
 		content:     make([]*regexp.Regexp, n),
+		boundBefore: make([]*regexp.Regexp, n),
 	}
 	for i := range l.Brackets {
 		g := &l.Brackets[i]
@@ -402,6 +411,16 @@ func (l *BracketLang) check() (*patterns, error) {
 		}
 		if g.LineHeadUnbound && !g.BlankLineBound { // R348
 			return nil, fmt.Errorf("sdom: %s: LineHeadUnbound needs BlankLineBound", l.label(i))
+		}
+		if g.BoundBefore != "" { // R481
+			if !g.BlankLineBound {
+				return nil, fmt.Errorf("sdom: %s: BoundBefore needs BlankLineBound", l.label(i))
+			}
+			re, err := l.anchored(i, "BoundBefore", g.BoundBefore)
+			if err != nil {
+				return nil, err
+			}
+			p.boundBefore[i] = re
 		}
 		if g.LineBound && !g.DemoteUnclosed { // R374
 			return nil, fmt.Errorf("sdom: %s: LineBound needs DemoteUnclosed", l.label(i))

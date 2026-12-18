@@ -464,6 +464,77 @@ func TestABlankLineBoundsADemotingGroup(t *testing.T) {
 	}
 }
 
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#3.4.1 | R480, R482
+// A BoundBefore group ends unclosed at a newline whose next line begins with a match, in
+// code mode and restricted alike; a line that only holds a match further on bounds nothing,
+// and neither does any line without the field. A fence takes no such bound.
+func TestALineBeginningWithTheBoundPatternBoundsADemotingGroup(t *testing.T) {
+	for _, restricted := range []bool{false, true} {
+		lang := func(before string) *BracketLang {
+			l := demoteLang(true)
+			l.Brackets[0].BoundBefore = before
+			if restricted {
+				l.Brackets[0].AllowedInner = []string{}
+			}
+			return l
+		}
+		for _, src := range []string{"a <b\n- c> d", "a <b\n\t - c> d"} {
+			d, ctx := parse(src, 0, lang(`[ \t]*- `))
+			// The stray closer lands as a bracket in code mode; a restricted group's closer
+			// is no bracket outside it, so there the line is text whole.
+			want := fmt.Sprintf("T%q C\">\" T\" d\"", strings.TrimSuffix(src, "> d"))
+			if restricted {
+				want = fmt.Sprintf("T%q", src)
+			}
+			if got := stream(d); got != want {
+				t.Errorf("restricted %v, %q: stream %s, want %s", restricted, src, got, want)
+			}
+			if dm := ctx.Demoted(); len(dm) != 1 || dm[0].Marker != "<" || dm[0].Offset != 2 {
+				t.Errorf("restricted %v, %q: demoted %+v, want `<` at offset 2", restricted, src, dm)
+			}
+			// The same source without the field pairs across the line.
+			if _, ctx = parse(src, 0, lang("")); len(ctx.Demoted()) != 0 || len(ctx.Unpaired()) != 0 {
+				t.Errorf("restricted %v, %q, no field: %d demoted, %d unpaired, want a pair", restricted, src, len(ctx.Demoted()), len(ctx.Unpaired()))
+			}
+		}
+		// The pattern is anchored at the line's first byte: a match further along the next
+		// line, or on the opener's own line, is not a bound.
+		for _, src := range []string{"a <b\nc - d> e", "a <b\n-c> d", "- a <b - c> d"} {
+			if _, ctx := parse(src, 0, lang(`[ \t]*- `)); len(ctx.Demoted()) != 0 || len(ctx.Unpaired()) != 0 {
+				t.Errorf("restricted %v, %q: %d demoted, %d unpaired, want a pair", restricted, src, len(ctx.Demoted()), len(ctx.Unpaired()))
+			}
+		}
+		// R482: an opener at a line head is a fence and holds the line; mid-line it is a span.
+		fence := lang(`[ \t]*- `)
+		fence.Brackets[0].LineHeadUnbound = true
+		if _, ctx := parse("  <b\n- c> d", 0, fence); len(ctx.Demoted()) != 0 || len(ctx.Unpaired()) != 0 {
+			t.Errorf("restricted %v, fence: %d demoted, %d unpaired, want a pair", restricted, len(ctx.Demoted()), len(ctx.Unpaired()))
+		}
+		if _, ctx := parse("a <b\n- c> d", 0, fence); len(ctx.Demoted()) != 1 {
+			t.Errorf("restricted %v, exempt but mid-line: %d demoted, want the span", restricted, len(ctx.Demoted()))
+		}
+	}
+}
+
+// CRC: crc-BracketGroup.md | Seq: seq-parse.md#3.4.1 | R480
+// A group bounded inside a group that the same line bounds: both demote, each recorded
+// once, and the line they stopped at is read by the enclosing loop.
+func TestALineBoundsEveryOpenGroupThatNamesIt(t *testing.T) {
+	lang := &BracketLang{Brackets: []BracketGroup{
+		{Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: "- "},
+		{Open: []string{"["}, Close: "]", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: "- "},
+		{Open: []string{"{"}, Close: "}"},
+	}}
+	d, ctx := parse("a <b [c\n- {d}] e> f", 0, lang)
+	if got := stream(d); got != `T"a <b [c\n- " O"{" T"d" C"}" C"]" T" e" C">" T" f"` {
+		t.Errorf("stream %s", got)
+	}
+	dm := ctx.Demoted()
+	if len(dm) != 2 || dm[0].Marker != "<" || dm[1].Marker != "[" {
+		t.Errorf("demoted %+v, want `<` then `[`", dm)
+	}
+}
+
 // CRC: crc-BracketContext.md | Seq: seq-parse.md#3.4.2 | R349
 // A demotion inside a group later demoted itself is recorded once, by the outer re-parse.
 func TestADemotionInsideADemotedGroupIsRecordedOnce(t *testing.T) {
@@ -502,6 +573,8 @@ func TestCheckReturnsWhatConstructionPanicsWith(t *testing.T) {
 		"OpenRegex":                      {OpenRegex: "(", CloseIsOpen: true},
 		"BlankLineBound":                 {Open: []string{"<"}, Close: ">", BlankLineBound: true},
 		"LineHeadUnbound":                {Open: []string{"<"}, Close: ">", DemoteUnclosed: true, LineHeadUnbound: true},
+		"BoundBefore needs":              {Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BoundBefore: "- "},
+		"BoundBefore compiles":           {Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: "("},
 		"CloseRegex with Close":          {Open: []string{"a"}, Close: "b", CloseRegex: "c"},
 		"CloseRegex with CloseIsOpen":    {Open: []string{"a"}, CloseIsOpen: true, CloseRegex: "c"},
 		"CloseRegex compiles":            {Open: []string{"a"}, CloseRegex: "("},
@@ -595,6 +668,24 @@ func TestABeforeOpenThatDoesNotCompileIsAConstructionError(t *testing.T) {
 	r := recovered(func() { NewBracketParser(lang) })
 	if err == nil || !strings.Contains(err.Error(), "BeforeOpen") || fmt.Sprint(r) != err.Error() {
 		t.Errorf("Check %v, panic %v, want the same error naming BeforeOpen", err, r)
+	}
+}
+
+// CRC: crc-BracketGroup.md | R481
+func TestBoundBeforeWithoutBlankLineBoundOrNotCompilingPanics(t *testing.T) {
+	cases := map[string]BracketGroup{
+		"BoundBefore needs BlankLineBound": {Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BoundBefore: "- "},
+		"BoundBefore:":                     {Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: "("},
+	}
+	for want, g := range cases {
+		r := recovered(func() { NewBracketParser(&BracketLang{Brackets: []BracketGroup{g}}) })
+		if r == nil || !strings.Contains(fmt.Sprint(r), want) {
+			t.Errorf("panic %v, want one naming %s", r, want)
+		}
+	}
+	ok := BracketGroup{Open: []string{"<"}, Close: ">", DemoteUnclosed: true, BlankLineBound: true, BoundBefore: "- "}
+	if r := recovered(func() { NewBracketParser(&BracketLang{Brackets: []BracketGroup{ok}}) }); r != nil {
+		t.Errorf("a well-formed BoundBefore panicked: %v", r)
 	}
 }
 

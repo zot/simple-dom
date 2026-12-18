@@ -349,6 +349,9 @@
 - **R477:** The context derives an opener's group from the finished array and the table: the candidates are the enclosing body's hatches where it is restricted in the phase the opener stands in, and otherwise every group whose `AllowedParent` admits the enclosing group, in table order; of those that open on the opener's bytes, the group is the first whose closer the opener's closer is, and for an opener never closed the first that does not demote.
 - **R478:** `LangShell` reads a command substitution inside a double-quoted string as code: the `"` group is parse-restricted with `$(` as its one hatch, and the `$(` group closes on `)`, carries no `Kind`, and is recognized only inside a `"` string, so outside one `$(` is a `$` in text and the `(` code bracket; an escaped `\$(` opens nothing.
 - **R479:** Inside a double-quoted string `LangShell` reads a backquoted command and `${…}` as string text, and a `$(` inside a `${…}` there still opens; the backquoted form is provisional, see gap O38.
+- **R480:** With `BoundBefore`, a pattern, an instance of the group that is blank-line bound also ends unclosed, and is demoted, at a newline whose next line begins with a match of the pattern, anchored at the line's first byte; a line that holds a match only further along bounds nothing.
+- **R481:** `BoundBefore` without `BlankLineBound`, or a `BoundBefore` that does not compile, is a construction error naming the group.
+- **R482:** An opener `LineHeadUnbound` exempts from the blank-line bound takes no `BoundBefore` bound either: a fence holds a line the pattern matches as it holds a blank one.
 
 ## Feature: indent scope
 **Source:** specs/indent-parser.md
@@ -594,6 +597,9 @@
 - **R403:** All four groups the bracket parser matches set `DemoteUnclosed` and `BlankLineBound`; the code group and the tilde fence set `LineHeadUnbound`, so a fence holds blank lines and is demoted at end of input only, while a span ends at a blank line.
 - **R404:** A tilde fence opens and closes only at a line head, so a run of tildes mid-line opens nothing and a fence indented in a list item is a fence; it is matched before the strike group, so a fence's first two tildes never open a strike.
 - **R405:** No line-head marker shares a first byte with any bracket opener in the table, and neither fence's pattern matches at any of them, which is what lets the wrapper check after delegating; guarded by a test over the table.
+- **R483:** The code, emphasis and strike groups set `BoundBefore` to the list-item and heading markers after any spaces or tabs, built from the patterns the wrapper reads those markers by, so outside a code group every list item and heading at a line head is a `ListItem` or a `Heading`; the tilde fence does not set it.
+- **R484:** A line beginning with neither marker bounds no group: a span wrapped onto a continuation line stays one group, and numbered items, other bullets and block quotes do not bound.
+- **R485:** An opener a list item or a heading leaves unclosed is demoted to text and listed by the context like any opener never closed, and a marker of the same group on the line head's own line opens afresh.
 
 ## Feature: declaration index
 **Source:** specs/declaration-index.md

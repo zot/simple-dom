@@ -1,5 +1,5 @@
 # MarkdownParser
-**Requirements:** R226, R230, R232, R234, R235, R394-400, R402-405
+**Requirements:** R226, R230, R232, R234, R235, R394-400, R402-405, R483-485
 
 The markdown base's parser: one pass, wrapping an `IndentParser`, taking indented code
 regions before the delegate sees them and emitting line-head markers where the delegate
@@ -10,6 +10,7 @@ alone.
 ## Knows
 - its `IndentParser` delegate, built over `LangMarkdown`
 - the three line-head shapes: `#{1,6} `, `- `, and `[ ]` / `[x]` after a `ListItem`
+- `blockHead`: the first two after any spaces or tabs, the pattern its inline groups end before
 - the indented code region's shape: lines indented by four spaces or a tab, with blank
   lines inside only when another indented line follows
 
@@ -47,6 +48,14 @@ alone.
   pattern and so admits every run
 - **Code hides everything inside it structurally**: the bracket parser takes the loop,
   so this parser is never offered a position there
+- **A list item or a heading ends an inline group**: the code, emphasis and strike groups
+  set `BoundBefore` to `blockHead`, the two markers after any spaces or tabs, built from
+  the constants `headingRe` and `listRe` are built from, so the heads that bound are the
+  heads this parser reads. A span never holds one; the marker left open is demoted and
+  listed. A fence does hold them, exempt as it is from the blank-line bound, and the tilde
+  group, only ever a fence, does not set the field. A continuation line begins with neither
+  marker and bounds nothing. Numbered items, other bullets and block quotes are not read
+  as line heads and do not bound
 - **A tilde fence is a group of its own, at a line head**: tildes make no span, so a run of
   them mid-line is prose about fences; `LineHead` keeps its opener and closer at a line
   head, and it is matched before the strike group, whose `~~` otherwise opened on a fence's

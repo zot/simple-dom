@@ -21,10 +21,10 @@ Its bracket groups, in match order:
 
 | group | open / close | mode | kind |
 |---|---|---|---|
-| code | a run of backticks, closed by a run of the same length; a longer run inside is rejected; unclosed at a blank line — or, at a line head, at end of input — it was text | restricted: nothing inside is recognized | `code` |
+| code | a run of backticks, closed by a run of the same length; a longer run inside is rejected; unclosed at a blank line, a list item or a heading — or, at a line head, at end of input — it was text | restricted: nothing inside is recognized | `code` |
 | tilde fence | a run of three or more tildes at a line head, closed by a run of the same length at a line head; a longer run inside is rejected; unclosed at end of input, it was text | restricted: nothing inside is recognized | `code` |
-| emphasis | a run of asterisks, opening before and closing after non-whitespace; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
-| strike | `~~` … `~~`; unclosed at a blank line or end of input, it was text | restricted; admits emphasis and code | |
+| emphasis | a run of asterisks, opening before and closing after non-whitespace; unclosed at a blank line, a list item, a heading or end of input, it was text | restricted; admits emphasis and code | |
+| strike | `~~` … `~~`; unclosed at a blank line, a list item, a heading or end of input, it was text | restricted; admits emphasis and code | |
 | indented code | the indentation of a region's first line, closed by its last newline, or zero-width at end of input; owned by `MarkdownParser`, which emits it whole, so the bracket parser never matches it | raw | `code` |
 
 **The fence and the code span are one group**, a pattern opener of one or more backticks
@@ -61,6 +61,23 @@ elsewhere on its line is a span and ends at a blank line,
 which is what stops one odd backtick from pairing every later one across the headings
 between them (measured 2026-09-07: three test designs read short that way with demotion
 alone).
+
+**A list item or a heading ends an inline group, as a blank line does.** The code, emphasis
+and strike groups set `BoundBefore` to the two line-head markers below, after any spaces or
+tabs: the same patterns the wrapper reads a `ListItem` and a `Heading` by, so the heads
+that bound and the heads that are read cannot drift apart. Inline content never crosses a
+block boundary in CommonMark, and without the bound a `~~` left open in one list item
+paired with a `~~` in the next, whose `- ` then sat in the group's text and was no
+`ListItem` at all: a reader of entries saw the first and the third (found 2026-12-18 by
+mutation; the project's own documents held no instance, counted over 626 files). So outside
+a code group, every list item and heading at a line head is a node. The marker the bound
+leaves open is demoted and listed like any other never closed. A fence is exempt, by
+`LineHeadUnbound`, and holds list items and headings as it holds blank lines; the tilde
+group is only ever a fence and does not set the field. A continuation line begins with
+neither marker and bounds nothing: bold wrapped across the lines of one item stays bold.
+Numbered items, `*` and `+` bullets and block quotes are not line heads this schema reads,
+and do not bound; a `>` line in particular continues its paragraph, and bold legitimately
+wraps across it (measured the same day: bounding at those too broke ten such spans).
 
 **Emphasis is a run of asterisks that nests by flanking.** `AfterOpen` and `BeforeClose`
 are both non-whitespace, so a run opens only before text and closes only after it, and the
